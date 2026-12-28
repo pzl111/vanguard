@@ -2933,6 +2933,15 @@ body {
   animation: mobileCutinUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.mobile-portrait .reveal-banner.skill.opp-skill {
+  top: 0;
+  bottom: auto;
+  padding: max(18px, env(safe-area-inset-top)) 16px 18px;
+  background: linear-gradient(180deg, rgba(8, 16, 34, 0.97) 0%, rgba(4, 9, 20, 0.99) 100%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+  animation: mobileCutinDown 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .mobile-portrait .reveal-banner.skill::before {
   content: '';
   display: block;
@@ -3016,6 +3025,17 @@ body {
   0% {
     opacity: 0;
     transform: translateY(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mobileCutinDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-100%);
   }
   100% {
     opacity: 1;
