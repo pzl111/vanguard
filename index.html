@@ -16,6 +16,25 @@
   </head>
   <body>
     <div id="app"></div>
+    <button
+      id="startup-screen"
+      class="startup-screen"
+      type="button"
+      disabled
+      aria-live="polite"
+      aria-label="Loading the game"
+    >
+      <span class="startup-card">
+        <span class="startup-mark" aria-hidden="true">V</span>
+        <span class="startup-eyebrow">CARDFIGHT!! VANGUARD</span>
+        <span id="startup-title" class="startup-title">Preparing your arena</span>
+        <span id="startup-status" class="startup-status">Loading the table and cards</span>
+        <span class="startup-spinner" aria-hidden="true"></span>
+        <span id="startup-action" class="startup-action" hidden>
+          Touch anywhere to continue
+        </span>
+      </span>
+    </button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -26,6 +26,7 @@ import {
 } from './layout3d.ts';
 
 export interface Scene3DCallbacks {
+  onReady?: () => void;
   onCircleClick: (playerId: PlayerId, circleId: CircleId, isTop: boolean) => void;
   onHandCardClick: (cardInstanceId: string) => void;
   onGuardCardClick?: (cardInstanceId: string) => void;
@@ -195,6 +196,7 @@ export class Vanguard3DScene {
 
   private callbacks: Scene3DCallbacks;
   private rafId = 0;
+  private hasAnnouncedReady = false;
   private lastFrameTime = performance.now();
   private resizeObserver: ResizeObserver;
 
@@ -2163,6 +2165,10 @@ export class Vanguard3DScene {
     }
 
     this.renderer.render(this.scene, this.camera);
+    if (!this.hasAnnouncedReady) {
+      this.hasAnnouncedReady = true;
+      this.callbacks.onReady?.();
+    }
   };
 
   public getViewTuning(): ViewTuning {

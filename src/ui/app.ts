@@ -85,9 +85,14 @@ export class MinimalVanguardApp {
   private redrawSelection = new Set<string>();
   private undoStack: GameState[] = [];
   private redoStack: GameState[] = [];
+  private startupScreen = document.querySelector<HTMLButtonElement>('#startup-screen');
+  private startupStartedAt = 0;
+  private startupReadyTimer: number | null = null;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
+    this.startupStartedAt = performance.now();
+    this.startupScreen?.addEventListener('click', this.dismissStartupScreen);
     this.viewMode = options.initialViewMode ?? '3D';
     this.vsBot = options.initialVsBot ?? true;
     this.fixedSeed = options.seed;
@@ -132,7 +137,49 @@ export class MinimalVanguardApp {
       );
     }
     this.newGame();
+    if (this.viewMode === '2D') {
+      requestAnimationFrame(() => this.markStartupReady());
+    }
   }
+
+  private markStartupReady(): void {
+    const screen = this.startupScreen;
+    if (!screen || !screen.disabled || this.startupReadyTimer !== null) return;
+
+    const minimumLoadingTime = 600;
+    const remaining = Math.max(
+      0,
+      minimumLoadingTime - (performance.now() - this.startupStartedAt)
+    );
+    this.startupReadyTimer = window.setTimeout(() => {
+      this.startupReadyTimer = null;
+      if (!screen.isConnected) return;
+
+      const title = screen.querySelector('#startup-title');
+      const status = screen.querySelector('#startup-status');
+      const spinner = screen.querySelector<HTMLElement>('.startup-spinner');
+      const action = screen.querySelector<HTMLElement>('#startup-action');
+      if (!title || !status || !spinner || !action) return;
+
+      title.textContent = 'The arena is ready';
+      status.textContent = 'Touch anywhere to continue';
+      spinner.hidden = true;
+      action.hidden = false;
+      screen.disabled = false;
+      screen.classList.add('is-ready');
+      screen.setAttribute('aria-label', 'Touch anywhere to continue');
+    }, remaining);
+  }
+
+  private dismissStartupScreen = (): void => {
+    const screen = this.startupScreen;
+    if (!screen || screen.disabled) return;
+
+    screen.disabled = true;
+    screen.setAttribute('aria-hidden', 'true');
+    screen.classList.add('is-dismissed');
+    window.setTimeout(() => screen.remove(), 400);
+  };
 
   private isMobilePortrait(): boolean {
     return (
@@ -2567,6 +2614,7 @@ export class MinimalVanguardApp {
 
     if (this.viewMode === '3D' && this.canvasHost) {
       this.scene3d = new Vanguard3DScene(this.canvasHost, {
+        onReady: () => this.markStartupReady(),
         onCircleClick: (pid, cid, isTop) => {
           if (!this.isBotTurn()) this.onCircleClick(pid, cid, isTop);
         },

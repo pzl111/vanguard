@@ -12,6 +12,40 @@ function findButton(root: HTMLElement, textIncludes: string): HTMLButtonElement 
 }
 
 describe('Real Player UI Click-Through & Card Assets', () => {
+  it('shows a continue prompt after startup and dismisses it on tap', async () => {
+    const screen = document.createElement('button');
+    screen.id = 'startup-screen';
+    screen.disabled = true;
+    screen.innerHTML = `
+      <span id="startup-title"></span>
+      <span id="startup-status"></span>
+      <span class="startup-spinner"></span>
+      <span id="startup-action" hidden></span>
+    `;
+    document.body.appendChild(screen);
+
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+    });
+
+    expect(screen.disabled).toBe(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 700));
+
+    expect(screen.disabled).toBe(false);
+    expect(screen.querySelector('#startup-title')?.textContent).toBe('The arena is ready');
+    expect(screen.querySelector('#startup-action')?.hasAttribute('hidden')).toBe(false);
+
+    screen.click();
+    expect(screen.classList.contains('is-dismissed')).toBe(true);
+    expect(screen.disabled).toBe(true);
+    screen.remove();
+    root.remove();
+  });
+
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
     for (const def of Object.values(CARD_REGISTRY)) {
       expect(def.imageUrl, `Missing imageUrl for ${def.id}`).toBeTruthy();
