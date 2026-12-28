@@ -1,0 +1,885 @@
+import * as THREE from 'three';
+import { CardDefinition } from '../engine/types.ts';
+
+const textureCache = new Map<string, THREE.CanvasTexture>();
+const powerBadgeCache = new Map<string, THREE.CanvasTexture>();
+const gradeBadgeCache = new Map<number, THREE.CanvasTexture>();
+const holoTextureCache = new Map<string, THREE.Texture>();
+const imageCache = new Map<string, HTMLImageElement>();
+const imageLoading = new Map<string, (() => void)[]>();
+let cachedCardBack: THREE.CanvasTexture | null = null;
+
+export function getHologramCutoutTexture(
+  url: string,
+  maxAnisotropy = 16
+): THREE.Texture {
+  const existing = holoTextureCache.get(url);
+  if (existing) return existing;
+
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  holoTextureCache.set(url, tex);
+  return tex;
+}
+
+function getClanColor(clan: string): { primary: string; accent: string } {
+  if (clan === 'Royal Paladin') return { primary: '#1e3a8a', accent: '#60a5fa' };
+  if (clan === 'Kagero') return { primary: '#7f1d1d', accent: '#f97316' };
+  return { primary: '#1f2937', accent: '#94a3b8' };
+}
+
+function loadArtImage(url: string, onLoaded: () => void): HTMLImageElement | null {
+  const cached = imageCache.get(url);
+  if (cached) return cached;
+
+  const waiters = imageLoading.get(url);
+  if (waiters) {
+    waiters.push(onLoaded);
+    return null;
+  }
+
+  imageLoading.set(url, [onLoaded]);
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    imageCache.set(url, img);
+    const callbacks = imageLoading.get(url) ?? [];
+    imageLoading.delete(url);
+    for (const cb of callbacks) cb();
+  };
+  img.onerror = () => {
+    imageLoading.delete(url);
+  };
+  img.src = url;
+  return null;
+}
+
+const TEX_W = 512;
+const TEX_H = 746;
+
+function paintCardBack(canvas: HTMLCanvasElement, img: HTMLImageElement | null): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  if (img) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Rotate 180 deg so BoxGeometry's -Y face is right-side up & un-mirrored when flipped (rot.z = PI)
+    ctx.save();
+    ctx.translate(canvas.width, canvas.height);
+    ctx.rotate(Math.PI);
+    // Slight 4.5% crop to trim the thin outer black scan border on Sleeve133.png
+    const padX = img.width * 0.045;
+    const padY = img.height * 0.045;
+    ctx.drawImage(
+      img,
+      padX,
+      padY,
+      img.width - padX * 2,
+      img.height - padY * 2,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+    ctx.restore();
+    return;
+  }
+
+  // Fallback dark navy while card_back.webp loads
+  ctx.fillStyle = '#090d1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+}
+
+export function getCardBackTexture(maxAnisotropy = 16): THREE.CanvasTexture {
+  if (cachedCardBack) return cachedCardBack;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_W;
+  canvas.height = TEX_H;
+
+  cachedCardBack = new THREE.CanvasTexture(canvas);
+  cachedCardBack.colorSpace = THREE.SRGBColorSpace;
+  cachedCardBack.anisotropy = maxAnisotropy;
+  cachedCardBack.minFilter = THREE.LinearMipmapLinearFilter;
+  cachedCardBack.magFilter = THREE.LinearFilter;
+  cachedCardBack.generateMipmaps = true;
+
+  const backUrl = 'cards/card_back.webp';
+  const loaded = loadArtImage(backUrl, () => {
+    paintCardBack(canvas, imageCache.get(backUrl) ?? null);
+    if (cachedCardBack) cachedCardBack.needsUpdate = true;
+  });
+  paintCardBack(canvas, loaded);
+  cachedCardBack.needsUpdate = true;
+  return cachedCardBack;
+}
+
+export const TRIGGER_ICON_URLS: Record<string, string> = {
+  CRITICAL: 'icons/trigger_critical.png',
+  DRAW: 'icons/trigger_draw.png',
+  STAND: 'icons/trigger_stand.png',
+  HEAL: 'icons/trigger_heal.png',
+};
+
+export const GRADE_ICON_URLS: Record<number, string> = {
+  0: 'icons/vg/grade0.svg',
+  1: 'icons/vg/grade1.svg',
+  2: 'icons/vg/grade2.svg',
+  3: 'icons/vg/grade3.svg',
+  4: 'icons/vg/grade4.svg',
+};
+
+export const GRADE_HEX_ICON_URLS: Record<number, string> = {
+  0: 'icons/vg/grade0_hex.svg',
+  1: 'icons/vg/grade1_hex.svg',
+  2: 'icons/vg/grade2_hex.svg',
+  3: 'icons/vg/grade3_hex.svg',
+  4: 'icons/vg/grade4_hex.svg',
+};
+
+export const SKILL_ICON_URLS: Record<string, string> = {
+  BOOST: 'icons/vg/boost.png',
+  INTERCEPT: 'icons/vg/intercept.png',
+  TWIN_DRIVE: 'icons/vg/twindrive.png',
+};
+
+const CRIT_SYMBOL_URL = 'icons/symbols/critical.png';
+
+function getTriggerStyle(trigger: string): { bg: string; fg: string; short: string } {
+  // Official Cardfight!! Vanguard Trigger colors
+  switch (trigger) {
+    case 'CRITICAL': return { bg: '#eab308', fg: '#0b1120', short: 'CRIT' };
+    case 'DRAW':     return { bg: '#dc2626', fg: '#ffffff', short: 'DRAW' };
+    case 'STAND':    return { bg: '#0284c7', fg: '#ffffff', short: 'STAND' };
+    case 'HEAL':     return { bg: '#16a34a', fg: '#ffffff', short: 'HEAL' };
+    default:         return { bg: '#64748b', fg: '#ffffff', short: trigger };
+  }
+}
+
+function drawFlatHexagon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number
+): void {
+  // Flat-top hexagon matching the exact reference Grade gem
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawConcaveArtPath(ctx: CanvasRenderingContext2D): void {
+  // Smooth concave pinched-waist card frame matching the Vanguard ZERO reference
+  ctx.beginPath();
+  ctx.moveTo(56, 48);
+  ctx.lineTo(452, 48);
+  ctx.lineTo(478, 74);
+  // Smooth right-side concave curve bowing inward near the middle, flaring out at the base
+  ctx.quadraticCurveTo(430, 346, 478, 636);
+  ctx.lineTo(448, 672);
+  ctx.lineTo(64, 672);
+  ctx.lineTo(34, 636);
+  // Smooth left-side concave curve bowing inward symmetrically
+  ctx.quadraticCurveTo(82, 346, 34, 74);
+  ctx.closePath();
+}
+
+function drawPowerHexBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  // Stretched hexagonal power plate (< 11000 >) matching the reference
+  const tip = 30;
+  ctx.beginPath();
+  ctx.moveTo(x + tip, y);
+  ctx.lineTo(x + w - tip, y);
+  ctx.lineTo(x + w, y + h / 2);
+  ctx.lineTo(x + w - tip, y + h);
+  ctx.lineTo(x + tip, y + h);
+  ctx.lineTo(x, y + h / 2);
+  ctx.closePath();
+}
+
+function drawGoldBevelGradeHex(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  grade: number
+): void {
+  ctx.save();
+  // Outer 3D gold-bronze bevel rim
+  const rimGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  rimGrad.addColorStop(0, '#fef9c3');
+  rimGrad.addColorStop(0.35, '#d4af37');
+  rimGrad.addColorStop(0.7, '#78350f');
+  rimGrad.addColorStop(1, '#f5d08a');
+  drawFlatHexagon(ctx, cx, cy, r);
+  ctx.fillStyle = rimGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#090d1a';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Inner dark metallic navy hexagon
+  const innerGrad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+  innerGrad.addColorStop(0, '#2a344d');
+  innerGrad.addColorStop(1, '#090e1c');
+  drawFlatHexagon(ctx, cx, cy, r * 0.78);
+  ctx.fillStyle = innerGrad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Crisp Grade numeral (VanguardImpact fallback while PNG loads)
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 90px "VeraHumana", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 4;
+  ctx.fillText(`${grade}`, cx, cy + 4);
+  ctx.restore();
+}
+
+interface CardIconImages {
+  trigger: HTMLImageElement | null;
+  gradeHex: HTMLImageElement | null;
+  crit: HTMLImageElement | null;
+}
+
+export type CardRenderMode =
+  | 'HAND'
+  | 'FIELD'
+  | 'FIELD_ART_ONLY'
+  | 'FIELD_REST_CW'
+  | 'FIELD_REST_CCW'
+  | 'FIELD_POPOUT_BASE';
+
+function paintCardFront(
+  canvas: HTMLCanvasElement,
+  def: CardDefinition,
+  effectivePower: number,
+  effectiveCritical: number,
+  artImg: HTMLImageElement | null,
+  mode: CardRenderMode = 'FIELD',
+  icons: CardIconImages = { trigger: null, gradeHex: null, crit: null }
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const { primary, accent } = getClanColor(def.clan);
+
+  // Keep outside of card shell & protruding top-left Grade hex 100% transparent
+  ctx.clearRect(0, 0, w, h);
+
+  // Helper: iridescent metallic gradient matching the Vanguard ZERO reference
+  const makeIridescent = (x0: number, y0: number, x1: number, y1: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    if (def.grade === 3) {
+      g.addColorStop(0.0, '#f0abfc');
+      g.addColorStop(0.18, '#ffffff');
+      g.addColorStop(0.36, '#22d3ee');
+      g.addColorStop(0.55, '#3b82f6');
+      g.addColorStop(0.74, '#e879f9');
+      g.addColorStop(0.9, '#ffffff');
+      g.addColorStop(1.0, '#22d3ee');
+    } else if (def.grade === 2) {
+      g.addColorStop(0.0, '#38bdf8');
+      g.addColorStop(0.25, '#e0f2fe');
+      g.addColorStop(0.5, '#a855f7');
+      g.addColorStop(0.75, '#38bdf8');
+      g.addColorStop(1.0, '#e0f2fe');
+    } else if (def.grade === 1) {
+      g.addColorStop(0.0, '#e2e8f0');
+      g.addColorStop(0.35, '#93c5fd');
+      g.addColorStop(0.7, '#f8fafc');
+      g.addColorStop(1.0, '#60a5fa');
+    } else {
+      g.addColorStop(0.0, '#e2e8f0');
+      g.addColorStop(0.5, '#94a3b8');
+      g.addColorStop(1.0, '#f1f5f9');
+    }
+    return g;
+  };
+
+  // 1. Clipped Concave Pinched-Waist Artwork Window (no outer rectangular border!)
+  const artX = 34;
+  const artY = 48;
+  const artW = 444;
+  const artH = 624;
+
+  ctx.save();
+  drawConcaveArtPath(ctx);
+  ctx.clip();
+
+  const bg = ctx.createRadialGradient(
+    w * 0.5,
+    artY + artH * 0.4,
+    24,
+    w * 0.5,
+    artY + artH * 0.48,
+    artH * 0.72
+  );
+  bg.addColorStop(0, accent);
+  bg.addColorStop(0.45, primary);
+  bg.addColorStop(1, '#060a14');
+  ctx.fillStyle = bg;
+  ctx.fillRect(artX, artY, artW, artH);
+
+  const isFullArt = def.imageUrl?.includes('/cutouts/') || def.imageUrl?.endsWith('.png');
+  if (artImg && mode !== 'FIELD_POPOUT_BASE') {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.filter = 'contrast(1.1) saturate(1.16)';
+    if (isFullArt) {
+      const availW = artW - 8;
+      const availH = artH - 12;
+      const scale = Math.min(availW / artImg.width, availH / artImg.height) * 1.06;
+      const dw = artImg.width * scale;
+      const dh = artImg.height * scale;
+      ctx.drawImage(artImg, (w - dw) / 2, artY + artH - dh + 10, dw, dh);
+    } else {
+      const sx = artImg.width * 0.04;
+      const sy = artImg.height * 0.04;
+      const sw = artImg.width * 0.92;
+      const sh = artImg.height * 0.62;
+      const srcRatio = sw / sh;
+      const dstRatio = artW / artH;
+      let cx = sx;
+      let cy = sy;
+      let cw = sw;
+      let ch = sh;
+      if (srcRatio > dstRatio) {
+        cw = sh * dstRatio;
+        cx = sx + (sw - cw) / 2;
+      } else {
+        ch = sw / dstRatio;
+        cy = sy + (sh - ch) / 2;
+      }
+      ctx.drawImage(artImg, cx, cy, cw, ch, artX, artY, artW, artH);
+    }
+    ctx.filter = 'none';
+  }
+  ctx.restore();
+
+  // 2. Thick Metallic Iridescent Concave Frame Bevel
+  ctx.save();
+  drawConcaveArtPath(ctx);
+  // Outer dark bevel outline
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
+  ctx.lineWidth = 18;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Main iridescent metallic bevel rim
+  ctx.strokeStyle = makeIridescent(34, 48, 478, 672);
+  ctx.lineWidth = 13;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Crisp bright inner specular highlight
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Official Trigger Icon PNG (top-right, only for Triggers)
+  if (def.triggerType) {
+    if (icons.trigger) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const iconW = 134;
+      const iconH = Math.round(iconW * (icons.trigger.height / icons.trigger.width));
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowBlur = 10;
+      ctx.drawImage(icons.trigger, w - iconW - 18, 20, iconW, iconH);
+      ctx.restore();
+    } else {
+      const ts = getTriggerStyle(def.triggerType);
+      ctx.fillStyle = ts.bg;
+      ctx.beginPath();
+      ctx.roundRect(w - 172, 28, 140, 48, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = ts.fg;
+      ctx.font = '700 28px "VeraHumana", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ts.short, w - 102, 53);
+    }
+  }
+
+  // 4 & 5. Power Plate + Grade Hexagon
+  // For FIELD_ART_ONLY (field VC/RC units), upright billboard sprites render Grade & Power facing the camera!
+  if (mode === 'FIELD_ART_ONLY') {
+    return;
+  }
+
+  const isRested = mode === 'FIELD_REST_CW' || mode === 'FIELD_REST_CCW';
+  const isBuffedPower = effectivePower > def.basePower;
+
+  if (isRested) {
+    // Rotate into screen-upright local coordinates anchored along the bottom edge of the rotated card
+    ctx.save();
+    if (mode === 'FIELD_REST_CW') {
+      ctx.translate(446, h / 2);
+      ctx.rotate(-Math.PI / 2);
+    } else {
+      ctx.translate(66, h / 2);
+      ctx.rotate(Math.PI / 2);
+    }
+
+    // Horizontal Power Plate along the bottom of the rotated card
+    const barW = 430;
+    const barH = 104;
+    const barX = -165;
+    const barY = -52;
+
+    ctx.save();
+    drawPowerHexBar(ctx, barX, barY, barW, barH);
+    const barFill = ctx.createLinearGradient(barX, barY, barX, barY + barH);
+    barFill.addColorStop(0, '#071d4d');
+    barFill.addColorStop(0.5, '#041233');
+    barFill.addColorStop(1, '#020a1f');
+    ctx.fillStyle = barFill;
+    ctx.fill();
+
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    const barRim = ctx.createLinearGradient(barX, barY, barX + barW, barY + barH);
+    barRim.addColorStop(0.0, '#22d3ee');
+    barRim.addColorStop(0.32, '#38bdf8');
+    barRim.addColorStop(0.68, '#a855f7');
+    barRim.addColorStop(1.0, '#e879f9');
+    ctx.strokeStyle = barRim;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.restore();
+
+    // Upright slanted Power numerals inside the rotated bottom power plate
+    ctx.save();
+    const pwrCenterX = effectiveCritical > 1 ? barX + barW / 2 - 22 : barX + barW / 2 + 10;
+    const pwrCenterY = barY + barH / 2 + 3;
+    ctx.translate(pwrCenterX, pwrCenterY);
+    ctx.transform(1, 0, -0.17, 1, 0, 0);
+    ctx.font = '700 84px "VeraHumana", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#020617';
+    const pwrText = `${effectivePower}`;
+    ctx.strokeText(pwrText, 0, 0);
+    ctx.fillStyle = isBuffedPower ? '#38bdf8' : '#facc15';
+    ctx.fillText(pwrText, 0, 0);
+    ctx.restore();
+
+    if (effectiveCritical > 1) {
+      ctx.save();
+      const critRightX = barX + barW - 26;
+      ctx.font = '700 44px "VeraHumana", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#020617';
+      ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      if (icons.crit) {
+        ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
+        const cSize = 38;
+        ctx.drawImage(icons.crit, critRightX - 66, barY + (barH - cSize) / 2, cSize, cSize);
+        ctx.filter = 'none';
+      }
+      ctx.restore();
+    }
+
+    // Upright Grade Hexagon at the bottom-left corner overlapping the left tip of the Power bar
+    if (icons.gradeHex) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const gW = 148;
+      const gH = Math.round(gW * (icons.gradeHex.height / icons.gradeHex.width));
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+      ctx.shadowBlur = 12;
+      ctx.drawImage(icons.gradeHex, -284, -84, gW, gH);
+      ctx.restore();
+    } else {
+      drawGoldBevelGradeHex(ctx, -210, -14, 72, def.grade);
+    }
+
+    ctx.restore();
+  } else {
+    // Standard upright Standing / Hand card layout
+    const barW = 360;
+    const barH = 96;
+    const barX = (w - barW) / 2;
+    const barY = 624;
+
+    ctx.save();
+    drawPowerHexBar(ctx, barX, barY, barW, barH);
+    const barFill = ctx.createLinearGradient(barX, barY, barX, barY + barH);
+    barFill.addColorStop(0, '#071d4d');
+    barFill.addColorStop(0.5, '#041233');
+    barFill.addColorStop(1, '#020a1f');
+    ctx.fillStyle = barFill;
+    ctx.fill();
+
+    // Dark outer bevel + bright iridescent cyan/magenta rim
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    const barRim = ctx.createLinearGradient(barX, barY, barX + barW, barY + barH);
+    barRim.addColorStop(0.0, '#22d3ee');
+    barRim.addColorStop(0.32, '#38bdf8');
+    barRim.addColorStop(0.68, '#a855f7');
+    barRim.addColorStop(1.0, '#e879f9');
+    ctx.strokeStyle = barRim;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.restore();
+
+    // Crisp slanted solid-color Power numerals
+    ctx.save();
+    const pwrCenterX = effectiveCritical > 1 ? w / 2 - 26 : w / 2;
+    const pwrCenterY = barY + barH / 2 + 3;
+    ctx.translate(pwrCenterX, pwrCenterY);
+    ctx.transform(1, 0, -0.17, 1, 0, 0); // sleek Vanguard ZERO italic slant
+    ctx.font = '700 84px "VeraHumana", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#020617';
+    const pwrText = `${effectivePower}`;
+    ctx.strokeText(pwrText, 0, 0);
+    ctx.fillStyle = isBuffedPower ? '#38bdf8' : '#facc15';
+    ctx.fillText(pwrText, 0, 0);
+    ctx.restore();
+
+    // Official Critical icon + multiplier if > 1
+    if (effectiveCritical > 1) {
+      ctx.save();
+      const critRightX = barX + barW - 26;
+      ctx.font = '700 44px "VeraHumana", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#020617';
+      ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      if (icons.crit) {
+        ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
+        const cSize = 38;
+        ctx.drawImage(icons.crit, critRightX - 66, barY + (barH - cSize) / 2, cSize, cSize);
+        ctx.filter = 'none';
+      }
+      ctx.restore();
+    }
+
+    // Protruding Top-Left Flat-Top Grade Hexagon (using our HD generated grade*_hex.svg!)
+    if (icons.gradeHex) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const gW = 148;
+      const gH = Math.round(gW * (icons.gradeHex.height / icons.gradeHex.width));
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+      ctx.shadowBlur = 12;
+      ctx.drawImage(icons.gradeHex, 8, 12, gW, gH);
+      ctx.restore();
+    } else {
+      drawGoldBevelGradeHex(ctx, 82, 82, 72, def.grade);
+    }
+  }
+}
+
+export function getCardFrontTexture(
+  def: CardDefinition,
+  effectivePower: number,
+  effectiveCritical: number,
+  maxAnisotropy = 16,
+  mode: CardRenderMode = 'FIELD'
+): THREE.CanvasTexture {
+  const key = `${def.id}:${effectivePower}:${effectiveCritical}:${mode}`;
+  const existing = textureCache.get(key);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_W;
+  canvas.height = TEX_H;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  textureCache.set(key, tex);
+
+  const trigUrl = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : undefined;
+  const gradeHexUrl = GRADE_HEX_ICON_URLS[def.grade];
+
+  const gatherIcons = (): CardIconImages => ({
+    trigger: trigUrl ? (imageCache.get(trigUrl) ?? null) : null,
+    gradeHex: gradeHexUrl ? (imageCache.get(gradeHexUrl) ?? null) : null,
+    crit: imageCache.get(CRIT_SYMBOL_URL) ?? null,
+  });
+
+  const repaint = () => {
+    const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
+    paintCardFront(canvas, def, effectivePower, effectiveCritical, loadedArt, mode, gatherIcons());
+    tex.needsUpdate = true;
+  };
+
+  const cachedImg = def.imageUrl ? loadArtImage(def.imageUrl, repaint) : null;
+  if (trigUrl) loadArtImage(trigUrl, repaint);
+  if (gradeHexUrl) loadArtImage(gradeHexUrl, repaint);
+  loadArtImage(CRIT_SYMBOL_URL, repaint);
+
+  // Actively load official Vanguard fonts & repaint once ready so Impact always renders on 3D cards!
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts
+      .load('700 84px "VeraHumana"')
+      .then(repaint)
+      .catch(() => {});
+  }
+
+  paintCardFront(canvas, def, effectivePower, effectiveCritical, cachedImg, mode, gatherIcons());
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Creates a live <canvas> element painted with the exact same Vanguard ZERO hand-card design
+ * for use inside DOM popups like View Soul and Heal Damage pickers.
+ */
+export function createCardFaceCanvas(
+  def: CardDefinition,
+  effectivePower = def.basePower,
+  effectiveCritical = def.baseCritical
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_W;
+  canvas.height = TEX_H;
+  canvas.className = 'vg-card-canvas';
+
+  const trigUrl = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : undefined;
+  const gradeHexUrl = GRADE_HEX_ICON_URLS[def.grade];
+
+  const gatherIcons = (): CardIconImages => ({
+    trigger: trigUrl ? (imageCache.get(trigUrl) ?? null) : null,
+    gradeHex: gradeHexUrl ? (imageCache.get(gradeHexUrl) ?? null) : null,
+    crit: imageCache.get(CRIT_SYMBOL_URL) ?? null,
+  });
+
+  const repaint = () => {
+    const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
+    paintCardFront(canvas, def, effectivePower, effectiveCritical, loadedArt, 'HAND', gatherIcons());
+  };
+
+  const cachedImg = def.imageUrl ? loadArtImage(def.imageUrl, repaint) : null;
+  if (trigUrl) loadArtImage(trigUrl, repaint);
+  if (gradeHexUrl) loadArtImage(gradeHexUrl, repaint);
+  loadArtImage(CRIT_SYMBOL_URL, repaint);
+
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts
+      .load('700 84px "VeraHumana"')
+      .then(repaint)
+      .catch(() => {});
+  }
+
+  paintCardFront(canvas, def, effectivePower, effectiveCritical, cachedImg, 'HAND', gatherIcons());
+  return canvas;
+}
+
+/**
+ * Upright billboard texture for the Power plate (< 10000 >) rendered on a camera-facing THREE.Sprite
+ * so Power numbers stay 100% upright while the 3D card lies tilted/rotated on the playmat.
+ */
+export function getPowerBadgeTexture(
+  def: CardDefinition,
+  effectivePower: number,
+  effectiveCritical: number,
+  maxAnisotropy = 16
+): THREE.CanvasTexture {
+  const isBuffed = effectivePower > def.basePower;
+  const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}`;
+  const existing = powerBadgeCache.get(key);
+  if (existing) return existing;
+
+  const cw = 396;
+  const ch = 116;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  powerBadgeCache.set(key, tex);
+
+  const paint = () => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cw, ch);
+
+    const barX = 14;
+    const barY = 10;
+    const barW = cw - 28;
+    const barH = ch - 20;
+
+    ctx.save();
+    drawPowerHexBar(ctx, barX, barY, barW, barH);
+    const barFill = ctx.createLinearGradient(barX, barY, barX, barY + barH);
+    barFill.addColorStop(0, '#071d4d');
+    barFill.addColorStop(0.5, '#041233');
+    barFill.addColorStop(1, '#020a1f');
+    ctx.fillStyle = barFill;
+    ctx.fill();
+
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    const barRim = ctx.createLinearGradient(barX, barY, barX + barW, barY + barH);
+    barRim.addColorStop(0.0, '#22d3ee');
+    barRim.addColorStop(0.32, '#38bdf8');
+    barRim.addColorStop(0.68, '#a855f7');
+    barRim.addColorStop(1.0, '#e879f9');
+    ctx.strokeStyle = barRim;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    const pwrCenterX = effectiveCritical > 1 ? cw / 2 - 26 : cw / 2;
+    const pwrCenterY = barY + barH / 2 + 3;
+    ctx.translate(pwrCenterX, pwrCenterY);
+    ctx.transform(1, 0, -0.17, 1, 0, 0);
+    ctx.font = '700 80px "VeraHumana", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#020617';
+    const pwrText = `${effectivePower}`;
+    ctx.strokeText(pwrText, 0, 0);
+    ctx.fillStyle = isBuffed ? '#38bdf8' : '#facc15';
+    ctx.fillText(pwrText, 0, 0);
+    ctx.restore();
+
+    if (effectiveCritical > 1) {
+      ctx.save();
+      const critRightX = barX + barW - 24;
+      ctx.font = '700 42px "VeraHumana", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#020617';
+      ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      const critImg = imageCache.get(CRIT_SYMBOL_URL);
+      if (critImg) {
+        ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
+        const cSize = 36;
+        ctx.drawImage(critImg, critRightX - 62, barY + (barH - cSize) / 2, cSize, cSize);
+        ctx.filter = 'none';
+      }
+      ctx.restore();
+    }
+    tex.needsUpdate = true;
+  };
+
+  loadArtImage(CRIT_SYMBOL_URL, paint);
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts
+      .load('700 80px "VeraHumana"')
+      .then(paint)
+      .catch(() => {});
+  }
+  paint();
+  return tex;
+}
+
+/**
+ * Upright billboard texture for the Grade hexagon badge rendered on a camera-facing THREE.Sprite.
+ */
+export function getGradeBadgeTexture(
+  grade: number,
+  maxAnisotropy = 16
+): THREE.CanvasTexture {
+  const existing = gradeBadgeCache.get(grade);
+  if (existing) return existing;
+
+  const cw = 168;
+  const ch = 160;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  gradeBadgeCache.set(grade, tex);
+
+  const url = GRADE_HEX_ICON_URLS[grade] ?? GRADE_HEX_ICON_URLS[0];
+  const paint = () => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cw, ch);
+    const img = imageCache.get(url);
+    if (img) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 10;
+      const gW = 148;
+      const gH = Math.round(gW * (img.height / img.width));
+      ctx.drawImage(img, (cw - gW) / 2, (ch - gH) / 2, gW, gH);
+      ctx.restore();
+    } else {
+      drawGoldBevelGradeHex(ctx, cw / 2, ch / 2, 68, grade);
+    }
+    tex.needsUpdate = true;
+  };
+
+  loadArtImage(url, paint);
+  paint();
+  return tex;
+}

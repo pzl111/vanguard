@@ -1,0 +1,2236 @@
+import * as THREE from 'three';
+import { getCardDef, opponentOf } from '../engine/state.ts';
+import { getEffectiveStats } from '../engine/stats.ts';
+import { CardDefinition, CircleId, GameEvent, GameState, PlayerId, Zone } from '../engine/types.ts';
+import {
+  CardRenderMode,
+  getCardBackTexture,
+  getCardFrontTexture,
+  getGradeBadgeTexture,
+  getHologramCutoutTexture,
+  getPowerBadgeTexture,
+  TRIGGER_ICON_URLS,
+} from './cardTexture.ts';
+import { getPlaymatTexture, TABLE_DEPTH, TABLE_WIDTH } from './playmatTexture.ts';
+import {
+  CARD_HEIGHT,
+  CARD_THICKNESS,
+  CARD_WIDTH,
+  CardTransform,
+  getCirclePosition,
+  getDamagePosition,
+  getDeckPosition,
+  getDropPosition,
+  getGuardPosition,
+  getHandTransform,
+} from './layout3d.ts';
+
+export interface Scene3DCallbacks {
+  onCircleClick: (playerId: PlayerId, circleId: CircleId, isTop: boolean) => void;
+  onHandCardClick: (cardInstanceId: string) => void;
+  onGuardCardClick?: (cardInstanceId: string) => void;
+  onEmptyClick?: () => void;
+  onCardHover?: (cardInstanceId: string | null) => void;
+  onCardLongPress?: (cardInstanceId: string) => void;
+  onCardLand?: () => void;
+  onCardMove?: () => void;
+  onCardRotate?: () => void;
+  onDriveCardArrived?: (cardInstanceId: string) => void;
+  onTriggerBurst?: (triggerType: string, cardInstanceId: string) => void;
+}
+
+export interface Scene3DSelection {
+  selectedHandCardId: string | null;
+  selectedAttackerCircle: CircleId | null;
+  selectedMoveCircle?: CircleId | null;
+  playableActCircles?: CircleId[];
+  disabledHandCardIds?: Set<string>;
+  redrawSelection: Set<string>;
+  revealOpponentHand?: boolean;
+  hideBottom3DHand?: boolean;
+  hideTop3DHand?: boolean;
+}
+
+interface Waypoint {
+  pos: THREE.Vector3;
+  rot: THREE.Euler;
+  scale: number;
+  duration: number;
+  arcHeight: number;
+}
+
+interface CardMeshEntry {
+  mesh: THREE.Mesh;
+  powerSprite: THREE.Sprite;
+  gradeSprite: THREE.Sprite;
+  showBadges: boolean;
+  isRested: boolean;
+  isTopOwner: boolean;
+  lastBadgeKey: string;
+  startPos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  startRot: THREE.Euler;
+  targetRot: THREE.Euler;
+  startScale: number;
+  targetScale: number;
+  startDelay: number;
+  animElapsed: number;
+  animDuration: number;
+  arcHeight: number;
+  queue: Waypoint[];
+  lastZone: Zone | null;
+  lastTextureKey: string;
+  playLandSound?: boolean;
+  hideAfterAnim?: boolean;
+}
+
+interface PulseRing {
+  mesh: THREE.Object3D;
+  age: number;
+  maxAge: number;
+  delay?: number;
+}
+
+interface HoloEntry {
+  group: THREE.Group;
+  standee: THREE.Mesh;
+  ring: THREE.Mesh;
+  beam: THREE.Mesh;
+  baseY: number;
+  phase: number;
+  targetOpacity: number;
+  currentScale: number;
+  targetScale: number;
+  active: boolean;
+}
+
+const ALL_CIRCLES: CircleId[] = ['FL', 'VC', 'FR', 'BL', 'BC', 'BR'];
+
+export interface ViewTuning {
+  camY: number;
+  camZ: number;
+  lookZ: number;
+  fov: number;
+  matOffsetY: number;
+  matOffsetZ: number;
+  matTiltX: number;
+  oppHandY: number;
+  oppHandZ: number;
+  oppHandTiltX: number;
+  oppHandScale: number;
+  myHandY: number;
+  myHandZ: number;
+  myHandTiltX: number;
+  myHandScale: number;
+}
+
+export const DEFAULT_VIEW_TUNING: ViewTuning = {
+  camY: 6.3,
+  camZ: 6.2,
+  lookZ: 0.9,
+  fov: 59,
+  matOffsetY: 0.8,
+  matOffsetZ: -0.15,
+  matTiltX: 10,
+  oppHandY: 0,
+  oppHandZ: 0,
+  oppHandTiltX: 0,
+  oppHandScale: 1,
+  myHandY: 0,
+  myHandZ: 0,
+  myHandTiltX: 0,
+  myHandScale: 1,
+};
+
+export class Vanguard3DScene {
+  private container: HTMLElement;
+  private scene: THREE.Scene;
+  private matGroup: THREE.Group;
+  private camera: THREE.PerspectiveCamera;
+  private renderer: THREE.WebGLRenderer;
+  private raycaster = new THREE.Raycaster();
+  private pointer = new THREE.Vector2(-99, -99);
+  private viewTuning: ViewTuning = { ...DEFAULT_VIEW_TUNING };
+
+  private cardGeometry: THREE.BoxGeometry;
+  private edgeMaterial: THREE.MeshBasicMaterial;
+  private backMaterial: THREE.MeshBasicMaterial;
+  private vcRingTex!: THREE.Texture;
+  private rgRingTex!: THREE.Texture;
+  private bloomTex!: THREE.Texture;
+  private triggerIconTextures = new Map<string, THREE.Texture>();
+  private maxAnisotropy: number;
+  private enableHolograms = false;
+
+  private cardEntries = new Map<string, CardMeshEntry>();
+  private holoEntries = new Map<string, HoloEntry>();
+  private circlePads = new Map<string, THREE.Mesh>(); // invisible raycast hit pads: `${side}:${circleId}`
+  private baseCirclePlanes = new Map<string, THREE.Mesh>(); // individual static VC/RC mat circles hidden when highlighted
+  private circleRings = new Map<string, THREE.Group>(); // bright pulsating mat-circle glow overlays
+  private activeGlowRings = new Set<string>();
+  private attackArrowGroup: THREE.Group | null = null;
+  private attackCurve: THREE.QuadraticBezierCurve3 | null = null;
+  private attackPulses: THREE.Mesh[] = [];
+  private attackTip: THREE.Mesh | null = null;
+  private pulseRings: PulseRing[] = [];
+  private revealedCardIds = new Set<string>();
+  private revealOrder: string[] = [];
+  private fixedPerspective: PlayerId | null = null;
+  private elapsedClock = 0;
+
+  private hoveredCardId: string | null = null;
+  private isHandZoneHovered = false;
+  private inspectedCardId: string | null = null;
+  private longPressTimer: number | null = null;
+  private longPressStartX = 0;
+  private longPressStartY = 0;
+  private suppressNextClick = false;
+  private latestState: GameState | null = null;
+  private latestRegistry: Record<string, CardDefinition> = {};
+  private latestSelection: Scene3DSelection = {
+    selectedHandCardId: null,
+    selectedAttackerCircle: null,
+    redrawSelection: new Set(),
+  };
+
+  private callbacks: Scene3DCallbacks;
+  private rafId = 0;
+  private lastFrameTime = performance.now();
+  private resizeObserver: ResizeObserver;
+
+  constructor(container: HTMLElement, callbacks: Scene3DCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#070b14');
+    this.matGroup = new THREE.Group();
+    this.matGroup.position.set(0, 0.8, -0.15);
+    this.matGroup.rotation.set((10 * Math.PI) / 180, 0, 0);
+    this.scene.add(this.matGroup);
+
+    const w = container.clientWidth || 800;
+    const h = container.clientHeight || 600;
+    this.camera = new THREE.PerspectiveCamera(59, w / h, 0.1, 60);
+    this.applyCameraTransform();
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(w, h);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
+
+    // Transparent side edges + alphaTest front so the pinched-waist card silhouette has ZERO black rectangle behind it!
+    this.cardGeometry = new THREE.BoxGeometry(CARD_WIDTH, CARD_THICKNESS, CARD_HEIGHT);
+    this.edgeMaterial = new THREE.MeshBasicMaterial({
+      visible: false,
+    });
+    this.backMaterial = new THREE.MeshBasicMaterial({
+      map: getCardBackTexture(this.maxAnisotropy),
+      fog: false,
+      shadowSide: THREE.FrontSide,
+    });
+
+    this.setupLighting();
+    this.setupTable();
+
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.onPointerUp);
+    this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
+    this.renderer.domElement.addEventListener('click', this.onClick);
+    this.renderer.domElement.addEventListener('contextmenu', this.onContextMenu);
+
+    this.resizeObserver = new ResizeObserver(() => this.onResize());
+    this.resizeObserver.observe(container);
+    document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', this.onFullscreenChange);
+
+    this.animate();
+  }
+
+  private setupLighting(): void {
+    const ambient = new THREE.AmbientLight('#c7d2fe', 0.9);
+    this.scene.add(ambient);
+
+    const key = new THREE.DirectionalLight('#ffffff', 1.35);
+    key.position.set(4, 13, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 2;
+    key.shadow.camera.far = 30;
+    key.shadow.camera.left = -8;
+    key.shadow.camera.right = 8;
+    key.shadow.camera.top = 8;
+    key.shadow.camera.bottom = -8;
+    this.scene.add(key);
+
+    const rim = new THREE.PointLight('#3b82f6', 1.2, 22);
+    rim.position.set(-5, 5, -6);
+    this.scene.add(rim);
+  }
+
+  private setupTable(): void {
+    // Official-style Vanguard Playmat textured onto the 3D tabletop
+    const tableGeo = new THREE.PlaneGeometry(TABLE_WIDTH, TABLE_DEPTH);
+    const tableMat = new THREE.MeshStandardMaterial({
+      map: getPlaymatTexture(this.maxAnisotropy),
+      roughness: 0.78,
+      metalness: 0.06,
+    });
+    const table = new THREE.Mesh(tableGeo, tableMat);
+    table.rotation.x = -Math.PI / 2;
+    table.receiveShadow = true;
+    this.matGroup.add(table);
+
+    // Load official HD Vanguard (red) & Rear-guard (green) circle icons for flush mat glows & placement bursts
+    const texLoader = new THREE.TextureLoader();
+    this.vcRingTex = texLoader.load('mat/vc_circle.jpg');
+    this.vcRingTex.colorSpace = THREE.SRGBColorSpace;
+    this.vcRingTex.anisotropy = this.maxAnisotropy;
+    this.rgRingTex = texLoader.load('mat/rg_circle.jpg');
+    this.rgRingTex.colorSpace = THREE.SRGBColorSpace;
+    this.rgRingTex.anisotropy = this.maxAnisotropy;
+
+    for (const [tType, url] of Object.entries(TRIGGER_ICON_URLS)) {
+      const tTex = texLoader.load(url);
+      tTex.colorSpace = THREE.SRGBColorSpace;
+      tTex.anisotropy = this.maxAnisotropy;
+      this.triggerIconTextures.set(tType, tTex);
+    }
+
+    // Create soft radial bloom texture so mat-circle glows pop vividly even around occupied cards
+    const bloomCanvas = document.createElement('canvas');
+    bloomCanvas.width = 256;
+    bloomCanvas.height = 256;
+    const bctx = bloomCanvas.getContext('2d')!;
+    const bg = bctx.createRadialGradient(128, 128, 36, 128, 128, 128);
+    bg.addColorStop(0.0, 'rgba(255,255,255,0.25)');
+    bg.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+    bg.addColorStop(0.82, 'rgba(255,255,255,0.45)');
+    bg.addColorStop(1.0, 'rgba(255,255,255,0)');
+    bctx.fillStyle = bg;
+    bctx.fillRect(0, 0, 256, 256);
+    const bloomTex = new THREE.CanvasTexture(bloomCanvas);
+    this.bloomTex = bloomTex;
+
+    // Invisible clickable hit pads + vivid multi-layer additive glow overlays right over the mat markings
+    for (const side of ['BOTTOM', 'TOP'] as const) {
+      const isTop = side === 'TOP';
+      for (const c of ALL_CIRCLES) {
+        const pos = getCirclePosition(c, isTop);
+        const padGeo = new THREE.PlaneGeometry(CARD_WIDTH + 0.28, CARD_HEIGHT + 0.28);
+        const padMat = new THREE.MeshBasicMaterial({
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const pad = new THREE.Mesh(padGeo, padMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(pos.x, 0.01, pos.z);
+        pad.userData = { kind: 'CIRCLE', side, circleId: c };
+        this.matGroup.add(pad);
+        this.circlePads.set(`${side}:${c}`, pad);
+
+        const isVc = c === 'VC';
+        const exactMatSize = isVc ? CARD_WIDTH * 1.62 : CARD_WIDTH * 1.46;
+
+        // Static mat circle plane (hidden automatically whenever this circle's highlight is active)
+        const baseGeo = new THREE.PlaneGeometry(exactMatSize, exactMatSize);
+        const baseMat = new THREE.MeshBasicMaterial({
+          map: isVc ? this.vcRingTex : this.rgRingTex,
+          color: '#ffffff',
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const baseCircle = new THREE.Mesh(baseGeo, baseMat);
+        baseCircle.rotation.x = -Math.PI / 2;
+        baseCircle.rotation.z = isTop ? Math.PI : 0;
+        baseCircle.position.set(pos.x, 0.008, pos.z);
+        this.matGroup.add(baseCircle);
+        this.baseCirclePlanes.set(`${side}:${c}`, baseCircle);
+
+        const glowGroup = new THREE.Group();
+        glowGroup.position.set(pos.x, 0.014, pos.z);
+        glowGroup.visible = false;
+
+        // Layer 1: Tight radial aura halo hugging the rune circle
+        const auraGeo = new THREE.PlaneGeometry(exactMatSize * 1.04, exactMatSize * 1.04);
+        const auraMat = new THREE.MeshBasicMaterial({
+          map: bloomTex,
+          color: isVc ? '#dc2626' : '#10b981',
+          transparent: true,
+          opacity: 0.45,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const aura = new THREE.Mesh(auraGeo, auraMat);
+        aura.rotation.x = -Math.PI / 2;
+        aura.userData = { isAura: true, baseColor: isVc ? '#dc2626' : '#10b981' };
+        glowGroup.add(aura);
+
+        // Layer 2: Single razor-sharp mat rune marking (no double-stacked offset ghosting)
+        const ringGeo = new THREE.PlaneGeometry(exactMatSize, exactMatSize);
+        const ringMat = new THREE.MeshBasicMaterial({
+          map: isVc ? this.vcRingTex : this.rgRingTex,
+          color: '#ffffff',
+          transparent: true,
+          opacity: 1,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.rotation.z = isTop ? Math.PI : 0;
+        ring.position.y = 0.002;
+        glowGroup.add(ring);
+
+        this.matGroup.add(glowGroup);
+        this.circleRings.set(`${side}:${c}`, glowGroup);
+      }
+    }
+  }
+
+  public playEventEffects(events: GameEvent[], state: GameState): void {
+    const viewing: PlayerId =
+      this.fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
+
+    for (const ev of events) {
+      if (
+        ev.type === 'DRIVE_CHECKED' ||
+        ev.type === 'DAMAGE_CHECKED' ||
+        ev.type === 'CARD_DRAWN'
+      ) {
+        const cid = String(ev.payload.cardInstanceId ?? '');
+        if (cid) {
+          if (ev.type !== 'CARD_DRAWN') this.revealedCardIds.add(cid);
+          if (!this.revealOrder.includes(cid)) this.revealOrder.push(cid);
+        }
+      }
+      if (ev.type === 'TRIGGER_ACTIVATED' && ev.playerId) {
+        const pos = getCirclePosition('VC', ev.playerId !== viewing);
+        const trig = String(ev.payload.triggerType ?? '');
+        const color =
+          trig === 'CRITICAL'
+            ? '#facc15'
+            : trig === 'HEAL'
+              ? '#4ade80'
+              : trig === 'STAND'
+                ? '#38bdf8'
+                : '#f97316';
+        this.spawnPulseRing(pos.x, pos.z, color, 1.3);
+      } else if (ev.type === 'CARD_RODE' && ev.playerId) {
+        const isTop = ev.playerId !== viewing;
+        const pos = getCirclePosition('VC', isTop);
+        // Trigger burst right as the ridden card lands on VC (~0.50s flight time)
+        this.spawnCircleBurst(pos.x, pos.z, true, isTop, 0.48);
+      } else if (ev.type === 'UNIT_CALLED' && ev.playerId) {
+        const isTop = ev.playerId !== viewing;
+        const circleId = ev.payload.circleId as CircleId | undefined;
+        if (circleId) {
+          const pos = getCirclePosition(circleId, isTop);
+          // Trigger burst right as the called card lands on the RC circle (~0.50s flight time)
+          this.spawnCircleBurst(pos.x, pos.z, circleId === 'VC', isTop, 0.48);
+        }
+      } else if (ev.type === 'ATTACK_HIT') {
+        const tgtId = String(ev.payload.targetId ?? '');
+        const tgt = state.cards[tgtId];
+        if (tgt && tgt.circleId) {
+          const pos = getCirclePosition(tgt.circleId, tgt.ownerId !== viewing);
+          this.spawnPulseRing(pos.x, pos.z, '#ef4444', 0.9);
+        }
+      } else if (ev.type === 'GUARD_CALLED' || ev.type === 'INTERCEPTED') {
+        this.spawnPulseRing(0, 0, '#60a5fa', 0.75);
+      }
+    }
+  }
+
+  private spawnTriggerIconBurst(
+    spotPos: THREE.Vector3,
+    spotRot: THREE.Euler,
+    triggerType: string,
+    cardInstanceId: string,
+    delay: number
+  ): void {
+    const iconTex = this.triggerIconTextures.get(triggerType);
+    if (!iconTex) return;
+
+    const color =
+      triggerType === 'CRITICAL'
+        ? '#ffe100'
+        : triggerType === 'HEAL'
+          ? '#00ff66'
+          : triggerType === 'STAND'
+            ? '#00d4ff'
+            : '#ff2a2a';
+
+    const group = new THREE.Group();
+    // Anchor directly over the card's top-right printed Trigger icon in the card's rotated local space
+    const cornerOffset = new THREE.Vector3(
+      0.328 * CARD_WIDTH * 1.25,
+      0.08,
+      -0.401 * CARD_HEIGHT * 1.25
+    ).applyEuler(spotRot);
+    group.position.copy(spotPos).add(cornerOffset);
+    group.rotation.copy(spotRot);
+    group.visible = delay <= 0;
+    group.userData = { isTriggerBurst: true, triggerType, cardInstanceId };
+
+    // Double-layered vivid flash halo behind the trigger icon for unmistakable color pop
+    for (const [size, yOff] of [
+      [3.4, 0.01],
+      [2.2, 0.02],
+    ] as const) {
+      const haloGeo = new THREE.PlaneGeometry(size, size);
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: this.bloomTex,
+        color,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = yOff;
+      halo.renderOrder = 30;
+      halo.userData = { isAura: true };
+      group.add(halo);
+    }
+
+    // Official 3D Trigger Icon overlay (larger & punchier)
+    const iconGeo = new THREE.PlaneGeometry(1.95, 1.55);
+    const iconMat = new THREE.MeshBasicMaterial({
+      map: iconTex,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    const iconMesh = new THREE.Mesh(iconGeo, iconMat);
+    iconMesh.rotation.x = -Math.PI / 2;
+    iconMesh.position.y = 0.04;
+    iconMesh.renderOrder = 31;
+    group.add(iconMesh);
+
+    this.matGroup.add(group);
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.72, delay });
+  }
+
+  private spawnCircleBurst(
+    x: number,
+    z: number,
+    isVc: boolean,
+    isTop: boolean,
+    delay = 0
+  ): void {
+    const exactMatSize = isVc ? CARD_WIDTH * 1.62 : CARD_WIDTH * 1.46;
+    const group = new THREE.Group();
+    group.position.set(x, 0.08, z);
+    group.visible = delay <= 0;
+    group.userData = { isCircleBurst: true };
+
+    // Radiant radial bloom aura matching the mat circle glow
+    const auraGeo = new THREE.PlaneGeometry(exactMatSize * 1.32, exactMatSize * 1.32);
+    const auraMat = new THREE.MeshBasicMaterial({
+      map: this.bloomTex,
+      color: isVc ? '#ff3b5c' : '#22ff88',
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const aura = new THREE.Mesh(auraGeo, auraMat);
+    aura.rotation.x = -Math.PI / 2;
+    aura.userData = { isAura: true };
+    group.add(aura);
+
+    // Double-stacked additive rune markings for a bright, punchy landing burst
+    for (const scaleMult of [1.0, 1.05]) {
+      const geo = new THREE.PlaneGeometry(exactMatSize * scaleMult, exactMatSize * scaleMult);
+      const mat = new THREE.MeshBasicMaterial({
+        map: isVc ? this.vcRingTex : this.rgRingTex,
+        color: '#ffffff',
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = isTop ? Math.PI : 0;
+      mesh.position.y = scaleMult > 1 ? 0.004 : 0.002;
+      group.add(mesh);
+    }
+
+    this.matGroup.add(group);
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.74, delay });
+  }
+
+  private spawnPulseRing(x: number, z: number, color: string, maxAge: number): void {
+    const geo = new THREE.RingGeometry(0.45, 0.72, 40);
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.09, z);
+    this.matGroup.add(mesh);
+    this.pulseRings.push({ mesh, age: 0, maxAge });
+  }
+
+  public syncState(
+    state: GameState,
+    registry: Record<string, CardDefinition>,
+    selection: Scene3DSelection,
+    fixedPerspective: PlayerId | null = null
+  ): void {
+    this.latestState = state;
+    this.latestRegistry = registry;
+    this.latestSelection = selection;
+    this.fixedPerspective = fixedPerspective;
+
+    const viewing: PlayerId =
+      fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
+    const opp: PlayerId = opponentOf(viewing);
+
+    // Update circle pad highlights
+    this.updateCircleHighlights(state, viewing, opp, selection);
+
+    // Compute desired transform for every card instance
+    const desired = new Map<string, CardTransform>();
+
+    const placePlayer = (pid: PlayerId, isTop: boolean) => {
+      const p = state.players[pid];
+
+      // Deck
+      p.deck.forEach((id, i) => {
+        const pos = getDeckPosition(p.deck.length - 1 - i, isTop);
+        desired.set(id, {
+          position: pos,
+          rotation: { x: 0, y: isTop ? Math.PI : 0, z: Math.PI }, // face down
+        });
+      });
+
+      // Drop
+      p.drop.forEach((id, i) => {
+        const pos = getDropPosition(i, isTop);
+        desired.set(id, {
+          position: pos,
+          rotation: { x: 0, y: isTop ? Math.PI : 0, z: 0 },
+        });
+      });
+
+      // Soul (stacked right underneath VC, rotating sideways together when VC attacks/rests!)
+      const vcPos = getCirclePosition('VC', isTop);
+      const vcCard = p.circles.VC ? state.cards[p.circles.VC] : null;
+      const vcRestRot = vcCard && vcCard.orientation === 'REST' ? -Math.PI / 2 : 0;
+      const baseYRot = isTop ? Math.PI : 0;
+      p.soul.forEach((id, i) => {
+        desired.set(id, {
+          position: {
+            x: vcPos.x + (vcRestRot !== 0 ? (isTop ? 0.05 : -0.05) : 0),
+            y: 0.015 + i * 0.01,
+            z: vcPos.z + (vcRestRot === 0 ? (isTop ? -0.06 : 0.06) : 0),
+          },
+          rotation: { x: 0, y: baseYRot + vcRestRot, z: 0 },
+        });
+      });
+
+      // Damage Zone (horizontal cards facing outward; face-down if Counter Blasted)
+      p.damage.forEach((id, i) => {
+        const card = state.cards[id];
+        const pos = getDamagePosition(i, isTop);
+        desired.set(id, {
+          position: pos,
+          rotation: {
+            x: 0,
+            y: isTop ? -Math.PI / 2 : Math.PI / 2,
+            z: card.faceUp ? 0 : Math.PI,
+          },
+        });
+      });
+
+      // Field Circles (VC & RCs)
+      const prompt = state.prompt;
+      const activeTargetIds =
+        prompt?.type === 'TRIGGER_POWER_TARGET' ||
+        (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
+          ? prompt.validTargetIds
+          : prompt?.type === 'CHOOSE_CARD'
+            ? prompt.validCardIds
+            : [];
+      for (const c of ALL_CIRCLES) {
+        const id = p.circles[c];
+        if (!id) continue;
+        const card = state.cards[id];
+        const pos = getCirclePosition(c, isTop);
+        const soulLift = c === 'VC' ? p.soul.length * 0.014 : 0;
+        const targetLift =
+          activeTargetIds.includes(id)
+            ? 0.14
+            : !isTop && selection.selectedMoveCircle === c
+              ? 0.12
+              : 0;
+        const baseYRot = isTop ? Math.PI : 0;
+        const restRot = card.orientation === 'REST' ? -Math.PI / 2 : 0;
+        const fieldScale = this.isPortraitViewport() ? 1.08 : 1.1;
+        desired.set(id, {
+          position: { x: pos.x, y: pos.y + soulLift + targetLift + 0.03, z: pos.z },
+          rotation: {
+            x: 0,
+            y: baseYRot + restRot,
+            z: card.faceUp ? 0 : Math.PI,
+          },
+          scale: fieldScale,
+        });
+      }
+
+      // Hand: stays tucked slightly cut off at the bottom initially (including Redraw/Ride/Main/Battle);
+      // raises into full view when hovered, actively selecting redraw cards, Guarding, or Discarding
+      const needsHandForPrompt =
+        !!prompt &&
+        prompt.playerId === viewing &&
+        (prompt.type === 'GUARD_ACTION' ||
+          (prompt.type === 'CHOOSE_CARD' &&
+            prompt.validCardIds.some((cid) => state.players[viewing].hand.includes(cid))));
+      const isPortrait = this.isPortraitViewport();
+      const expandBottomHand =
+        isPortrait ||
+        this.isHandZoneHovered ||
+        this.hoveredCardId !== null ||
+        selection.redrawSelection.size > 0 ||
+        needsHandForPrompt;
+
+      const orderedHand = !isTop
+        ? [...p.hand].sort((a, b) => {
+            const da = selection.disabledHandCardIds?.has(a) ? 1 : 0;
+            const db = selection.disabledHandCardIds?.has(b) ? 1 : 0;
+            if (da !== db) return da - db; // playable cards on left, unplayable cards grouped on right
+            const defA = getCardDef(registry, state.cards[a]);
+            const defB = getCardDef(registry, state.cards[b]);
+            if (defA.grade !== defB.grade) return defA.grade - defB.grade;
+            if (defA.basePower !== defB.basePower) return defB.basePower - defA.basePower;
+            return defA.name.localeCompare(defB.name);
+          })
+        : p.hand;
+
+      orderedHand.forEach((id, i) => {
+        const isHovered = !isTop && this.hoveredCardId === id;
+        const isSelected =
+          !isTop &&
+          (selection.selectedHandCardId === id || selection.redrawSelection.has(id));
+        const handTf = getHandTransform(
+          i,
+          orderedHand.length,
+          isTop,
+          isHovered,
+          isSelected,
+          !!selection.revealOpponentHand,
+          expandBottomHand
+        );
+        if (isTop && isPortrait) {
+          // Camera-space anchored opponent hand: well in front of playmat (d=5.5) so it never clips
+          const h = this.container.clientHeight || 800;
+          const d = 5.5;
+          const halfH = d * Math.tan((this.camera.fov * Math.PI) / 360);
+          const halfW = halfH * this.camera.aspect;
+          const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+          const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+          const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+
+          const reveal = !!selection.revealOpponentHand;
+          const targetCardW = Math.min(halfW * (reveal ? 0.42 : 0.34), 0.78);
+          const cardScale = targetCardW / CARD_WIDTH;
+          const maxSpan = halfW * 2 * (reveal ? 0.88 : 0.66) - targetCardW;
+          const spacing =
+            orderedHand.length <= 1
+              ? 0
+              : Math.min(targetCardW * 0.92, Math.max(0, maxSpan) / (orderedHand.length - 1));
+          const centered = i - (orderedHand.length - 1) / 2;
+
+          const topNdcY = reveal ? 0.56 : 1 - (26 / h) * 2;
+          const baseDepth = d - i * 0.015;
+          const pos = this.camera.position
+            .clone()
+            .addScaledVector(camForward, baseDepth)
+            .addScaledVector(camUp, topNdcY * halfH)
+            .addScaledVector(camRight, centered * spacing);
+
+          const pitch = Math.atan2(
+            this.camera.position.y,
+            this.camera.position.z - 0.65
+          );
+          handTf.position = { x: pos.x, y: pos.y, z: pos.z };
+          handTf.rotation = {
+            x: Math.PI / 2 - pitch,
+            y: 0,
+            z: reveal ? 0 : Math.PI,
+          };
+          handTf.scale = cardScale;
+        } else if (isTop) {
+          handTf.position.y += this.viewTuning.oppHandY;
+          handTf.position.z += this.viewTuning.oppHandZ;
+          handTf.rotation.x += (this.viewTuning.oppHandTiltX * Math.PI) / 180;
+          handTf.scale = (handTf.scale ?? 1) * this.viewTuning.oppHandScale;
+        } else if (isPortrait) {
+          // Camera-space anchored landing spot matching the 2D hand overlay (d=5.5 stays cleanly above the playmat)
+          const h = this.container.clientHeight || 800;
+          const d = 5.5;
+          const halfH = d * Math.tan((this.camera.fov * Math.PI) / 360);
+          const halfW = halfH * this.camera.aspect;
+          const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+          const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+          const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+
+          const baseCardW = Math.min(halfW * 0.528, 0.96);
+          const baseScale = baseCardW / CARD_WIDTH;
+          const cardScale = isSelected ? baseScale * 1.08 : baseScale;
+          const maxSpan = halfW * 2 * 0.88 - baseCardW;
+          const spacing =
+            orderedHand.length <= 1
+              ? 0
+              : Math.min(baseCardW * 0.96, Math.max(0, maxSpan) / (orderedHand.length - 1));
+          const centered = i - (orderedHand.length - 1) / 2;
+
+          const bottomBarPx = 118;
+          const cardHeightWorld = CARD_HEIGHT * baseScale;
+          const cardHalfNdcY = (cardHeightWorld * 0.5) / halfH;
+          const bottomEdgeNdcY = -1 + (bottomBarPx / h) * 2;
+          const liftNdcY = isSelected ? (22 / h) * 2 : 0;
+          const centerNdcY = bottomEdgeNdcY + cardHalfNdcY + liftNdcY;
+
+          // Expose exact top-of-hand pixel height only when 3D bottom hand is visible
+          if (i === 0 && !selection.hideBottom3DHand) {
+            const handHeightPx = (cardHeightWorld / (2 * halfH)) * h;
+            const handTopPx = Math.round(bottomBarPx + handHeightPx + 10);
+            document.documentElement.style.setProperty('--mobile-hand-top', `${handTopPx}px`);
+          }
+
+          const baseDepth = d - i * 0.015 - (isSelected ? 0.12 : 0);
+          const pos = this.camera.position
+            .clone()
+            .addScaledVector(camForward, baseDepth)
+            .addScaledVector(camUp, centerNdcY * halfH)
+            .addScaledVector(camRight, centered * spacing);
+
+          const pitch = Math.atan2(
+            this.camera.position.y,
+            this.camera.position.z - 0.85
+          );
+          handTf.position = { x: pos.x, y: pos.y, z: pos.z };
+          handTf.rotation = { x: Math.PI / 2 - pitch, y: 0, z: 0 };
+          handTf.scale = cardScale;
+        } else {
+          handTf.position.y += this.viewTuning.myHandY;
+          handTf.position.z += this.viewTuning.myHandZ;
+          handTf.rotation.x += (this.viewTuning.myHandTiltX * Math.PI) / 180;
+          handTf.scale = (handTf.scale ?? 1) * this.viewTuning.myHandScale;
+        }
+        desired.set(id, handTf);
+      });
+    };
+
+    placePlayer(viewing, false);
+    placePlayer(opp, true);
+
+    // Guardian Circle
+    if (state.battle) {
+      const guards = state.battle.guardIds;
+      guards.forEach((id, i) => {
+        const pos = getGuardPosition(i, guards.length);
+        desired.set(id, {
+          position: pos,
+          rotation: { x: 0, y: 0, z: 0 },
+        });
+      });
+    }
+
+    // Trigger Zone: keep Damage Check Trigger card displayed in the angled spotlight while resolving
+    const isPortraitNow = this.isPortraitViewport();
+    for (const [id, inst] of Object.entries(state.cards)) {
+      if (inst.zone !== 'TRIGGER') continue;
+      const isOppCard = inst.ownerId !== viewing;
+      desired.set(id, {
+        position: isPortraitNow
+          ? isOppCard
+            ? { x: -0.9, y: 1.55, z: -0.5 }
+            : { x: 0.9, y: 1.55, z: 0.9 }
+          : isOppCard
+            ? { x: -2.25, y: 1.35, z: -0.85 }
+            : { x: 2.25, y: 1.35, z: 2.25 },
+        rotation: { x: Math.PI * 0.14, y: Math.PI / 3, z: 0 },
+        scale: 1.25,
+      });
+    }
+
+    // Track sequential stagger index so cards taken from deck animate strictly ONE BY ONE,
+    // and track Guardian cards moving to Drop so they wait until opponent's Drive Check finishes!
+    const pendingDeckReveals: {
+      id: string;
+      entry: CardMeshEntry;
+      inst: GameState['cards'][string];
+      nextPos: THREE.Vector3;
+      nextRot: THREE.Euler;
+      nextScale: number;
+    }[] = [];
+    const pendingGuardToDrop: CardMeshEntry[] = [];
+
+    // Create/update meshes for all card instances
+    for (const [id, inst] of Object.entries(state.cards)) {
+      const def = getCardDef(registry, inst);
+      const stats = getEffectiveStats(state, registry, id);
+      const ownerState = state.players[inst.ownerId];
+      const isFieldUnit = (inst.zone === 'VC' || inst.zone === 'RC') && inst.faceUp;
+      const isRestedUnit = isFieldUnit && inst.orientation === 'REST';
+      const isTopOwner = inst.ownerId !== viewing;
+      const isBuriedUnderCard =
+        inst.zone === 'SOUL' ||
+        (inst.zone === 'DROP' && ownerState.drop[ownerState.drop.length - 1] !== id) ||
+        (inst.zone === 'DAMAGE' && ownerState.damage[ownerState.damage.length - 1] !== id);
+      const renderMode: CardRenderMode =
+        inst.zone === 'HAND'
+          ? 'HAND'
+          : isFieldUnit || isBuriedUnderCard
+            ? 'FIELD_ART_ONLY'
+            : 'FIELD';
+      const texKey = `${def.id}:${stats.power}:${stats.critical}:${renderMode}`;
+      const badgeKey = `${stats.grade}:${stats.power}:${stats.critical}:${def.basePower}`;
+
+      let entry = this.cardEntries.get(id);
+      if (!entry) {
+        const frontTex = getCardFrontTexture(
+          def,
+          stats.power,
+          stats.critical,
+          this.maxAnisotropy,
+          renderMode
+        );
+        const frontMat = new THREE.MeshBasicMaterial({
+          map: frontTex,
+          transparent: true,
+          alphaTest: 0.12,
+          fog: false,
+          shadowSide: THREE.FrontSide,
+        });
+        const materials = [
+          this.edgeMaterial,
+          this.edgeMaterial,
+          frontMat,
+          this.backMaterial,
+          this.edgeMaterial,
+          this.edgeMaterial,
+        ];
+        const mesh = new THREE.Mesh(this.cardGeometry, materials);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { kind: 'CARD', instanceId: id };
+        const initialParent = inst.zone === 'HAND' ? this.scene : this.matGroup;
+        initialParent.add(mesh);
+
+        // Camera-facing upright billboard sprites for field unit Power & Grade badges
+        const pwrMat = new THREE.SpriteMaterial({
+          map: getPowerBadgeTexture(def, stats.power, stats.critical, this.maxAnisotropy),
+          transparent: true,
+          fog: false,
+          depthWrite: false,
+        });
+        const powerSprite = new THREE.Sprite(pwrMat);
+        const pwrW = CARD_WIDTH * 0.846;
+        powerSprite.scale.set(pwrW, pwrW * (116 / 396), 1);
+        powerSprite.renderOrder = 10;
+        powerSprite.visible = isFieldUnit;
+        this.matGroup.add(powerSprite);
+
+        const grdMat = new THREE.SpriteMaterial({
+          map: getGradeBadgeTexture(stats.grade, this.maxAnisotropy),
+          transparent: true,
+          fog: false,
+          depthWrite: false,
+        });
+        const gradeSprite = new THREE.Sprite(grdMat);
+        const grdW = CARD_WIDTH * 0.324;
+        gradeSprite.scale.set(grdW, grdW * (160 / 168), 1);
+        gradeSprite.renderOrder = 11;
+        gradeSprite.visible = isFieldUnit;
+        this.matGroup.add(gradeSprite);
+
+        const tf = desired.get(id);
+        const startPos = tf
+          ? new THREE.Vector3(tf.position.x, tf.position.y, tf.position.z)
+          : new THREE.Vector3(0, -5, 0);
+        const startRot = tf
+          ? new THREE.Euler(tf.rotation.x, tf.rotation.y, tf.rotation.z)
+          : new THREE.Euler();
+        const initScale = tf?.scale ?? 1;
+
+        mesh.position.copy(startPos);
+        mesh.rotation.copy(startRot);
+        mesh.scale.setScalar(initScale);
+
+        entry = {
+          mesh,
+          powerSprite,
+          gradeSprite,
+          showBadges: isFieldUnit,
+          isRested: isRestedUnit,
+          isTopOwner,
+          lastBadgeKey: badgeKey,
+          startPos: startPos.clone(),
+          targetPos: startPos.clone(),
+          startRot: startRot.clone(),
+          targetRot: startRot.clone(),
+          startScale: initScale,
+          targetScale: initScale,
+          startDelay: 0,
+          animElapsed: 1,
+          animDuration: 0.9,
+          arcHeight: 0,
+          queue: [],
+          lastZone: inst.zone,
+          lastTextureKey: texKey,
+        };
+        this.cardEntries.set(id, entry);
+      } else {
+        if (entry.lastTextureKey !== texKey) {
+          const mats = entry.mesh.material as THREE.Material[];
+          const frontMat = mats[2] as THREE.MeshBasicMaterial;
+          const nextTex = getCardFrontTexture(
+            def,
+            stats.power,
+            stats.critical,
+            this.maxAnisotropy,
+            renderMode
+          );
+          frontMat.map = nextTex;
+          frontMat.needsUpdate = true;
+          entry.lastTextureKey = texKey;
+        }
+        if (entry.lastBadgeKey !== badgeKey) {
+          entry.powerSprite.material.map = getPowerBadgeTexture(
+            def,
+            stats.power,
+            stats.critical,
+            this.maxAnisotropy
+          );
+          entry.powerSprite.material.needsUpdate = true;
+          entry.gradeSprite.material.map = getGradeBadgeTexture(
+            stats.grade,
+            this.maxAnisotropy
+          );
+          entry.gradeSprite.material.needsUpdate = true;
+          entry.lastBadgeKey = badgeKey;
+        }
+        entry.showBadges = isFieldUnit;
+        entry.isRested = isRestedUnit;
+        entry.isTopOwner = isTopOwner;
+      }
+
+      entry.powerSprite.visible = entry.showBadges;
+      entry.gradeSprite.visible = entry.showBadges;
+
+      // Board cards live in matGroup so they move & tilt with the mat; hand cards stay in scene space
+      const desiredParent = inst.zone === 'HAND' ? this.scene : this.matGroup;
+      if (entry.mesh.parent !== desiredParent) {
+        this.matGroup.updateMatrixWorld(true);
+        desiredParent.attach(entry.mesh);
+      }
+
+      // Disable shadows on floating hand cards so they never cast dark rectangles onto the playmat
+      const onTable = inst.zone !== 'HAND';
+      entry.mesh.castShadow = onTable;
+      entry.mesh.receiveShadow = onTable;
+
+      // Grey out & make semi-transparent any unplayable hand card (e.g. Grade > VG during Ride/Main/Guard)
+      const isDisabledHand =
+        inst.zone === 'HAND' &&
+        inst.ownerId === viewing &&
+        !!selection.disabledHandCardIds?.has(id);
+      const mats = entry.mesh.material as THREE.Material[];
+      const frontMat = mats[2] as THREE.MeshBasicMaterial;
+      if (isDisabledHand) {
+        frontMat.color.set('#5a6478');
+        frontMat.opacity = 0.52;
+      } else {
+        frontMat.color.set('#ffffff');
+        frontMat.opacity = 1;
+      }
+
+      // Hide 3D hand meshes when portrait 2D hand overlay is active or opponent hand is hidden in stats
+      const hideThisHandCard =
+        inst.zone === 'HAND' &&
+        ((!!selection.hideBottom3DHand && inst.ownerId === viewing) ||
+          (!!selection.hideTop3DHand && inst.ownerId !== viewing));
+      entry.mesh.visible = !hideThisHandCard;
+
+      const tf = desired.get(id);
+      if (tf) {
+        const nextPos = new THREE.Vector3(tf.position.x, tf.position.y, tf.position.z);
+        const nextRot = new THREE.Euler(tf.rotation.x, tf.rotation.y, tf.rotation.z);
+        const nextScale = tf.scale ?? 1;
+        const finalTarget =
+          entry.queue.length > 0 ? entry.queue[entry.queue.length - 1] : null;
+        const comparePos = finalTarget ? finalTarget.pos : entry.targetPos;
+        const compareRot = finalTarget ? finalTarget.rot : entry.targetRot;
+        const compareScale = finalTarget ? finalTarget.scale : entry.targetScale;
+
+        const posDist = comparePos.distanceTo(nextPos);
+        const yRotDist = Math.abs(compareRot.y - nextRot.y);
+        const rotDist =
+          Math.abs(compareRot.x - nextRot.x) +
+          yRotDist +
+          Math.abs(compareRot.z - nextRot.z);
+        const scaleDist = Math.abs(compareScale - nextScale);
+
+        const cameFromDeck = entry.lastZone === 'DECK' && inst.zone !== 'DECK';
+        const isDriveOrDamageCheck =
+          inst.zone === 'DAMAGE' || this.revealedCardIds.has(id);
+
+        if (cameFromDeck && isDriveOrDamageCheck) {
+          pendingDeckReveals.push({ id, entry, inst, nextPos, nextRot, nextScale });
+          this.callbacks.onCardMove?.();
+        } else if (cameFromDeck && inst.zone === 'HAND') {
+          // Direct Deck -> Hand draw (Draw Phase / Redraw / Draw effect): fast, snappy glide!
+          this.callbacks.onCardMove?.();
+          entry.startPos.copy(entry.mesh.position);
+          entry.startRot.copy(entry.mesh.rotation);
+          entry.startScale = entry.mesh.scale.x;
+          entry.targetPos.copy(nextPos);
+          entry.targetRot.copy(nextRot);
+          entry.targetScale = nextScale;
+          entry.startDelay = 0;
+          entry.animElapsed = 0;
+          entry.animDuration = 0.5;
+          entry.arcHeight = 0.5;
+          entry.queue = [];
+        } else if (posDist > 0.01 || rotDist > 0.01 || scaleDist > 0.01) {
+          if (entry.queue.length > 0) {
+            // Update only the final destination if a reveal showcase is already playing
+            const last = entry.queue[entry.queue.length - 1];
+            last.pos.copy(nextPos);
+            last.rot.copy(nextRot);
+            last.scale = nextScale;
+          } else {
+            entry.startPos.copy(entry.mesh.position);
+            entry.startRot.copy(entry.mesh.rotation);
+            entry.startScale = entry.mesh.scale.x;
+            entry.targetPos.copy(nextPos);
+            entry.targetRot.copy(nextRot);
+            entry.targetScale = nextScale;
+            entry.startDelay = 0;
+            entry.animElapsed = 0;
+
+            if (entry.lastZone === 'GC' && inst.zone === 'DROP') {
+              pendingGuardToDrop.push(entry);
+            }
+            const isPlacingOnField =
+              (inst.zone === 'VC' || inst.zone === 'RC' || inst.zone === 'GC') &&
+              entry.lastZone !== null &&
+              entry.lastZone !== inst.zone;
+            if (isPlacingOnField) {
+              entry.playLandSound = true;
+            }
+            const isFieldSlide =
+              (entry.lastZone === 'RC' || entry.lastZone === 'VC') &&
+              (inst.zone === 'RC' || inst.zone === 'VC' || inst.zone === 'SOUL');
+            const isZoneChange = entry.lastZone !== null && entry.lastZone !== inst.zone;
+            const isFieldRotateInPlace =
+              (inst.zone === 'RC' || inst.zone === 'VC') &&
+              entry.lastZone === inst.zone &&
+              inst.orientation === 'REST' &&
+              posDist <= 0.05 &&
+              yRotDist > 0.4;
+            if (isFieldRotateInPlace) {
+              this.callbacks.onCardRotate?.();
+            } else if (isZoneChange || (isFieldSlide && posDist > 0.05)) {
+              this.callbacks.onCardMove?.();
+            }
+            if (inst.zone === 'HAND' && entry.lastZone === 'HAND') {
+              // Snappy, smooth slide-up / slide-down for hand hover & opponent hand toggle
+              entry.animDuration = 0.24;
+              entry.arcHeight = 0;
+            } else if (isFieldSlide) {
+              // Flat, smooth 0.5s slide across the mat when moving/swapping Rear-guards or moving to Soul
+              entry.animDuration = 0.5;
+              entry.arcHeight = 0;
+            } else if (posDist > 1.0) {
+              entry.animDuration = 0.5;
+              entry.arcHeight = Math.min(1.6, 0.45 + posDist * 0.16);
+            } else if (rotDist > 0.4) {
+              entry.animDuration = 0.5;
+              entry.arcHeight = 0.2;
+            } else {
+              entry.animDuration = 0.24;
+              entry.arcHeight = 0;
+            }
+          }
+        }
+        const isActivelyRevealing =
+          (cameFromDeck && isDriveOrDamageCheck) ||
+          (entry.hideAfterAnim && (entry.queue.length > 0 || entry.animElapsed < entry.animDuration));
+        entry.lastZone = inst.zone;
+        entry.mesh.visible = !hideThisHandCard || !!isActivelyRevealing;
+      } else {
+        entry.lastZone = inst.zone;
+        entry.mesh.visible = false;
+      }
+    }
+
+    // Sort simultaneous deck reveals in exact chronological event order (Drive Checks -> Damage Checks)
+    // and stagger them strictly ONE BY ONE!
+    if (pendingDeckReveals.length > 0) {
+      pendingDeckReveals.sort((a, b) => {
+        const ia = this.revealOrder.indexOf(a.id);
+        const ib = this.revealOrder.indexOf(b.id);
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      });
+
+      let cumulativeDelay = 0;
+      const portraitSpot = this.isPortraitViewport();
+      pendingDeckReveals.forEach(({ id, entry, inst, nextPos, nextRot, nextScale }) => {
+        const isOppCard = inst.ownerId !== viewing;
+        const def = getCardDef(registry, inst);
+        const hasTrigger = !!def.triggerType;
+        const hideWhenDone =
+          inst.zone === 'HAND' &&
+          ((!!selection.hideBottom3DHand && inst.ownerId === viewing) ||
+            (!!selection.hideTop3DHand && inst.ownerId !== viewing));
+
+        // Keep reveal spotlight cleanly elevated & centered inside the viewport (especially on portrait mobile!)
+        this.matGroup.updateMatrixWorld(true);
+        const matSpotPos = portraitSpot
+          ? isOppCard
+            ? new THREE.Vector3(-0.9, 1.55, -0.5)
+            : new THREE.Vector3(0.9, 1.55, 0.9)
+          : isOppCard
+            ? new THREE.Vector3(-2.25, 1.35, -0.85)
+            : new THREE.Vector3(2.25, 1.35, 2.25);
+        entry.mesh.visible = true;
+        entry.hideAfterAnim = hideWhenDone;
+        const isSceneParent = entry.mesh.parent === this.scene;
+        const spotPos = isSceneParent
+          ? this.matGroup.localToWorld(matSpotPos.clone())
+          : matSpotPos.clone();
+        // Closer to camera, tilted slightly toward you (+25 deg X) with the 60 deg anticlockwise turn (+PI/3 Y)
+        const baseSpotRot = new THREE.Euler(Math.PI * 0.14, Math.PI / 3, 0);
+        const spotRot = isSceneParent
+          ? new THREE.Euler(
+              baseSpotRot.x + this.matGroup.rotation.x,
+              baseSpotRot.y,
+              baseSpotRot.z
+            )
+          : baseSpotRot;
+
+        const flipDur = 0.5;
+        const holdDur = hasTrigger ? 0.8 : 0.3;
+
+        entry.startPos.copy(entry.mesh.position);
+        entry.startRot.copy(entry.mesh.rotation);
+        entry.startScale = entry.mesh.scale.x;
+        entry.targetPos.copy(spotPos);
+        entry.targetRot.copy(spotRot);
+        entry.targetScale = 1.25;
+        entry.startDelay = cumulativeDelay;
+        entry.animElapsed = 0;
+        entry.animDuration = flipDur;
+        entry.arcHeight = 0.75;
+        entry.queue = [
+          // Hold in spotlight (longer if Trigger so icon flash/zoom/fade plays before moving!)
+          {
+            pos: spotPos.clone(),
+            rot: spotRot.clone(),
+            scale: 1.25,
+            duration: holdDur,
+            arcHeight: 0,
+          },
+          // Smooth 0.5s glide to final destination (Damage Zone / Hand)
+          {
+            pos: nextPos.clone(),
+            rot: nextRot.clone(),
+            scale: nextScale,
+            duration: 0.5,
+            arcHeight: 0.5,
+          },
+        ];
+
+        if (def.triggerType) {
+          // Flash, zoom out & fade the official Trigger icon right on top of the card before it moves!
+          this.spawnTriggerIconBurst(matSpotPos, baseSpotRot, def.triggerType, id, cumulativeDelay + flipDur - 0.04);
+        }
+
+        cumulativeDelay += flipDur + holdDur + 0.35;
+        this.revealedCardIds.delete(id);
+      });
+
+      // Wait until the opponent's Drive/Damage Check spotlight finishes before moving Guardian cards to Drop!
+      if (pendingGuardToDrop.length > 0) {
+        const guardDropDelay = cumulativeDelay + 0.15;
+        for (const gEntry of pendingGuardToDrop) {
+          gEntry.startDelay = guardDropDelay;
+          gEntry.animDuration = 0.5;
+          gEntry.arcHeight = 0.5;
+        }
+      }
+    }
+    this.revealOrder = [];
+
+    // Update 3D Attack Beam during battle
+    this.updateAttackBeam(state, viewing);
+
+    if (this.enableHolograms) {
+      this.updateHolograms(state, registry, desired);
+    }
+  }
+
+  private updateHolograms(
+    state: GameState,
+    registry: Record<string, CardDefinition>,
+    desired: Map<string, CardTransform>
+  ): void {
+    const activeIds = new Set<string>();
+
+    for (const [id, inst] of Object.entries(state.cards)) {
+      // Project 3D cutout hologram on top of field units (VC & RC) that have a transparent cutout
+      if ((inst.zone !== 'VC' && inst.zone !== 'RC') || !inst.faceUp) continue;
+      const def = getCardDef(registry, inst);
+      if (!def.cutoutUrl) continue;
+      const tf = desired.get(id);
+      if (!tf) continue;
+
+      activeIds.add(id);
+      const isVc = inst.zone === 'VC';
+      const holoColor = isVc ? '#f59e0b' : '#38bdf8';
+      const popW = isVc ? 1.58 : 1.24;
+      const popH = isVc ? 2.22 : 1.74;
+
+      let holo = this.holoEntries.get(id);
+      if (!holo) {
+        const group = new THREE.Group();
+
+        // Upright character cutout hologram standing cleanly above the original card
+        const standeeGeo = new THREE.PlaneGeometry(popW, popH);
+        const standeeMat = new THREE.MeshBasicMaterial({
+          map: getHologramCutoutTexture(def.cutoutUrl, this.maxAnisotropy),
+          transparent: true,
+          alphaTest: 0.08,
+          side: THREE.DoubleSide,
+          opacity: 0.94,
+          depthWrite: false,
+        });
+        const standee = new THREE.Mesh(standeeGeo, standeeMat);
+        standee.rotation.x = -0.32;
+        standee.position.set(0, popH * 0.44, 0.12);
+        group.add(standee);
+
+        // Subtle base glow ring hugging the VC circle
+        const ringGeo = new THREE.RingGeometry(0.72, 0.82, 36);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: holoColor,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.02;
+        group.add(ring);
+
+        const beamGeo = new THREE.CircleGeometry(0.6, 24);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: holoColor,
+          transparent: true,
+          opacity: 0.08,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.y = 0.015;
+        group.add(beam);
+
+        group.position.set(tf.position.x, tf.position.y, tf.position.z);
+        group.scale.set(0.01, 0.01, 0.01);
+        this.scene.add(group);
+
+        holo = {
+          group,
+          standee,
+          ring,
+          beam,
+          baseY: popH * 0.44,
+          phase: (this.holoEntries.size * 1.37) % (Math.PI * 2),
+          targetOpacity: 1,
+          currentScale: 0.01,
+          targetScale: 1,
+          active: true,
+        };
+        this.holoEntries.set(id, holo);
+      }
+
+      holo.group.position.set(tf.position.x, tf.position.y, tf.position.z);
+      holo.active = true;
+      holo.targetScale = 1;
+      holo.targetOpacity = inst.orientation === 'REST' ? 0.58 : 1;
+      holo.group.visible = true;
+    }
+
+    // Smoothly dematerialize holograms for cards that left the field
+    for (const [id, holo] of this.holoEntries.entries()) {
+      if (!activeIds.has(id)) {
+        holo.active = false;
+        holo.targetScale = 0;
+        holo.targetOpacity = 0;
+      }
+    }
+  }
+
+  private updateAttackBeam(state: GameState, viewing: PlayerId): void {
+    if (this.attackArrowGroup) {
+      this.attackArrowGroup.parent?.remove(this.attackArrowGroup);
+      this.attackArrowGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        }
+      });
+      this.attackArrowGroup = null;
+      this.attackCurve = null;
+      this.attackPulses = [];
+      this.attackTip = null;
+    }
+    if (!state.battle) return;
+
+    const atkOwner = state.cards[state.battle.attackerId]?.ownerId;
+    const tgtOwner = state.cards[state.battle.targetId]?.ownerId;
+    if (!atkOwner || !tgtOwner) return;
+
+    const start = getCirclePosition(state.battle.attackerCircle, atkOwner !== viewing);
+    const end = getCirclePosition(state.battle.targetCircle, tgtOwner !== viewing);
+    const p1 = new THREE.Vector3(start.x, 0.36, start.z);
+    const p2 = new THREE.Vector3(end.x, 0.42, end.z);
+    const mid = p1.clone().add(p2).multiplyScalar(0.5);
+    mid.y += 1.25;
+
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    this.attackCurve = curve;
+
+    const group = new THREE.Group();
+
+    // 1. Sleek glowing translucent shaft along the arc
+    const shaftGeo = new THREE.TubeGeometry(curve, 32, 0.045, 8, false);
+    const shaftMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    group.add(new THREE.Mesh(shaftGeo, shaftMat));
+
+    // 2. Bold glowing 3D arrowhead right at the target end of the arc
+    const tipGeo = new THREE.ConeGeometry(0.24, 0.56, 4);
+    const tipMat = new THREE.MeshBasicMaterial({
+      color: '#fde047',
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const tip = new THREE.Mesh(tipGeo, tipMat);
+    const tipPos = curve.getPoint(0.95);
+    const tipTan = curve.getTangent(0.95).normalize();
+    tip.position.copy(tipPos);
+    tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipTan);
+    group.add(tip);
+    this.attackTip = tip;
+
+    // 3. Flowing animated chevron arrowheads traveling continuously from attacker -> target!
+    const pulseCount = 4;
+    for (let i = 0; i < pulseCount; i++) {
+      const pGeo = new THREE.ConeGeometry(0.16, 0.38, 4);
+      const pMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? '#fef08a' : '#fb923c',
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const pulse = new THREE.Mesh(pGeo, pMat);
+      group.add(pulse);
+      this.attackPulses.push(pulse);
+    }
+
+    // Render the attack arrow cleanly on top of card Grade & Power badges
+    group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.renderOrder = 25;
+        const mat = obj.material as THREE.Material;
+        mat.depthTest = false;
+      }
+    });
+
+    this.attackArrowGroup = group;
+    this.matGroup.add(group);
+  }
+
+  private updateCircleHighlights(
+    state: GameState,
+    viewing: PlayerId,
+    opp: PlayerId,
+    selection: Scene3DSelection
+  ): void {
+    const prompt = state.prompt;
+    const validTargetIds =
+      prompt?.type === 'TRIGGER_POWER_TARGET' ||
+      (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
+        ? prompt.validTargetIds
+        : prompt?.type === 'CHOOSE_CARD'
+          ? prompt.validCardIds
+          : [];
+
+    this.activeGlowRings.clear();
+
+    const pairedMoveTarget: CircleId | null =
+      selection.selectedMoveCircle === 'FL'
+        ? 'BL'
+        : selection.selectedMoveCircle === 'BL'
+          ? 'FL'
+          : selection.selectedMoveCircle === 'FR'
+            ? 'BR'
+            : selection.selectedMoveCircle === 'BR'
+              ? 'FR'
+              : null;
+
+    const chooseCircles =
+      prompt?.type === 'CHOOSE_CIRCLE' && prompt.playerId === viewing
+        ? prompt.validCircles
+        : [];
+
+    const canRideSelectedOnVc = (() => {
+      if (prompt || state.phase !== 'RIDE' || state.activePlayer !== viewing) return false;
+      if (!selection.selectedHandCardId) return false;
+      const card = state.cards[selection.selectedHandCardId];
+      const vgId = state.players[viewing].circles.VC;
+      if (!card || !vgId) return false;
+      const cardGrade = getCardDef(this.latestRegistry, card).grade;
+      const vgGrade = getEffectiveStats(state, this.latestRegistry, vgId).grade;
+      return cardGrade === vgGrade || cardGrade === vgGrade + 1;
+    })();
+
+    // Highlight all 5 Rear-guard circles with floating glowing green rune circles when calling a card from hand!
+    const isCallingFromHand =
+      !prompt &&
+      state.phase === 'MAIN' &&
+      state.activePlayer === viewing &&
+      selection.selectedHandCardId !== null;
+
+    // Highlight opponent's front-row targets when an attacker is selected in Battle Phase
+    const isChoosingAttackTarget =
+      !prompt &&
+      state.phase === 'BATTLE' &&
+      !state.battle &&
+      state.activePlayer === viewing &&
+      selection.selectedAttackerCircle !== null;
+
+    const playableActs = new Set<CircleId>(selection.playableActCircles ?? []);
+
+    for (const side of ['BOTTOM', 'TOP'] as const) {
+      const pid = side === 'BOTTOM' ? viewing : opp;
+      for (const c of ALL_CIRCLES) {
+        const key = `${side}:${c}`;
+        const glowGroup = this.circleRings.get(key);
+        if (!glowGroup) continue;
+        const unitId = state.players[pid].circles[c];
+
+        const isSelectedAttacker = side === 'BOTTOM' && selection.selectedAttackerCircle === c;
+        const isSelectedMove = side === 'BOTTOM' && selection.selectedMoveCircle === c;
+        const isMoveDest = side === 'BOTTOM' && pairedMoveTarget === c;
+        const isChooseCircle = side === 'BOTTOM' && c !== 'VC' && chooseCircles.includes(c);
+        const isCallTarget = side === 'BOTTOM' && c !== 'VC' && isCallingFromHand;
+        const isRideTarget = side === 'BOTTOM' && c === 'VC' && canRideSelectedOnVc;
+        const isAttackTarget =
+          side === 'TOP' &&
+          isChoosingAttackTarget &&
+          (c === 'VC' || c === 'FL' || c === 'FR') &&
+          !!unitId;
+        const isPlayableAct = side === 'BOTTOM' && playableActs.has(c);
+        const isPromptTarget = !!unitId && validTargetIds.includes(unitId);
+
+        const show =
+          isPromptTarget ||
+          isCallTarget ||
+          isChooseCircle ||
+          isRideTarget ||
+          isMoveDest ||
+          isAttackTarget ||
+          isSelectedAttacker ||
+          isSelectedMove ||
+          isPlayableAct;
+        // Always keep each rune and its glow in its true native color (crimson for VC, emerald green for RG)
+        const runeTint = '#ffffff';
+        const auraTint = c === 'VC' ? '#dc2626' : '#10b981';
+
+        glowGroup.visible = show;
+        const baseCircle = this.baseCirclePlanes.get(key);
+        if (baseCircle) baseCircle.visible = !show;
+        if (show) {
+          // Always stay flush on the mat UNDER any card
+          glowGroup.position.y = 0.016;
+          for (const child of glowGroup.children) {
+            const m = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+            m.color.set(child.userData.isAura ? auraTint : runeTint);
+          }
+          this.activeGlowRings.add(key);
+        }
+      }
+    }
+  }
+
+  private clearLongPress(): void {
+    if (this.longPressTimer !== null) {
+      window.clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
+    }
+  }
+
+  private onPointerDown = (ev: PointerEvent): void => {
+    this.clearLongPress();
+    this.suppressNextClick = false;
+    if (!this.latestState || !this.callbacks.onCardLongPress) return;
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    this.longPressStartX = ev.clientX;
+    this.longPressStartY = ev.clientY;
+
+    const viewing =
+      this.fixedPerspective ??
+      (this.latestState.prompt ? this.latestState.prompt.playerId : this.latestState.activePlayer);
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = [...this.cardEntries.values()].filter((e) => e.mesh.visible).map((e) => e.mesh);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    if (hits.length === 0) return;
+
+    const hitId = hits[0].object.userData.instanceId as string;
+    const hitCard = this.latestState.cards[hitId];
+    if (!hitCard || hitCard.zone === 'DECK') return;
+    if (
+      hitCard.zone === 'HAND' &&
+      hitCard.ownerId !== viewing &&
+      !this.latestSelection.revealOpponentHand
+    ) {
+      return;
+    }
+    if (!hitCard.faceUp && hitCard.zone !== 'HAND') return;
+
+    this.longPressTimer = window.setTimeout(() => {
+      this.longPressTimer = null;
+      this.suppressNextClick = true;
+      this.callbacks.onCardLongPress?.(hitId);
+    }, 380);
+  };
+
+  private onContextMenu = (ev: Event): void => {
+    if (this.isPortraitViewport()) {
+      ev.preventDefault();
+    }
+  };
+
+  private onPointerUp = (): void => {
+    this.clearLongPress();
+  };
+
+  private onPointerMove = (ev: PointerEvent): void => {
+    if (this.longPressTimer !== null) {
+      const dx = ev.clientX - this.longPressStartX;
+      const dy = ev.clientY - this.longPressStartY;
+      if (dx * dx + dy * dy > 100) {
+        this.clearLongPress();
+      }
+    }
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+
+    if (!this.latestState) return;
+    const viewing =
+      this.fixedPerspective ??
+      (this.latestState.prompt ? this.latestState.prompt.playerId : this.latestState.activePlayer);
+    const handIds = new Set(this.latestState.players[viewing].hand);
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = [...this.cardEntries.values()].filter((e) => e.mesh.visible).map((e) => e.mesh);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    const hitHand = hits.find((h) => handIds.has(h.object.userData.instanceId));
+    const nextHovered = hitHand ? (hitHand.object.userData.instanceId as string) : null;
+
+    // Inspect any face-up visible card (own hand, opponent hand when Peek is toggled on, or any face-up field/GC/damage card)
+    const firstHitId = hits.length > 0 ? (hits[0].object.userData.instanceId as string) : null;
+    const hitCard = firstHitId ? this.latestState.cards[firstHitId] : null;
+    const canInspect =
+      !!hitCard &&
+      hitCard.zone !== 'DECK' &&
+      (hitCard.zone === 'HAND' && hitCard.ownerId !== viewing
+        ? !!this.latestSelection.revealOpponentHand
+        : hitCard.faceUp);
+    const nextInspected = canInspect ? firstHitId : null;
+
+    // Show pointer cursor when hovering clickable hand cards, guardian cards, or valid field targets
+    const prompt = this.latestState.prompt;
+    const validFieldTargetIds =
+      prompt?.type === 'TRIGGER_POWER_TARGET' ||
+      (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
+        ? prompt.validTargetIds
+        : prompt?.type === 'CHOOSE_CARD'
+          ? prompt.validCardIds
+          : [];
+    const isClickableFieldUnit =
+      !prompt &&
+      !!hitCard &&
+      (hitCard.zone === 'VC' ||
+        (this.latestState.phase === 'MAIN' &&
+          this.latestState.activePlayer === viewing &&
+          hitCard.ownerId === viewing &&
+          hitCard.zone === 'RC' &&
+          (hitCard.circleId === 'FL' ||
+            hitCard.circleId === 'BL' ||
+            hitCard.circleId === 'FR' ||
+            hitCard.circleId === 'BR' ||
+            (!!hitCard.circleId &&
+              (this.latestSelection.playableActCircles ?? []).includes(hitCard.circleId)))));
+    const isDisabledHandCard =
+      !!hitCard &&
+      hitCard.zone === 'HAND' &&
+      hitCard.ownerId === viewing &&
+      firstHitId !== null &&
+      !!this.latestSelection.disabledHandCardIds?.has(firstHitId);
+
+    // Check if hovering any glowing/interactive circle pad (empty or occupied: Call, Ride, Swap, Forerunner, Attack, Trigger, ACT)
+    const padHits = this.raycaster.intersectObjects([...this.circlePads.values()], false);
+    const hoveredGlowPad = padHits.some((h) => {
+      const { side, circleId } = h.object.userData as { side: 'BOTTOM' | 'TOP'; circleId: CircleId };
+      return this.activeGlowRings.has(`${side}:${circleId}`);
+    });
+
+    // Also allow pointer cursor on standing front-row units during Battle Phase (to pick attacker)
+    const isBattleAttacker =
+      !prompt &&
+      this.latestState.phase === 'BATTLE' &&
+      !this.latestState.battle &&
+      this.latestState.activePlayer === viewing &&
+      !!hitCard &&
+      hitCard.ownerId === viewing &&
+      hitCard.orientation === 'STAND' &&
+      (hitCard.circleId === 'VC' || hitCard.circleId === 'FL' || hitCard.circleId === 'FR');
+
+    // Also allow pointer cursor on front-row Grade 2 Intercept units during Guard Step
+    const isInterceptCandidate =
+      prompt?.type === 'GUARD_ACTION' &&
+      prompt.playerId === viewing &&
+      !!hitCard &&
+      hitCard.ownerId === viewing &&
+      (hitCard.circleId === 'FL' || hitCard.circleId === 'FR') &&
+      getCardDef(this.latestRegistry, hitCard).skillIcon === 'INTERCEPT';
+
+    const isClickableCard =
+      !!hitCard &&
+      (((hitCard.zone === 'HAND' && hitCard.ownerId === viewing) && !isDisabledHandCard) ||
+        (hitCard.zone === 'GC' && hitCard.ownerId === viewing) ||
+        isClickableFieldUnit ||
+        isBattleAttacker ||
+        isInterceptCandidate ||
+        (firstHitId !== null && validFieldTargetIds.includes(firstHitId)));
+
+    this.renderer.domElement.style.cursor = isDisabledHandCard
+      ? 'not-allowed'
+      : isClickableCard || hoveredGlowPad
+        ? 'pointer'
+        : 'default';
+
+    if (nextInspected !== this.inspectedCardId) {
+      this.inspectedCardId = nextInspected;
+      this.callbacks.onCardHover?.(nextInspected);
+    }
+
+    // Raise hand ONLY when hovering directly over a card in hand (never on empty bottom screen space)
+    const nextHandZoneHovered = nextHovered !== null;
+
+    if (nextHovered !== this.hoveredCardId || nextHandZoneHovered !== this.isHandZoneHovered) {
+      this.hoveredCardId = nextHovered;
+      this.isHandZoneHovered = nextHandZoneHovered;
+      this.syncState(
+        this.latestState,
+        this.latestRegistry,
+        this.latestSelection,
+        this.fixedPerspective
+      );
+    }
+  };
+
+  private onPointerLeave = (): void => {
+    if (this.hoveredCardId !== null || this.isHandZoneHovered) {
+      this.hoveredCardId = null;
+      this.isHandZoneHovered = false;
+      if (this.latestState) {
+        this.syncState(
+          this.latestState,
+          this.latestRegistry,
+          this.latestSelection,
+          this.fixedPerspective
+        );
+      }
+    }
+  };
+
+  private onClick = (ev: MouseEvent): void => {
+    if (this.suppressNextClick) {
+      this.suppressNextClick = false;
+      return;
+    }
+    if (!this.latestState) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const viewing =
+      this.fixedPerspective ??
+      (this.latestState.prompt ? this.latestState.prompt.playerId : this.latestState.activePlayer);
+    const opp = opponentOf(viewing);
+
+    // 1. Check cards first (hand cards & field units)
+    const cardMeshes = [...this.cardEntries.values()].filter((e) => e.mesh.visible).map((e) => e.mesh);
+    const cardHits = this.raycaster.intersectObjects(cardMeshes, false);
+    if (cardHits.length > 0) {
+      const id = cardHits[0].object.userData.instanceId as string;
+      const inst = this.latestState.cards[id];
+      if (inst) {
+        if (inst.zone === 'HAND' && inst.ownerId === viewing) {
+          this.callbacks.onHandCardClick(id);
+          return;
+        }
+        if (inst.zone === 'GC' && inst.ownerId === viewing) {
+          this.callbacks.onGuardCardClick?.(id);
+          return;
+        }
+        if ((inst.zone === 'VC' || inst.zone === 'RC') && inst.circleId) {
+          this.callbacks.onCircleClick(inst.ownerId, inst.circleId, inst.ownerId === opp);
+          return;
+        }
+      }
+    }
+
+    // 2. Otherwise check empty circle pads
+    const padMeshes = [...this.circlePads.values()];
+    const padHits = this.raycaster.intersectObjects(padMeshes, false);
+    if (padHits.length > 0) {
+      const { side, circleId } = padHits[0].object.userData as {
+        side: 'BOTTOM' | 'TOP';
+        circleId: CircleId;
+      };
+      const pid = side === 'BOTTOM' ? viewing : opp;
+      this.callbacks.onCircleClick(pid, circleId, side === 'TOP');
+      return;
+    }
+
+    // 3. Clicked anywhere else on the board/background -> clear active selections
+    this.callbacks.onEmptyClick?.();
+  };
+
+  private onFullscreenChange = (): void => {
+    this.onResize();
+    requestAnimationFrame(() => this.onResize());
+    window.setTimeout(() => this.onResize(), 160);
+  };
+
+  private onResize(): void {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    this.applyCameraTransform();
+    this.renderer.setSize(w, h);
+    if (this.latestState) {
+      this.syncState(
+        this.latestState,
+        this.latestRegistry,
+        this.latestSelection,
+        this.fixedPerspective
+      );
+    }
+  }
+
+  private isPortraitViewport(): boolean {
+    const w = this.container.clientWidth || 800;
+    const h = this.container.clientHeight || 600;
+    return w / h < 0.85;
+  }
+
+  private applyCameraTransform(): void {
+    const w = this.container.clientWidth || 800;
+    const h = this.container.clientHeight || 600;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+
+    if (aspect < 0.85) {
+      // Adaptive portrait camera: mat shifted upwards right below the top crimson HUD (opponent hand hidden)
+      const portraitFov = 54;
+      const tanHalfV = Math.tan((portraitFov * Math.PI) / 360);
+      const tanHalfH = tanHalfV * Math.max(0.38, aspect);
+      const targetHalfW = 3.12;
+      const dist = Math.min(16.5, Math.max(9.6, targetHalfW / tanHalfH));
+
+      this.camera.fov = portraitFov;
+      this.camera.position.set(0, dist * 0.86, dist * 0.48);
+      this.camera.lookAt(0, 0, 1.35);
+      this.camera.updateProjectionMatrix();
+
+      this.matGroup.position.set(0, 0.35, -0.55);
+      this.matGroup.rotation.set((3 * Math.PI) / 180, 0, 0);
+      this.updateGuardianCircleCssVar();
+      return;
+    }
+
+    const t = this.viewTuning;
+    this.camera.fov = t.fov;
+    this.camera.position.set(0, t.camY, t.camZ);
+    this.camera.lookAt(0, 0, t.lookZ);
+    this.camera.updateProjectionMatrix();
+
+    this.matGroup.position.set(0, t.matOffsetY, t.matOffsetZ);
+    this.matGroup.rotation.set((t.matTiltX * Math.PI) / 180, 0, 0);
+    this.updateGuardianCircleCssVar();
+  }
+
+  private updateGuardianCircleCssVar(): void {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    // Update camera & mat world matrices BEFORE projecting so fullscreen/resize transitions never use a stale matrix
+    this.camera.updateMatrixWorld(true);
+    this.matGroup.updateMatrixWorld(true);
+    const v = new THREE.Vector3(0, 0, 0);
+    this.matGroup.localToWorld(v);
+    v.project(this.camera);
+    const xPx = Math.round(((v.x + 1) / 2) * w);
+    const yPx = Math.round(((1 - v.y) / 2) * h);
+    document.documentElement.style.setProperty('--gc-center-x', `${xPx}px`);
+    document.documentElement.style.setProperty('--gc-center-y', `${yPx}px`);
+  }
+
+  private animate = (): void => {
+    this.rafId = requestAnimationFrame(this.animate);
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+    this.lastFrameTime = now;
+    this.elapsedClock += dt;
+
+    // Smooth cubic ease-in-out + parabolic arc + multi-stage waypoint queue for every card
+    for (const entry of this.cardEntries.values()) {
+      if (entry.startDelay > 0) {
+        entry.startDelay = Math.max(0, entry.startDelay - dt);
+        continue;
+      }
+      if (entry.animElapsed < entry.animDuration) {
+        entry.animElapsed = Math.min(entry.animDuration, entry.animElapsed + dt);
+        const t = entry.animElapsed / entry.animDuration;
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        entry.mesh.position.lerpVectors(entry.startPos, entry.targetPos, ease);
+        if (entry.arcHeight > 0) {
+          entry.mesh.position.y += Math.sin(t * Math.PI) * entry.arcHeight;
+        }
+        entry.mesh.rotation.x =
+          entry.startRot.x + (entry.targetRot.x - entry.startRot.x) * ease;
+        entry.mesh.rotation.y =
+          entry.startRot.y + (entry.targetRot.y - entry.startRot.y) * ease;
+        entry.mesh.rotation.z =
+          entry.startRot.z + (entry.targetRot.z - entry.startRot.z) * ease;
+
+        const sc = entry.startScale + (entry.targetScale - entry.startScale) * ease;
+        entry.mesh.scale.set(sc, sc, sc);
+
+        // Advance to next waypoint when current stage completes, or trigger landing sound when card touches down on mat
+        if (entry.animElapsed >= entry.animDuration) {
+          if (entry.queue.length > 0) {
+            const next = entry.queue.shift()!;
+            entry.startPos.copy(entry.mesh.position);
+            entry.startRot.copy(entry.mesh.rotation);
+            entry.startScale = entry.mesh.scale.x;
+            entry.targetPos.copy(next.pos);
+            entry.targetRot.copy(next.rot);
+            entry.targetScale = next.scale;
+            entry.animElapsed = 0;
+            entry.animDuration = next.duration;
+            entry.arcHeight = next.arcHeight;
+          } else {
+            if (entry.playLandSound) {
+              entry.playLandSound = false;
+              this.callbacks.onCardLand?.();
+            }
+            if (entry.hideAfterAnim) {
+              entry.hideAfterAnim = false;
+              entry.mesh.visible = false;
+              const arrivedId = entry.mesh.userData.instanceId as string | undefined;
+              if (arrivedId) {
+                this.callbacks.onDriveCardArrived?.(arrivedId);
+              }
+            }
+          }
+        }
+      }
+
+      // Position upright camera-facing Grade & Power sprites anchored directly to the card's frame
+      // Pulling along the camera ray gives ZERO perspective parallax at every board position (near & far)!
+      if (entry.showBadges) {
+        const p = entry.mesh.position;
+        const s = entry.mesh.scale.x;
+        const pwrAnchor = new THREE.Vector3();
+        const grdAnchor = new THREE.Vector3();
+
+        if (entry.isRested) {
+          // Rotated card footprint: CARD_HEIGHT wide (X) x CARD_WIDTH tall (Z)
+          // Power plate centered along the bottom edge; Grade hex locked to the bottom-left corner
+          const leftEdgeX = (entry.isTopOwner ? 0.4 : 0.38) * CARD_HEIGHT * s;
+          pwrAnchor.set(p.x, p.y + 0.02, p.z + CARD_WIDTH * 0.4 * s);
+          grdAnchor.set(p.x - leftEdgeX, p.y + 0.02, p.z + CARD_WIDTH * 0.37 * s);
+        } else {
+          // Standing card footprint: CARD_WIDTH wide (X) x CARD_HEIGHT tall (Z)
+          // Account for slight vertical asymmetry of the drawn concave frame (y=48..672 on 746px canvas)
+          const topEdgeZ = (entry.isTopOwner ? 0.36 : 0.39) * CARD_HEIGHT * s;
+          const botEdgeZ = (entry.isTopOwner ? 0.41 : 0.38) * CARD_HEIGHT * s;
+          pwrAnchor.set(p.x, p.y + 0.02, p.z + botEdgeZ);
+          grdAnchor.set(p.x - CARD_WIDTH * 0.4 * s, p.y + 0.02, p.z - topEdgeZ);
+        }
+
+        this.matGroup.updateMatrixWorld();
+        const localCam = this.matGroup.worldToLocal(this.camera.position.clone());
+        const pwrRay = localCam.clone().sub(pwrAnchor).normalize();
+        entry.powerSprite.position.copy(pwrAnchor).addScaledVector(pwrRay, 0.22);
+
+        const grdRay = localCam.clone().sub(grdAnchor).normalize();
+        entry.gradeSprite.position.copy(grdAnchor).addScaledVector(grdRay, 0.28);
+
+        // Scale Grade & Power badges directly to the card's 3D scale so every unit on the field
+        // has the exact same crisp badge-to-card proportion on both desktop and portrait mobile
+        const pwrW = CARD_WIDTH * 0.94 * s;
+        entry.powerSprite.scale.set(pwrW, pwrW * (116 / 396), 1);
+
+        const grdW = CARD_WIDTH * 0.34 * s;
+        entry.gradeSprite.scale.set(grdW, grdW * (160 / 168), 1);
+      }
+    }
+
+    // Animate floating 3D character holograms (smooth materialize, gentle hover bob, spinning base ring)
+    for (const holo of this.holoEntries.values()) {
+      holo.currentScale += (holo.targetScale - holo.currentScale) * Math.min(1, dt * 8);
+      if (!holo.active && holo.currentScale < 0.02) {
+        holo.group.visible = false;
+        continue;
+      }
+      holo.group.scale.set(holo.currentScale, holo.currentScale, holo.currentScale);
+      holo.standee.position.y =
+        holo.baseY + Math.sin(this.elapsedClock * 2.2 + holo.phase) * 0.025;
+      holo.ring.rotation.z += dt * 0.7;
+
+      const sMat = holo.standee.material as THREE.MeshBasicMaterial;
+      sMat.opacity += (holo.targetOpacity - sMat.opacity) * Math.min(1, dt * 8);
+      const rMat = holo.ring.material as THREE.MeshBasicMaterial;
+      rMat.opacity = sMat.opacity * 0.72;
+      const bMat = holo.beam.material as THREE.MeshBasicMaterial;
+      bMat.opacity = sMat.opacity * 0.16;
+    }
+
+    // Subtle outward-expanding & fading ripple on active mat-circle highlights
+    if (this.activeGlowRings.size > 0) {
+      // Continuous cosine opacity glow with fixed 1.0x rune size (sharp, zero scaling growth)
+      const wave = 0.5 - 0.5 * Math.cos(this.elapsedClock * 4.2);
+      const runeOpacity = 0.38 + wave * 0.62;
+      const auraOpacity = 0.08 + wave * 0.16;
+      for (const key of this.activeGlowRings) {
+        const glowGroup = this.circleRings.get(key);
+        if (!glowGroup) continue;
+        glowGroup.scale.set(1, 1, 1);
+        for (const child of glowGroup.children) {
+          const m = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+          m.opacity = child.userData.isAura ? auraOpacity : runeOpacity;
+        }
+      }
+    }
+
+    // Animate flowing 3D attack arrow pulses along the Bezier arc
+    if (this.attackCurve && this.attackPulses.length > 0) {
+      const up = new THREE.Vector3(0, 1, 0);
+      const count = this.attackPulses.length;
+      for (let i = 0; i < count; i++) {
+        const t = (this.elapsedClock * 0.85 + i / count) % 1;
+        const pulse = this.attackPulses[i];
+        pulse.position.copy(this.attackCurve.getPoint(t));
+        const tan = this.attackCurve.getTangent(t).normalize();
+        pulse.quaternion.setFromUnitVectors(up, tan);
+        const edgeFade = Math.sin(t * Math.PI);
+        (pulse.material as THREE.MeshBasicMaterial).opacity = edgeFade * 0.95;
+        const sc = 0.85 + edgeFade * 0.35;
+        pulse.scale.set(sc, sc, sc);
+      }
+      if (this.attackTip) {
+        const tipScale = 1 + 0.16 * Math.sin(this.elapsedClock * 7.5);
+        this.attackTip.scale.set(tipScale, tipScale, tipScale);
+      }
+    }
+
+    // Animate expanding 3D pulse rings & card-placement circle bursts (delayed until card lands on mat!)
+    for (let i = this.pulseRings.length - 1; i >= 0; i--) {
+      const r = this.pulseRings[i];
+      if (r.delay && r.delay > 0) {
+        r.delay -= dt;
+        if (r.delay <= 0) {
+          r.mesh.visible = true;
+          if (r.mesh.userData.isTriggerBurst && r.mesh.userData.triggerType) {
+            this.callbacks.onTriggerBurst?.(
+              String(r.mesh.userData.triggerType),
+              String(r.mesh.userData.cardInstanceId ?? '')
+            );
+          }
+        }
+        continue;
+      }
+      r.age += dt;
+      const t = Math.min(1, r.age / r.maxAge);
+      if (r.mesh.userData.isTriggerBurst) {
+        // Flash in brightly, then zoom out & fade cleanly before the card glides to Damage/Hand
+        const flashPhase = t < 0.16;
+        const p = flashPhase ? t / 0.16 : (t - 0.16) / 0.84;
+        const scale = flashPhase ? 0.72 + p * 0.42 : 1.14 + (1 - Math.pow(1 - p, 2.4)) * 1.15;
+        const alpha = flashPhase ? p : Math.pow(1 - p, 1.35);
+        r.mesh.scale.set(scale, scale, scale);
+        r.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            const m = obj.material as THREE.MeshBasicMaterial;
+            m.opacity = obj.userData.isAura ? alpha * 0.9 : alpha;
+          }
+        });
+      } else if (r.mesh.userData.isCircleBurst) {
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        const scale = 1 + easeOut * 1.45;
+        r.mesh.scale.set(scale, 1, scale);
+        const fade = Math.pow(1 - t, 1.3);
+        r.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            const m = obj.material as THREE.MeshBasicMaterial;
+            m.opacity = obj.userData.isAura ? fade * 0.85 : fade;
+          }
+        });
+      } else {
+        const scale = 1 + t * 3.4;
+        r.mesh.scale.set(scale, scale, 1);
+        ((r.mesh as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.9;
+      }
+      if (t >= 1) {
+        r.mesh.parent?.remove(r.mesh);
+        r.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose();
+            (obj.material as THREE.Material).dispose();
+          }
+        });
+        this.pulseRings.splice(i, 1);
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  public getViewTuning(): ViewTuning {
+    return { ...this.viewTuning };
+  }
+
+  public setViewTuning(partial: Partial<ViewTuning>): void {
+    this.viewTuning = { ...this.viewTuning, ...partial };
+    this.applyCameraTransform();
+
+    if (this.latestState) {
+      this.syncState(
+        this.latestState,
+        this.latestRegistry,
+        this.latestSelection,
+        this.fixedPerspective
+      );
+    }
+  }
+
+  public getGuardianCircleScreenPosition(): { x: number; y: number } | null {
+    const v = new THREE.Vector3(0, 0.05, 0);
+    this.matGroup.updateMatrixWorld(true);
+    this.matGroup.localToWorld(v);
+    v.project(this.camera);
+    const w = this.renderer.domElement.clientWidth;
+    const h = this.renderer.domElement.clientHeight;
+    if (w <= 0 || h <= 0) return null;
+    return {
+      x: ((v.x + 1) / 2) * w,
+      y: ((1 - v.y) / 2) * h,
+    };
+  }
+
+  public getCircleScreenPosition(
+    circleId: CircleId,
+    isTop: boolean
+  ): { x: number; y: number } | null {
+    const pos = getCirclePosition(circleId, isTop);
+    const v = new THREE.Vector3(pos.x, 0.55, pos.z);
+    this.matGroup.updateMatrixWorld(true);
+    this.matGroup.localToWorld(v);
+    v.project(this.camera);
+    const w = this.renderer.domElement.clientWidth;
+    const h = this.renderer.domElement.clientHeight;
+    if (w <= 0 || h <= 0) return null;
+    return {
+      x: ((v.x + 1) / 2) * w,
+      y: ((1 - v.y) / 2) * h,
+    };
+  }
+
+  public dispose(): void {
+    this.clearLongPress();
+    cancelAnimationFrame(this.rafId);
+    this.resizeObserver.disconnect();
+    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    document.removeEventListener('webkitfullscreenchange', this.onFullscreenChange);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
+    this.renderer.domElement.removeEventListener('click', this.onClick);
+    this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenu);
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentElement === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

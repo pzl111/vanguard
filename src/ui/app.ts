@@ -1,0 +1,2621 @@
+import { chooseBotInput } from '../ai/bot.ts';
+import {
+  CARD_REGISTRY,
+  getKageroStarterDeck,
+  getRoyalPaladinStarterDeck,
+} from '../cards/starterDecks.ts';
+import { applyInput, canActivateAct, createInitialState } from '../engine/engine.ts';
+import { BEHIND_CIRCLE, getCardDef, opponentOf } from '../engine/state.ts';
+import { getEffectiveStats } from '../engine/stats.ts';
+import {
+  CircleId,
+  FrontCircleId,
+  GameEvent,
+  GameState,
+  PlayerId,
+  PlayerInput,
+  RearguardCircleId,
+} from '../engine/types.ts';
+import {
+  createCardFaceCanvas,
+  GRADE_HEX_ICON_URLS,
+  TRIGGER_ICON_URLS,
+} from '../renderer3d/cardTexture.ts';
+import {
+  DEFAULT_VIEW_TUNING,
+  Vanguard3DScene,
+  ViewTuning,
+} from '../renderer3d/scene3d.ts';
+import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
+import {
+  playCallSound,
+  playCardMoveSound,
+  playCardRotateSound,
+  playTriggerSound,
+} from './sound.ts';
+
+export interface AppOptions {
+  initialViewMode?: '3D' | '2D';
+  initialVsBot?: boolean;
+  seed?: number;
+}
+
+export class MinimalVanguardApp {
+  private root: HTMLElement;
+  private state!: GameState;
+  private lastError: string | null = null;
+  private viewMode: '3D' | '2D' = '3D';
+  private vsBot = true;
+  private fixedSeed?: number;
+  private botTimer: number | null = null;
+  private revealTimer: number | null = null;
+  private revealStartTimer: number | null = null;
+  private promptDelayTimer: number | null = null;
+  private deckRevealTimer: number | null = null;
+  private isPresentingReveal = false;
+  private isDeckRevealPlaying = false;
+
+  private scene3d: Vanguard3DScene | null = null;
+  private shellEl: HTMLElement | null = null;
+  private canvasHost: HTMLElement | null = null;
+  private hudLayer: HTMLElement | null = null;
+  private inspectorEl: HTMLElement | null = null;
+  private revealEl: HTMLElement | null = null;
+  private screenGlowEl: HTMLElement | null = null;
+  private screenGlowTimer: number | null = null;
+
+  // Lightweight UI selection state
+  private selectedHandCardId: string | null = null;
+  private selectedAttackerCircle: FrontCircleId | null = null;
+  private selectedFieldCircle: CircleId | null = null;
+  private viewingSoulOf: PlayerId | null = null;
+  private boostToggle = true;
+  private revealOpponentHand = false;
+  private showViewTuner = false;
+  private mobileDrawerOpen = false;
+  private lastMobilePortrait = false;
+  private prevMobileHandIds = new Set<string>();
+  private prevSelectedHandIds = new Set<string>();
+  private mobileHandScrollLeft = 0;
+  private isLongPressInspecting = false;
+  private revealingDriveCardIds = new Set<string>();
+  private arrivedDriveCardIds = new Set<string>();
+  private viewTuning: ViewTuning = { ...DEFAULT_VIEW_TUNING };
+  private tunerEl: HTMLElement | null = null;
+  private redrawSelection = new Set<string>();
+  private undoStack: GameState[] = [];
+  private redoStack: GameState[] = [];
+
+  constructor(root: HTMLElement, options: AppOptions = {}) {
+    this.root = root;
+    this.viewMode = options.initialViewMode ?? '3D';
+    this.vsBot = options.initialVsBot ?? true;
+    this.fixedSeed = options.seed;
+    this.lastMobilePortrait = this.isMobilePortrait();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        const next = this.isMobilePortrait();
+        if (next !== this.lastMobilePortrait) {
+          this.lastMobilePortrait = next;
+          if (!next) {
+            this.mobileDrawerOpen = false;
+          }
+          this.render(false);
+        } else if (next) {
+          // Re-layout portrait hand sizing & HUD when viewport height/width changes (e.g. fullscreen / address bar)
+          this.render(false);
+        }
+      });
+
+      const dismissHoldInspector = () => {
+        if (this.isLongPressInspecting) {
+          this.isLongPressInspecting = false;
+          this.updateInspector(null);
+        }
+      };
+      // Touch: dismiss ONLY when the finger actually lifts off the screen (ignore pointercancel fired on slight finger drift)
+      window.addEventListener(
+        'touchend',
+        (ev) => {
+          if (ev.touches.length === 0) dismissHoldInspector();
+        },
+        true
+      );
+      window.addEventListener('touchcancel', dismissHoldInspector, true);
+      // Mouse / pen: dismiss on pointerup
+      window.addEventListener(
+        'pointerup',
+        (ev) => {
+          if (ev.pointerType !== 'touch') dismissHoldInspector();
+        },
+        true
+      );
+    }
+    this.newGame();
+  }
+
+  private isMobilePortrait(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      window.innerWidth <= 900 &&
+      window.innerHeight > window.innerWidth
+    );
+  }
+
+  private newGame(): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    if (this.promptDelayTimer !== null) {
+      window.clearTimeout(this.promptDelayTimer);
+      this.promptDelayTimer = null;
+    }
+    this.isPresentingReveal = false;
+    const rp = getRoyalPaladinStarterDeck();
+    const kg = getKageroStarterDeck();
+    const res = createInitialState({
+      seed: this.fixedSeed ?? Math.floor(Math.random() * 100000),
+      p1Name: 'Aichi',
+      p2Name: this.vsBot ? 'Kai' : 'Player 2',
+      p1StarterDefId: rp.starter,
+      p1DeckDefIds: rp.deck,
+      p2StarterDefId: kg.starter,
+      p2DeckDefIds: kg.deck,
+      registry: CARD_REGISTRY,
+    });
+    this.state = res.state;
+    this.lastError = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.clearSelections();
+    this.render(true);
+    this.scheduleBotIfNeeded();
+  }
+
+  private isBotTurnFor(state: GameState): boolean {
+    if (!this.vsBot || state.phase === 'GAME_OVER') return false;
+    const acting = state.prompt ? state.prompt.playerId : state.activePlayer;
+    return acting === 'P2';
+  }
+
+  private isBotTurn(): boolean {
+    return this.isBotTurnFor(this.state);
+  }
+
+  private undo(): void {
+    if (this.undoStack.length === 0) return;
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    if (this.promptDelayTimer !== null) {
+      window.clearTimeout(this.promptDelayTimer);
+      this.promptDelayTimer = null;
+    }
+    this.isPresentingReveal = false;
+    this.redoStack.push(structuredClone(this.state));
+    let target = this.undoStack.pop()!;
+    if (this.vsBot) {
+      while (this.isBotTurnFor(target) && this.undoStack.length > 0) {
+        this.redoStack.push(target);
+        target = this.undoStack.pop()!;
+      }
+    }
+    this.state = target;
+    this.lastError = null;
+    this.clearSelections();
+    this.revealEl?.classList.add('hidden');
+    this.render();
+    if (this.isBotTurn()) this.scheduleBotIfNeeded();
+  }
+
+  private redo(): void {
+    if (this.redoStack.length === 0) return;
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    if (this.promptDelayTimer !== null) {
+      window.clearTimeout(this.promptDelayTimer);
+      this.promptDelayTimer = null;
+    }
+    this.isPresentingReveal = false;
+    this.undoStack.push(structuredClone(this.state));
+    let target = this.redoStack.pop()!;
+    if (this.vsBot) {
+      while (this.isBotTurnFor(target) && this.redoStack.length > 0) {
+        this.undoStack.push(target);
+        target = this.redoStack.pop()!;
+      }
+    }
+    this.state = target;
+    this.lastError = null;
+    this.clearSelections();
+    this.revealEl?.classList.add('hidden');
+    this.render();
+    this.scheduleBotIfNeeded();
+  }
+
+  private scheduleBotIfNeeded(delayMs = 1150): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (!this.isBotTurn()) return;
+    this.botTimer = window.setTimeout(() => {
+      this.botTimer = null;
+      const move = chooseBotInput(this.state, CARD_REGISTRY, 'P2');
+      if (move) {
+        this.dispatch(move);
+      }
+    }, delayMs);
+  }
+
+  private showRevealBanner(events: GameEvent[], skipOwnAbilityBanner = false): number {
+    if (!this.revealEl) return 1150;
+
+    const triggerEv = [...events].reverse().find((e) => e.type === 'TRIGGER_ACTIVATED');
+    const checkEv = [...events]
+      .reverse()
+      .find((e) => e.type === 'DRIVE_CHECKED' || e.type === 'DAMAGE_CHECKED');
+    const rawAbilityEv = [...events].reverse().find((e) => e.type === 'ABILITY_ACTIVATED');
+    const abilityEv =
+      rawAbilityEv &&
+      !(skipOwnAbilityBanner && rawAbilityEv.playerId === this.getViewingPlayer())
+        ? rawAbilityEv
+        : undefined;
+    const rideEv = [...events].reverse().find((e) => e.type === 'CARD_RODE');
+    const hitEv = [...events]
+      .reverse()
+      .find((e) => e.type === 'ATTACK_HIT' || e.type === 'ATTACK_MISSED');
+
+    let kicker = '';
+    let title = '';
+    let sub = '';
+    let cardId: string | null = null;
+    let tone = '';
+    let duration = 1550;
+
+    if (triggerEv) {
+      // In 3D mode, NEVER spoil the trigger before the card flips open!
+      // Both the trigger banner and the radial vignette glow fire together via onTriggerBurst once opened.
+      if (this.viewMode === '3D') {
+        return 1850;
+      }
+      const tType = String(triggerEv.payload.triggerType ?? '');
+      const src = String(triggerEv.payload.source ?? '');
+      cardId = String(triggerEv.payload.cardInstanceId ?? '');
+      const cardDef = this.state.cards[cardId]
+        ? getCardDef(CARD_REGISTRY, this.state.cards[cardId])
+        : null;
+      kicker = `${src} TRIGGER`;
+      title = `${tType} TRIGGER!`;
+      sub = this.formatSkillHtml(cardDef ? `${cardDef.name} • +5000 Power` : '+5000 Power');
+      tone = 'trigger';
+      duration = 1950;
+    } else if (checkEv) {
+      // In 3D mode, let the 3D card flip itself show non-trigger checks cleanly without spoiling early
+      if (this.viewMode === '3D') {
+        return 1150;
+      }
+      cardId = String(checkEv.payload.cardInstanceId ?? '');
+      kicker = checkEv.type === 'DRIVE_CHECKED' ? 'DRIVE CHECK' : 'DAMAGE CHECK';
+      title = String(checkEv.payload.cardName ?? '');
+      sub = 'No Trigger';
+      duration = 1350;
+    } else if (abilityEv) {
+      cardId = String(abilityEv.payload.sourceInstanceId ?? '');
+      const cardInst = this.state.cards[cardId];
+      const cardDef = cardInst ? getCardDef(CARD_REGISTRY, cardInst) : null;
+      const isOppSkill = !!cardInst && cardInst.ownerId !== this.getViewingPlayer();
+      kicker = isOppSkill ? 'OPPONENT SKILL ACTIVATED' : 'SKILL ACTIVATED';
+      title = cardDef?.name ?? 'Ability';
+      sub = this.formatSkillHtml(String(abilityEv.payload.description ?? ''));
+      tone = isOppSkill ? 'trigger skill opp-skill' : 'trigger skill';
+      duration = 2100;
+    } else if (rideEv) {
+      cardId = String(rideEv.payload.newVanguardId ?? '');
+      kicker = 'RIDE';
+      title = String(rideEv.payload.cardName ?? '');
+      sub = `Grade ${rideEv.payload.grade}`;
+      tone = 'ride';
+      duration = 1550;
+    } else if (hitEv) {
+      kicker = hitEv.type === 'ATTACK_HIT' ? 'IMPACT' : 'GUARDED';
+      title =
+        hitEv.type === 'ATTACK_HIT'
+          ? 'ATTACK HIT!'
+          : hitEv.payload.cannotHit
+            ? 'PERFECT GUARD!'
+            : 'ATTACK BLOCKED!';
+      sub = `${hitEv.payload.totalAtk} vs ${hitEv.payload.totalDef}`;
+      tone = hitEv.type === 'ATTACK_HIT' ? 'hit' : 'guard';
+      duration = 1350;
+    } else {
+      return 1150;
+    }
+
+    const cardObj = cardId && this.state.cards[cardId] ? this.state.cards[cardId] : null;
+    const cardDef = cardObj ? getCardDef(CARD_REGISTRY, cardObj) : null;
+    const cardStats = cardObj
+      ? getEffectiveStats(this.state, CARD_REGISTRY, cardObj.instanceId)
+      : null;
+    const trigIconUrl =
+      triggerEv && TRIGGER_ICON_URLS[String(triggerEv.payload.triggerType ?? '')]
+        ? TRIGGER_ICON_URLS[String(triggerEv.payload.triggerType ?? '')]
+        : null;
+    const trigIconHtml = trigIconUrl
+      ? `<img class="reveal-trig-icon" src="${trigIconUrl}" alt="" />`
+      : '';
+
+    if (tone === 'ride') {
+      // Option 15: soft silhouette flash -> full color, with slanted anime nameplate
+      this.revealEl.className = 'reveal-banner ride';
+      this.revealEl.innerHTML = `
+        <div class="ride-dim"></div>
+        <div class="ride-rays"></div>
+        <div class="ride-bar top"></div>
+        <div class="ride-bar bot"></div>
+        <div class="ride-stage">
+          <div class="ride-push">
+            <div class="ride-sil">
+              <div class="ride-card-wrap">
+                <div class="ride-ring"></div>
+                <div class="ride-streak"></div>
+              </div>
+            </div>
+          </div>
+          <div class="ride-plate">
+            <div class="ride-plate-inner">
+              <div class="ride-name">${title}</div>
+            </div>
+          </div>
+        </div>
+      `;
+      if (cardDef && cardStats) {
+        const cardCanvas = createCardFaceCanvas(cardDef, cardStats.power, cardStats.critical);
+        cardCanvas.classList.add('ride-card-img');
+        this.revealEl.querySelector('.ride-card-wrap')?.prepend(cardCanvas);
+        // Clip the shine streak to the exact card silhouette (alpha of the card face canvas)
+        const streak = this.revealEl.querySelector<HTMLElement>('.ride-streak');
+        if (streak) {
+          try {
+            const maskUrl = `url(${cardCanvas.toDataURL('image/png')})`;
+            streak.style.setProperty('-webkit-mask-image', maskUrl);
+            streak.style.setProperty('mask-image', maskUrl);
+            streak.classList.add('masked');
+          } catch {
+            /* tainted canvas: skip streak rather than show a rectangle */
+          }
+        }
+      }
+      if (this.revealTimer !== null) window.clearTimeout(this.revealTimer);
+      this.revealTimer = window.setTimeout(() => {
+        this.revealEl?.classList.add('hidden');
+      }, duration);
+      return Math.max(1200, duration + 100);
+    }
+
+    this.revealEl.className = `reveal-banner ${tone}`;
+    this.revealEl.innerHTML = `
+      <div class="reveal-text">
+        <div class="reveal-kicker">${kicker}</div>
+        <div class="reveal-title">${title}</div>
+        <div class="reveal-sub">${sub}</div>
+      </div>
+      ${trigIconHtml}
+    `;
+    if (cardDef && cardStats) {
+      const cardCanvas = createCardFaceCanvas(cardDef, cardStats.power, cardStats.critical);
+      cardCanvas.classList.add('reveal-card-img');
+      this.revealEl.prepend(cardCanvas);
+    }
+
+    if (this.revealTimer !== null) window.clearTimeout(this.revealTimer);
+    this.revealTimer = window.setTimeout(() => {
+      this.revealEl?.classList.add('hidden');
+    }, duration);
+
+    return Math.max(1200, duration + 100);
+  }
+
+  private showTriggerAlertNow(triggerType: string, cardInstanceId: string): void {
+    playTriggerSound();
+    this.flashTriggerScreenGlow(triggerType);
+    if (!this.revealEl) return;
+    const cardObj = cardInstanceId && this.state.cards[cardInstanceId] ? this.state.cards[cardInstanceId] : null;
+    const cardDef = cardObj ? getCardDef(CARD_REGISTRY, cardObj) : null;
+    const cardStats = cardObj
+      ? getEffectiveStats(this.state, CARD_REGISTRY, cardObj.instanceId)
+      : null;
+    const trigIconUrl = TRIGGER_ICON_URLS[triggerType] ?? null;
+    const trigIconHtml = trigIconUrl
+      ? `<img class="reveal-trig-icon" src="${trigIconUrl}" alt="" />`
+      : '';
+
+    this.revealEl.className = 'reveal-banner trigger';
+    this.revealEl.innerHTML = `
+      <div class="reveal-text">
+        <div class="reveal-kicker">TRIGGER CHECK</div>
+        <div class="reveal-title">${triggerType} TRIGGER!</div>
+        <div class="reveal-sub">${this.formatSkillHtml(cardDef ? `${cardDef.name} • +5000 Power` : '+5000 Power')}</div>
+      </div>
+      ${trigIconHtml}
+    `;
+    if (cardDef && cardStats) {
+      const cardCanvas = createCardFaceCanvas(cardDef, cardStats.power, cardStats.critical);
+      cardCanvas.classList.add('reveal-card-img');
+      this.revealEl.prepend(cardCanvas);
+    }
+
+    if (this.revealTimer !== null) window.clearTimeout(this.revealTimer);
+    this.revealTimer = window.setTimeout(() => {
+      this.revealEl?.classList.add('hidden');
+    }, 1250);
+  }
+
+  private flashTriggerScreenGlow(triggerType: string): void {
+    if (!this.screenGlowEl) return;
+    const cls = triggerType.toLowerCase();
+    this.screenGlowEl.className = 'trigger-screen-glow';
+    // Force reflow so back-to-back triggers re-trigger the glow animation cleanly
+    void this.screenGlowEl.offsetWidth;
+    this.screenGlowEl.classList.add('active', cls);
+    if (this.screenGlowTimer !== null) window.clearTimeout(this.screenGlowTimer);
+    this.screenGlowTimer = window.setTimeout(() => {
+      this.screenGlowEl?.classList.remove('active');
+    }, 1500);
+  }
+
+  private getNationFlagUrl(clan: string): string | null {
+    if (clan === 'Royal Paladin') return 'icons/vg/USflag.jpg';
+    if (clan === 'Kagero') return 'icons/vg/DEflag.jpg';
+    return null;
+  }
+
+  private formatSkillHtml(desc: string): string {
+    const sym = (file: string, alt: string, extraCls = '') =>
+      `<img class="vg-sym ${extraCls}" src="icons/symbols/${file}" alt="${alt}" />`;
+
+    const tokenRe =
+      /\b(AUTO|ACT|CONT)\b|\[VC\/RC\]|\[VC\]|\[RC\]|\[GC\]|\b(VC|RC|GC)\b|Counter Blast (\d+)|Counter Charge (\d+)|Soul Blast (\d+)|Soul Charge (\d+)|Rest this unit|Stand this unit|([+-]?\d+)\s*Power|([+-]?\d+)\s*Critical|([+-]?\d+)\s*Shield|\b(CRITICAL|DRAW|STAND|HEAL) Trigger\b|\b(Boost|Intercept|Twin\s?Drive!!?)\b|\b(1\/Turn|Once per turn)\b/g;
+
+    return desc.replace(
+      tokenRe,
+      (
+        match,
+        abType,
+        bareZone,
+        cbNum,
+        ccNum,
+        sbNum,
+        scNum,
+        pwrVal,
+        critVal,
+        shieldVal,
+        trigType,
+        skillKw,
+        optKw
+      ) => {
+        if (abType === 'AUTO') return sym('auto.png', 'AUTO', 'vg-sym-type');
+        if (abType === 'ACT') return sym('act.png', 'ACT', 'vg-sym-type');
+        if (abType === 'CONT') return sym('cont.png', 'CONT', 'vg-sym-type');
+        if (match === '[VC/RC]') {
+          return `【${sym('vanguard.png', 'VC', 'vg-sym-zone')}/${sym('rearguard.png', 'RC', 'vg-sym-zone')}】`;
+        }
+        if (match === '[VC]') return `【${sym('vanguard.png', 'VC', 'vg-sym-zone')}】`;
+        if (match === '[RC]') return `【${sym('rearguard.png', 'RC', 'vg-sym-zone')}】`;
+        if (match === '[GC]') return `【${sym('guardian.png', 'GC', 'vg-sym-zone')}】`;
+        if (bareZone === 'VC') return sym('vanguard.png', 'VC', 'vg-sym-zone');
+        if (bareZone === 'RC') return sym('rearguard.png', 'RC', 'vg-sym-zone');
+        if (bareZone === 'GC') return sym('guardian.png', 'GC', 'vg-sym-zone');
+        if (cbNum) {
+          return `${sym('counterblast.png', 'Counter Blast', 'vg-sym-cost')}<span class="vg-cost-num">${cbNum}</span>`;
+        }
+        if (ccNum) {
+          return `${sym('countercharge.png', 'Counter Charge', 'vg-sym-cost')}<span class="vg-cost-num">${ccNum}</span>`;
+        }
+        if (sbNum) {
+          return `${sym('soulblast.png', 'Soul Blast', 'vg-sym-cost')}<span class="vg-cost-num">${sbNum}</span>`;
+        }
+        if (scNum) {
+          return `${sym('soulcharge.png', 'Soul Charge', 'vg-sym-cost')}<span class="vg-cost-num">${scNum}</span>`;
+        }
+        if (match === 'Rest this unit') {
+          return `${sym('rest.png', 'Rest')} this unit`;
+        }
+        if (match === 'Stand this unit') {
+          return `${sym('stand.png', 'Stand')} this unit`;
+        }
+        if (pwrVal) return `${sym('power.png', 'Power')}${pwrVal}`;
+        if (critVal) return `${sym('critical.png', 'Critical', 'vg-sym-gold')}${critVal}`;
+        if (shieldVal) return `${sym('shield.png', 'Shield', 'vg-sym-cyan')}${shieldVal}`;
+        if (trigType) {
+          const trigMap: Record<string, string> = {
+            CRITICAL: 'crittrigger.png',
+            DRAW: 'draw.png',
+            STAND: 'standtrigger.png',
+            HEAL: 'heal.png',
+          };
+          return `${sym(trigMap[trigType], trigType, 'vg-sym-cost')} ${trigType} Trigger`;
+        }
+        if (skillKw === 'Boost') return `${sym('boost.png', 'Boost')} Boost`;
+        if (skillKw === 'Intercept') return `${sym('intercept.png', 'Intercept')} Intercept`;
+        if (skillKw && skillKw.startsWith('Twin Drive')) {
+          return `${sym('twindrive.png', 'Twin Drive')} Twin Drive!!`;
+        }
+        if (optKw) return sym('_onceperturn.png', '1/Turn', 'vg-sym-type');
+        return match;
+      }
+    );
+  }
+
+  private updateInspector(cardInstanceId: string | null): void {
+    if (!this.inspectorEl) return;
+    if (!cardInstanceId || !this.state.cards[cardInstanceId]) {
+      this.inspectorEl.className = 'card-inspector hidden';
+      this.inspectorEl.innerHTML = '';
+      return;
+    }
+    const card = this.state.cards[cardInstanceId];
+    const def = getCardDef(CARD_REGISTRY, card);
+    const stats = getEffectiveStats(this.state, CARD_REGISTRY, cardInstanceId);
+
+    const skillLabel =
+      def.skillIcon === 'TWIN_DRIVE'
+        ? 'TwinDrive!!'
+        : def.skillIcon === 'INTERCEPT'
+          ? 'Intercept'
+          : 'Boost';
+    const flagUrl = this.getNationFlagUrl(def.clan);
+    const clanCls =
+      def.clan === 'Kagero'
+        ? 'clan-kagero'
+        : def.clan === 'Royal Paladin'
+          ? 'clan-royal-paladin'
+          : '';
+    const trigIcon = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : null;
+    const raceLabel = def.race ?? (def.baseShield > 0 ? `Shield ${def.baseShield}` : 'Normal Unit');
+    const extraHtml = trigIcon
+      ? `<img class="vg-rib-trig-icon" src="${trigIcon}" alt="${def.triggerType}" />${raceLabel}`
+      : raceLabel;
+
+    const abilitiesHtml =
+      def.abilities.length > 0
+        ? def.abilities
+            .map((a) => {
+              const hasOpt = a.conditions?.some((c) => c.type === 'ONCE_PER_TURN');
+              const optPrefix = hasOpt
+                ? '<img class="vg-sym vg-sym-type" src="icons/symbols/_onceperturn.png" alt="1/Turn" /> '
+                : '';
+              return `<div class="vg-insp-skill-line">${optPrefix}${this.formatSkillHtml(a.description)}</div>`;
+            })
+            .join('')
+        : `<div class="vg-insp-skill-line">${this.formatSkillHtml(
+            `${skillLabel} unit${def.triggerType ? ` • ${def.triggerType} Trigger (+5000 Power)` : ''}.`
+          )}</div>`;
+
+    if (this.isMobilePortrait()) {
+      const shieldPart = def.baseShield > 0 ? ` · SHIELD ${def.baseShield}` : '';
+      const trigPart = def.triggerType ? ` · ${def.triggerType} TRIGGER` : '';
+      this.inspectorEl.innerHTML = '';
+      this.inspectorEl.className = 'card-inspector mobile-spotlight-inspector';
+      this.inspectorEl.onclick = null;
+
+      const inner = document.createElement('div');
+      inner.className = 'mobile-spotlight-stack';
+
+      const cardCanvas = createCardFaceCanvas(def, stats.power, stats.critical);
+      cardCanvas.classList.add('mobile-spotlight-card');
+      inner.appendChild(cardCanvas);
+
+      const box = document.createElement('div');
+      box.className = 'mobile-spotlight-box';
+      box.innerHTML = `
+        <div class="mobile-insp-kicker">G${stats.grade} · ${def.clan} · ${skillLabel}${shieldPart}${trigPart}</div>
+        <div class="ability-cutin-title">${def.name}</div>
+        <div class="ability-cutin-desc">${abilitiesHtml}</div>
+      `;
+      inner.appendChild(box);
+      this.inspectorEl.appendChild(inner);
+      return;
+    }
+
+    const imgSrc = def.imageUrl ?? 'cards/card_back.webp';
+    const isBuffed = stats.power > def.basePower;
+
+    this.inspectorEl.className = 'card-inspector';
+    this.inspectorEl.innerHTML = `
+      <span class="vg-insp-corner tl"></span>
+      <span class="vg-insp-corner tr"></span>
+      <span class="vg-insp-corner bl"></span>
+      <span class="vg-insp-corner br"></span>
+      <span class="vg-insp-tab-arrow"></span>
+      <div class="vg-insp-header">
+        <img class="vg-insp-grade-hex" src="${GRADE_HEX_ICON_URLS[stats.grade] ?? GRADE_HEX_ICON_URLS[0]}" alt="Grade ${stats.grade}" />
+        <div class="vg-insp-name ${def.name.length > 22 ? 'is-long' : ''}">${def.name}</div>
+      </div>
+      <div class="vg-insp-hero">
+        <div class="vg-insp-portrait-wrap">
+          <div class="vg-insp-portrait"><img src="${imgSrc}" alt="${def.name}" /></div>
+        </div>
+        <div class="vg-insp-power-wrap">
+          <span class="vg-insp-power-lbl">POWER</span>
+          <span class="vg-insp-power-val ${isBuffed ? 'buffed' : ''}">${stats.power}</span>
+        </div>
+      </div>
+      <div class="vg-insp-ribbon">
+        <div class="vg-rib-skill">${skillLabel}</div>
+        <div class="vg-rib-clan-wrap">
+          <div class="vg-rib-clan ${clanCls}">${def.clan}</div>
+        </div>
+        <div class="vg-rib-flag-box">${flagUrl ? `<img class="vg-rib-flag" src="${flagUrl}" alt="" />` : ''}</div>
+        <div class="vg-rib-extra">${extraHtml}</div>
+      </div>
+      <div class="vg-insp-body">
+        ${abilitiesHtml}
+      </div>
+    `;
+    this.inspectorEl.classList.remove('hidden');
+  }
+
+  private clearSelections(): void {
+    this.selectedHandCardId = null;
+    this.selectedAttackerCircle = null;
+    this.selectedFieldCircle = null;
+    this.viewingSoulOf = null;
+    this.redrawSelection.clear();
+  }
+
+  private getPlayableActAbilities(playerId: PlayerId, unitId: string) {
+    const def = getCardDef(CARD_REGISTRY, this.state.cards[unitId]);
+    return def.abilities.filter(
+      (ab) => ab.type === 'ACT' && canActivateAct(this.state, CARD_REGISTRY, playerId, unitId, ab.id)
+    );
+  }
+
+  private getPlayableActCircles(playerId: PlayerId): CircleId[] {
+    if (this.state.phase !== 'MAIN' || this.state.activePlayer !== playerId || this.state.prompt) {
+      return [];
+    }
+    const result: CircleId[] = [];
+    for (const [c, unitId] of Object.entries(this.state.players[playerId].circles) as [
+      CircleId,
+      string | null,
+    ][]) {
+      if (unitId && this.getPlayableActAbilities(playerId, unitId).length > 0) {
+        result.push(c);
+      }
+    }
+    return result;
+  }
+
+  private getPairedColumnCircle(c: CircleId): 'FL' | 'BL' | 'FR' | 'BR' | null {
+    switch (c) {
+      case 'FL': return 'BL';
+      case 'BL': return 'FL';
+      case 'FR': return 'BR';
+      case 'BR': return 'FR';
+      default: return null;
+    }
+  }
+
+  private dispatch(input: PlayerInput): void {
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    const prevSnapshot = structuredClone(this.state);
+    const res = applyInput(this.state, CARD_REGISTRY, input);
+    let nextBotDelay = 1250;
+    if (res.error) {
+      this.lastError = res.error;
+    } else {
+      this.undoStack.push(prevSnapshot);
+      if (this.undoStack.length > 100) this.undoStack.shift();
+      this.redoStack = [];
+      this.lastError = null;
+      this.state = res.state;
+      this.clearSelections();
+      const skipOwnAbilityBanner =
+        (input.type === 'RESPOND_PROMPT' && input.accept === true) ||
+        input.type === 'ACTIVATE_ACT';
+      const hasRideEvent = res.events.some((e) => e.type === 'CARD_RODE');
+      if (hasRideEvent) {
+        if (this.revealStartTimer !== null) {
+          window.clearTimeout(this.revealStartTimer);
+        }
+        this.revealStartTimer = window.setTimeout(() => {
+          this.revealStartTimer = null;
+          this.showRevealBanner(res.events, skipOwnAbilityBanner);
+        }, 450);
+        nextBotDelay = 2050;
+      } else {
+        nextBotDelay = this.showRevealBanner(res.events, skipOwnAbilityBanner);
+      }
+      const hasBanner =
+        res.events.some(
+          (e) =>
+            e.type === 'TRIGGER_ACTIVATED' ||
+            e.type === 'DRIVE_CHECKED' ||
+            e.type === 'DAMAGE_CHECKED' ||
+            (e.type === 'ABILITY_ACTIVATED' &&
+              !(skipOwnAbilityBanner && e.playerId === this.getViewingPlayer())) ||
+            e.type === 'CARD_RODE' ||
+            e.type === 'ATTACK_HIT' ||
+            e.type === 'ATTACK_MISSED'
+        );
+      const deckRevealCount = res.events.filter(
+        (e) => e.type === 'DRIVE_CHECKED' || e.type === 'DAMAGE_CHECKED'
+      ).length;
+      if (this.isMobilePortrait() && this.viewMode === '3D') {
+        const viewingNow = this.getViewingPlayer();
+        const myDriveCards = res.events
+          .filter((e) => e.type === 'DRIVE_CHECKED' && e.playerId === viewingNow)
+          .map((e) => String(e.payload.cardInstanceId ?? ''))
+          .filter(Boolean);
+        for (const dId of myDriveCards) {
+          this.revealingDriveCardIds.add(dId);
+          window.setTimeout(() => {
+            if (this.revealingDriveCardIds.delete(dId)) {
+              this.arrivedDriveCardIds.add(dId);
+              this.render();
+            }
+          }, 3400);
+        }
+      }
+      const hasTriggerEv = res.events.some((e) => e.type === 'TRIGGER_ACTIVATED');
+      const hasRideOrCallEv = res.events.some(
+        (e) => e.type === 'CARD_RODE' || e.type === 'UNIT_CALLED'
+      );
+      const hasFieldPlacementEv = res.events.some(
+        (e) =>
+          e.type === 'CARD_RODE' ||
+          e.type === 'UNIT_CALLED' ||
+          e.type === 'GUARD_CALLED' ||
+          e.type === 'INTERCEPTED'
+      );
+      if (hasFieldPlacementEv && this.viewMode === '2D') {
+        playCallSound();
+      }
+      if (deckRevealCount > 0) {
+        const revealMs = (hasTriggerEv ? 1850 : 1450) + (deckRevealCount - 1) * 1200;
+        nextBotDelay = Math.max(nextBotDelay, revealMs);
+        if (this.deckRevealTimer !== null) {
+          window.clearTimeout(this.deckRevealTimer);
+        }
+        this.isDeckRevealPlaying = true;
+        this.deckRevealTimer = window.setTimeout(() => {
+          this.deckRevealTimer = null;
+          this.isDeckRevealPlaying = false;
+          this.render();
+        }, revealMs);
+      }
+      this.scene3d?.playEventEffects(res.events, this.state);
+
+      // Universal sequential queue in 3D mode:
+      // NEVER overlap ANY interactive prompt (or Game Over modal) with ANY reveal banner or card animation!
+      if (this.promptDelayTimer !== null) {
+        window.clearTimeout(this.promptDelayTimer);
+        this.promptDelayTimer = null;
+      }
+      this.isPresentingReveal = false;
+      const hasPendingUserPrompt =
+        (!!this.state.prompt && !this.isBotTurn()) || this.state.phase === 'GAME_OVER';
+      if (this.viewMode === '3D' && hasPendingUserPrompt) {
+        const isRideCinematic = !!this.revealEl?.classList.contains('ride') &&
+          !this.revealEl.classList.contains('hidden');
+        const waitMs =
+          deckRevealCount > 0
+            ? (hasTriggerEv ? 1650 : 1200) + (deckRevealCount - 1) * 1100
+            : isRideCinematic
+              ? 2050
+              : hasRideEvent
+              ? 2050
+              : hasRideOrCallEv
+              ? 950
+              : hasBanner
+                ? 1100
+                : 0;
+        if (waitMs > 0) {
+          this.isPresentingReveal = true;
+          this.promptDelayTimer = window.setTimeout(() => {
+            this.promptDelayTimer = null;
+            this.isPresentingReveal = false;
+            this.revealEl?.classList.add('hidden');
+            this.render();
+          }, waitMs);
+        } else {
+          // Immediately clear any lingering opponent/previous skill banner when a player prompt (e.g. Guard Step) starts
+          if (this.revealTimer !== null) {
+            window.clearTimeout(this.revealTimer);
+            this.revealTimer = null;
+          }
+          this.revealEl?.classList.add('hidden');
+        }
+      }
+    }
+    this.render();
+    this.scheduleBotIfNeeded(nextBotDelay);
+  }
+
+  private getViewingPlayer(): PlayerId {
+    if (this.vsBot) return 'P1';
+    return this.state.prompt ? this.state.prompt.playerId : this.state.activePlayer;
+  }
+
+  private onCircleClick(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): void {
+    if (this.isPresentingReveal) return;
+    const viewing = this.getViewingPlayer();
+    const prompt = this.state.prompt;
+    const unitId = this.state.players[playerId].circles[circleId];
+
+    // 1. Prompt target selection on field (units or open Rear-guard circles)
+    if (
+      prompt?.type === 'CHOOSE_CIRCLE' &&
+      !isTopPlayer &&
+      circleId !== 'VC' &&
+      prompt.validCircles.includes(circleId as RearguardCircleId)
+    ) {
+      this.dispatch({
+        type: 'RESPOND_PROMPT',
+        playerId: prompt.playerId,
+        selectedCircle: circleId as RearguardCircleId,
+      });
+      return;
+    }
+
+    if (prompt && unitId) {
+      const validIds =
+        prompt.type === 'TRIGGER_POWER_TARGET' || prompt.type === 'TRIGGER_EFFECT_TARGET'
+          ? prompt.validTargetIds
+          : prompt.type === 'CHOOSE_CARD'
+            ? prompt.validCardIds
+            : null;
+      if (validIds && validIds.includes(unitId)) {
+        this.dispatch({
+          type: 'RESPOND_PROMPT',
+          playerId: prompt.playerId,
+          selectedIds: [unitId],
+        });
+        return;
+      }
+    }
+
+    // 1b. Manual Ride confirmation by clicking your Vanguard Circle (VC), or inspect Soul if no card selected
+    if (!prompt && this.state.phase === 'RIDE' && circleId === 'VC') {
+      if (!isTopPlayer && this.selectedHandCardId) {
+        this.dispatch({
+          type: 'RIDE',
+          playerId: viewing,
+          cardInstanceId: this.selectedHandCardId,
+        });
+        return;
+      }
+      if (this.state.players[playerId].soul.length > 0) {
+        this.viewingSoulOf = this.viewingSoulOf === playerId ? null : playerId;
+        this.render();
+        return;
+      }
+    }
+
+    // 2. Intercept during Guard Step
+    if (
+      prompt?.type === 'GUARD_ACTION' &&
+      !isTopPlayer &&
+      (circleId === 'FL' || circleId === 'FR') &&
+      unitId
+    ) {
+      this.dispatch({ type: 'INTERCEPT', playerId: viewing, circleId });
+      return;
+    }
+
+    // 3. MAIN phase: Call from hand, select a field unit (for ACT skill / Soul / column swap), or view opponent Soul
+    if (!prompt && this.state.phase === 'MAIN') {
+      if (isTopPlayer) {
+        if (circleId === 'VC' && this.state.players[playerId].soul.length > 0) {
+          this.viewingSoulOf = this.viewingSoulOf === playerId ? null : playerId;
+          this.render();
+        }
+        return;
+      }
+
+      if (this.selectedHandCardId && circleId !== 'VC') {
+        this.dispatch({
+          type: 'CALL',
+          playerId: viewing,
+          cardInstanceId: this.selectedHandCardId,
+          circleId: circleId as RearguardCircleId,
+        });
+        return;
+      }
+
+      if (!this.selectedHandCardId) {
+        // Clicking the paired circle in the same side column swaps/moves the Rear-guard
+        if (
+          this.selectedFieldCircle &&
+          circleId === this.getPairedColumnCircle(this.selectedFieldCircle)
+        ) {
+          const frontCircle: 'FL' | 'FR' =
+            circleId === 'FL' || circleId === 'BL' ? 'FL' : 'FR';
+          this.dispatch({
+            type: 'SWAP_COLUMN',
+            playerId: viewing,
+            frontCircle,
+          });
+          return;
+        }
+
+        // Clicking the same selected circle again deselects it
+        if (this.selectedFieldCircle === circleId) {
+          this.selectedFieldCircle = null;
+          this.viewingSoulOf = null;
+          this.render();
+          return;
+        }
+
+        // Clicking your Vanguard: if it has a playable ACT skill, select it (showing Activate + View Soul);
+        // otherwise open Soul viewer directly if there are cards in Soul!
+        if (circleId === 'VC' && unitId) {
+          const acts = this.getPlayableActAbilities(viewing, unitId);
+          if (acts.length > 0) {
+            this.selectedFieldCircle = 'VC';
+            this.viewingSoulOf = null;
+          } else if (this.state.players[viewing].soul.length > 0) {
+            this.selectedFieldCircle = null;
+            this.viewingSoulOf = this.viewingSoulOf === viewing ? null : viewing;
+          } else {
+            this.selectedFieldCircle = null;
+          }
+          this.render();
+          return;
+        }
+
+        // Clicking any Rear-guard with a playable ACT skill OR in a movable side column selects it
+        if (unitId) {
+          const isSideRg =
+            circleId === 'FL' || circleId === 'BL' || circleId === 'FR' || circleId === 'BR';
+          const hasAct = this.getPlayableActAbilities(viewing, unitId).length > 0;
+          if (isSideRg || hasAct) {
+            this.selectedFieldCircle = circleId;
+            this.viewingSoulOf = null;
+            this.render();
+            return;
+          }
+        }
+
+        this.selectedFieldCircle = null;
+        this.viewingSoulOf = null;
+        this.render();
+        return;
+      }
+    }
+
+    // 4. Battle Phase attack declaration (or click rested/opponent VC to view Soul)
+    if (!prompt && this.state.phase === 'BATTLE' && !this.state.battle) {
+      if (!isTopPlayer && (circleId === 'VC' || circleId === 'FL' || circleId === 'FR') && unitId) {
+        if (circleId === 'VC' && this.state.cards[unitId].orientation === 'REST') {
+          if (this.state.players[viewing].soul.length > 0) {
+            this.viewingSoulOf = this.viewingSoulOf === viewing ? null : viewing;
+            this.render();
+          }
+          return;
+        }
+        this.selectedAttackerCircle = circleId;
+        this.viewingSoulOf = null;
+        this.render();
+        return;
+      }
+      if (
+        isTopPlayer &&
+        this.selectedAttackerCircle &&
+        (circleId === 'VC' || circleId === 'FL' || circleId === 'FR') &&
+        unitId
+      ) {
+        const backId =
+          this.state.players[viewing].circles[BEHIND_CIRCLE[this.selectedAttackerCircle]];
+        const canBoost =
+          !!backId &&
+          this.state.cards[backId].orientation === 'STAND' &&
+          getCardDef(CARD_REGISTRY, this.state.cards[backId]).skillIcon === 'BOOST';
+        this.dispatch({
+          type: 'DECLARE_ATTACK',
+          playerId: viewing,
+          attackerCircle: this.selectedAttackerCircle,
+          targetCircle: circleId,
+          boost: this.boostToggle && canBoost,
+        });
+      }
+    }
+  }
+
+  private getDisabledHandCardIds(playerId: PlayerId): Set<string> {
+    const disabled = new Set<string>();
+    const player = this.state.players[playerId];
+    const prompt = this.state.prompt;
+    const vgId = player.circles.VC;
+    const vgGrade = vgId ? getEffectiveStats(this.state, CARD_REGISTRY, vgId).grade : 0;
+
+    if (prompt) {
+      if (prompt.playerId !== playerId) return disabled;
+      if (prompt.type === 'REDRAW') return disabled; // all hand cards selectable
+      if (prompt.type === 'GUARD_ACTION') {
+        for (const id of player.hand) {
+          const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
+          const illegalGrade = def.grade > vgGrade;
+          const zeroShieldG3 =
+            def.grade === 3 && def.baseShield === 0 && !def.tags?.includes('SENTINEL');
+          if (illegalGrade || zeroShieldG3) disabled.add(id);
+        }
+        return disabled;
+      }
+      if (prompt.type === 'CHOOSE_CARD') {
+        const anyInHand = prompt.validCardIds.some((id) => player.hand.includes(id));
+        if (anyInHand) {
+          const valid = new Set(prompt.validCardIds);
+          for (const id of player.hand) {
+            if (!valid.has(id)) disabled.add(id);
+          }
+        }
+        return disabled;
+      }
+      return disabled;
+    }
+
+    if (this.state.activePlayer !== playerId) return disabled;
+
+    if (this.state.phase === 'RIDE') {
+      for (const id of player.hand) {
+        const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
+        if (def.grade !== vgGrade && def.grade !== vgGrade + 1) {
+          disabled.add(id);
+        }
+      }
+    } else if (this.state.phase === 'MAIN') {
+      for (const id of player.hand) {
+        const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
+        if (def.grade > vgGrade) {
+          disabled.add(id);
+        }
+      }
+    }
+
+    return disabled;
+  }
+
+  private onHandCardClick(cId: string): void {
+    if (this.isPresentingReveal) return;
+    const viewing = this.getViewingPlayer();
+    const prompt = this.state.prompt;
+    if (this.getDisabledHandCardIds(viewing).has(cId)) {
+      return;
+    }
+    if (prompt?.type === 'REDRAW') {
+      if (this.redrawSelection.has(cId)) this.redrawSelection.delete(cId);
+      else this.redrawSelection.add(cId);
+      this.render();
+    } else if (prompt?.type === 'GUARD_ACTION') {
+      this.dispatch({ type: 'CALL_GUARD', playerId: viewing, cardInstanceId: cId });
+    } else if (prompt?.type === 'CHOOSE_CARD' && prompt.validCardIds.includes(cId)) {
+      this.dispatch({ type: 'RESPOND_PROMPT', playerId: viewing, selectedIds: [cId] });
+    } else if (!prompt && this.state.phase === 'RIDE') {
+      // Manual Ride: clicking a hand card selects it; confirm via Ride button or clicking VC
+      this.selectedHandCardId = this.selectedHandCardId === cId ? null : cId;
+      this.render();
+    } else if (!prompt && this.state.phase === 'MAIN') {
+      this.selectedFieldCircle = null;
+      this.viewingSoulOf = null;
+      this.selectedHandCardId = this.selectedHandCardId === cId ? null : cId;
+      this.render();
+    }
+  }
+
+  private makeBtn(
+    label: string,
+    style: 'gold' | 'cyan' | 'crimson' | 'ghost',
+    onClick: () => void
+  ): HTMLButtonElement {
+    const btn = document.createElement('button');
+    btn.className = `vg-btn ${style}`;
+    btn.textContent = label;
+    btn.onclick = onClick;
+    return btn;
+  }
+
+  private renderPlayerPlate(playerId: PlayerId, isOpponent: boolean): HTMLElement {
+    const p = this.state.players[playerId];
+    const plate = document.createElement('div');
+    plate.className = `player-plate ${isOpponent ? 'opponent' : 'self'}`;
+    if (this.state.activePlayer === playerId) plate.classList.add('is-active');
+
+    const vg = p.circles.VC ? this.state.cards[p.circles.VC] : null;
+    const clan = vg ? getCardDef(CARD_REGISTRY, vg).clan : '';
+    const flagUrl = this.getNationFlagUrl(clan);
+
+    // 6-pip visual Damage Gauge (glowing crimson = face-up CB ready, slate = face-down used CB)
+    let pipsHtml = '';
+    for (let i = 0; i < 6; i++) {
+      const dmgId = p.damage[i];
+      if (!dmgId) {
+        pipsHtml += `<div class="dmg-pip"></div>`;
+      } else {
+        const cls = this.state.cards[dmgId].faceUp ? 'filled' : 'used';
+        pipsHtml += `<div class="dmg-pip ${cls}"></div>`;
+      }
+    }
+
+    plate.innerHTML = `
+      <div class="plate-head">
+        <span class="plate-name">${p.name}</span>
+        <span class="plate-clan">${flagUrl ? `<img class="plate-flag" src="${flagUrl}" alt="" />` : ''}${clan}</span>
+      </div>
+      <div class="damage-pips">${pipsHtml}</div>
+    `;
+    return plate;
+  }
+
+  private renderVisualCardPicker(
+    playerId: PlayerId,
+    cardIds: string[],
+    showDamageFaceState: boolean
+  ): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'card-picker-row';
+    for (const cId of cardIds) {
+      const card = this.state.cards[cId];
+      if (!card) continue;
+      const def = getCardDef(CARD_REGISTRY, card);
+      const stats = getEffectiveStats(this.state, CARD_REGISTRY, cId);
+
+      const tile = document.createElement('div');
+      tile.className = 'picker-card';
+
+      if (showDamageFaceState) {
+        const isFaceUp = card.faceUp;
+        tile.classList.add(isFaceUp ? 'is-face-up' : 'is-face-down');
+        const badge = document.createElement('div');
+        badge.className = `picker-face-badge ${isFaceUp ? 'face-up' : 'face-down'}`;
+        badge.textContent = isFaceUp ? 'FACE-UP' : 'FLIPPED';
+        tile.appendChild(badge);
+      }
+
+      const thumb = document.createElement('div');
+      thumb.className = 'picker-card-thumb';
+      thumb.appendChild(createCardFaceCanvas(def, stats.power, stats.critical));
+      if (showDamageFaceState && !card.faceUp) {
+        const stamp = document.createElement('img');
+        stamp.className = 'picker-back-stamp';
+        stamp.src = 'cards/card_back.webp';
+        stamp.alt = 'Face-Down';
+        thumb.appendChild(stamp);
+      }
+      tile.appendChild(thumb);
+
+      const label = document.createElement('div');
+      label.className = 'picker-card-label';
+      label.textContent = def.name;
+      tile.appendChild(label);
+
+      const meta = document.createElement('div');
+      meta.className = 'picker-card-meta';
+      if (showDamageFaceState) {
+        meta.textContent = card.faceUp ? 'Not Flipped' : 'Face-Down (CB Used)';
+      } else {
+        meta.innerHTML = `<img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${stats.power}`;
+      }
+      tile.appendChild(meta);
+
+      tile.onmouseenter = () => this.updateInspector(cId);
+      tile.onmouseleave = () => this.updateInspector(null);
+      tile.onclick = () =>
+        this.dispatch({
+          type: 'RESPOND_PROMPT',
+          playerId,
+          selectedIds: [cId],
+        });
+      row.appendChild(tile);
+    }
+    return row;
+  }
+
+  private renderDamagePipsHtml(playerId: PlayerId): string {
+    const p = this.state.players[playerId];
+    let pipsHtml = '';
+    for (let i = 0; i < 6; i++) {
+      const dmgId = p.damage[i];
+      if (!dmgId) {
+        pipsHtml += `<div class="dmg-pip"></div>`;
+      } else {
+        const cls = this.state.cards[dmgId].faceUp ? 'filled' : 'used';
+        pipsHtml += `<div class="dmg-pip ${cls}"></div>`;
+      }
+    }
+    return pipsHtml;
+  }
+
+  private renderMobilePortraitChrome(viewing: PlayerId, opp: PlayerId): void {
+    if (!this.hudLayer) return;
+    const oppPlayer = this.state.players[opp];
+    const selfPlayer = this.state.players[viewing];
+    const oppCb = oppPlayer.damage.filter((id) => this.state.cards[id]?.faceUp).length;
+    const selfCb = selfPlayer.damage.filter((id) => this.state.cards[id]?.faceUp).length;
+
+    // 1. Vanguard ZERO-style Top HUD (Crimson Opponent Bar)
+    const topHud = document.createElement('div');
+    topHud.className = 'vz-top-hud';
+
+    const oppPlate = document.createElement('div');
+    oppPlate.className = `vz-opp-plate ${this.state.activePlayer === opp ? 'is-active' : ''}`;
+    oppPlate.innerHTML = `
+      <div class="vz-plate-top">
+        <span class="vz-plate-name">${oppPlayer.name}</span>
+      </div>
+      <div class="vz-dmg-label crimson">DAMAGE</div>
+      <div class="vz-dmg-pips">${this.renderDamagePipsHtml(opp)}</div>
+    `;
+
+    const topRight = document.createElement('div');
+    topRight.className = 'vz-top-right';
+
+    const oppRibbon = document.createElement('div');
+    oppRibbon.className = 'vz-ribbon crimson';
+    oppRibbon.innerHTML = `
+      <span class="vz-seg"><b>H</b> ${oppPlayer.hand.length}</span>
+      <span class="vz-seg"><b>CB</b> ${oppCb}</span>
+      <span class="vz-seg"><b>SB</b> ${oppPlayer.soul.length}</span>
+      <span class="vz-seg"><b>D</b> ${oppPlayer.deck.length}</span>
+    `;
+
+    const menuBtn = document.createElement('button');
+    menuBtn.className = `mobile-menu-btn ${this.mobileDrawerOpen ? 'active' : ''}`;
+    menuBtn.textContent = this.mobileDrawerOpen ? '✕' : '☰';
+    menuBtn.setAttribute('aria-label', 'Match Controls');
+    menuBtn.onclick = (e) => {
+      e.stopPropagation();
+      this.mobileDrawerOpen = !this.mobileDrawerOpen;
+      this.render();
+    };
+
+    topRight.append(oppRibbon, menuBtn);
+    topHud.append(oppPlate, topRight);
+    this.hudLayer.appendChild(topHud);
+
+    // 2. Slide-Over Utility Drawer (replaces the 7 desktop pills on portrait mobile)
+    if (this.mobileDrawerOpen) {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'mobile-drawer-backdrop';
+      backdrop.onclick = () => {
+        this.mobileDrawerOpen = false;
+        this.render();
+      };
+
+      const drawer = document.createElement('div');
+      drawer.className = 'mobile-drawer';
+      drawer.onclick = (e) => e.stopPropagation();
+
+      const header = document.createElement('div');
+      header.className = 'mobile-drawer-head';
+      header.innerHTML = `<span>Match Controls</span>`;
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'mobile-drawer-close';
+      closeBtn.textContent = '✕';
+      closeBtn.onclick = () => {
+        this.mobileDrawerOpen = false;
+        this.render();
+      };
+      header.appendChild(closeBtn);
+      drawer.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'mobile-drawer-grid';
+
+      const makeDrawerBtn = (
+        label: string,
+        onClick: () => void,
+        opts?: { active?: boolean; disabled?: boolean; danger?: boolean }
+      ) => {
+        const b = document.createElement('button');
+        b.className = `mobile-drawer-btn${opts?.active ? ' active' : ''}${opts?.danger ? ' danger' : ''}`;
+        b.textContent = label;
+        b.disabled = !!opts?.disabled;
+        b.onclick = onClick;
+        return b;
+      };
+
+      grid.append(
+        makeDrawerBtn(
+          '↩ Undo',
+          () => {
+            this.mobileDrawerOpen = false;
+            this.undo();
+          },
+          { disabled: this.undoStack.length === 0 }
+        ),
+        makeDrawerBtn(
+          '↪ Redo',
+          () => {
+            this.mobileDrawerOpen = false;
+            this.redo();
+          },
+          { disabled: this.redoStack.length === 0 }
+        ),
+        makeDrawerBtn(
+          this.revealOpponentHand ? '👁 Hide Opp' : '👁 Opp Hand',
+          () => {
+            this.revealOpponentHand = !this.revealOpponentHand;
+            this.mobileDrawerOpen = false;
+            this.render();
+          },
+          { active: this.revealOpponentHand }
+        ),
+        makeDrawerBtn(this.vsBot ? 'Mode: vs AI' : 'Mode: 2P', () => {
+          this.vsBot = !this.vsBot;
+          this.state.players.P2.name = this.vsBot ? 'Kai' : 'Player 2';
+          this.mobileDrawerOpen = false;
+          this.render(true);
+          this.scheduleBotIfNeeded();
+        })
+      );
+
+      if (isFullscreenSupported()) {
+        grid.append(
+          makeDrawerBtn(
+            isFullscreen() ? '⛶ Exit Full' : '⛶ Fullscreen',
+            () => {
+              void toggleAppFullscreen().then(() => {
+                this.mobileDrawerOpen = false;
+                this.render();
+              });
+            },
+            { active: isFullscreen() }
+          )
+        );
+      }
+
+      grid.append(
+        makeDrawerBtn(
+          '↻ New Game',
+          () => {
+            this.mobileDrawerOpen = false;
+            if (this.scene3d) {
+              this.scene3d.dispose();
+              this.scene3d = null;
+            }
+            this.newGame();
+          },
+          { danger: true }
+        )
+      );
+
+      drawer.appendChild(grid);
+      backdrop.appendChild(drawer);
+      this.hudLayer.appendChild(backdrop);
+    }
+
+    // 3. Vanguard ZERO-style Bottom HUD (Azure Player Ribbon + Right Damage Gauge)
+    const bottomHud = document.createElement('div');
+    bottomHud.className = 'vz-bottom-hud';
+
+    const selfRibbon = document.createElement('div');
+    selfRibbon.className = 'vz-ribbon azure';
+
+    const deckSeg = document.createElement('span');
+    deckSeg.className = 'vz-seg';
+    deckSeg.innerHTML = `<b>D</b> ${selfPlayer.deck.length}`;
+
+    const dropSeg = document.createElement('span');
+    dropSeg.className = 'vz-seg';
+    dropSeg.innerHTML = `<b>DRP</b> ${selfPlayer.drop.length}`;
+
+    const soulSeg = document.createElement('button');
+    soulSeg.className = 'vz-seg interactive';
+    soulSeg.innerHTML = `<b>SB</b> ${selfPlayer.soul.length}`;
+    soulSeg.disabled = selfPlayer.soul.length === 0;
+    soulSeg.onclick = (e) => {
+      e.stopPropagation();
+      this.viewingSoulOf = viewing;
+      this.render();
+    };
+
+    const cbSeg = document.createElement('span');
+    cbSeg.className = 'vz-seg';
+    cbSeg.innerHTML = `<b>CB</b> ${selfCb}`;
+
+    selfRibbon.append(deckSeg, dropSeg, soulSeg, cbSeg);
+
+    const selfDmg = document.createElement('div');
+    selfDmg.className = `vz-self-plate ${this.state.activePlayer === viewing ? 'is-active' : ''}`;
+    selfDmg.innerHTML = `
+      <div class="vz-dmg-label azure">${selfPlayer.name} · DAMAGE</div>
+      <div class="vz-dmg-pips">${this.renderDamagePipsHtml(viewing)}</div>
+    `;
+
+    bottomHud.append(selfRibbon, selfDmg);
+    this.hudLayer.appendChild(bottomHud);
+
+    // 4. Frameless 2D Vanguard Hand Overlay (exact card face canvas, zero 3D clipping, auto-overlap with side padding)
+    const handWrap = document.createElement('div');
+    handWrap.className = 'vz-hand-2d';
+
+    const disabledHand = this.getDisabledHandCardIds(viewing);
+    // Never keep a card selected once it becomes unusable or leaves the hand
+    if (
+      this.selectedHandCardId &&
+      (!selfPlayer.hand.includes(this.selectedHandCardId) ||
+        disabledHand.has(this.selectedHandCardId))
+    ) {
+      this.selectedHandCardId = null;
+    }
+    const orderedHand = [...selfPlayer.hand].sort((a, b) => {
+      const da = disabledHand.has(a) ? 1 : 0;
+      const db = disabledHand.has(b) ? 1 : 0;
+      if (da !== db) return da - db;
+      const defA = getCardDef(CARD_REGISTRY, this.state.cards[a]);
+      const defB = getCardDef(CARD_REGISTRY, this.state.cards[b]);
+      if (defA.grade !== defB.grade) return defA.grade - defB.grade;
+      if (defA.basePower !== defB.basePower) return defB.basePower - defA.basePower;
+      return defA.name.localeCompare(defB.name);
+    });
+
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const cardW = Math.min(130, Math.max(96, Math.round(vw * 0.276)));
+    const cardH = Math.round(cardW * (1.8 / 1.28));
+    const sidePadPx = Math.max(14, Math.round(vw * 0.04));
+    const availW = vw - sidePadPx * 2;
+    const n = orderedHand.length;
+    const idealGap = 4;
+    // Detect boundary between usable (left) and unusable (right) cards with a subtle 2px gap
+    const splitIndex = orderedHand.findIndex((id, i) => i > 0 && disabledHand.has(id) && !disabledHand.has(orderedHand[i - 1]));
+    const hasGroupSplit = splitIndex > 0;
+    const groupGapPx = hasGroupSplit ? 2 : 0;
+    // Cap overlap so at least 56% of every card stays visible and easy to tap; swipe horizontally when wider
+    const minVisibleStep = Math.round(cardW * 0.56);
+    const minMarginLeft = -(cardW - minVisibleStep);
+    let marginLeftPx = idealGap;
+    let isScrollable = false;
+    if (n > 1) {
+      const intraCount = hasGroupSplit ? n - 2 : n - 1;
+      const totalIdeal = n * cardW + intraCount * idealGap + groupGapPx;
+      if (totalIdeal > availW) {
+        if (intraCount > 0) {
+          const fittedMargin = Math.floor((availW - n * cardW - groupGapPx) / intraCount);
+          if (fittedMargin < minMarginLeft) {
+            marginLeftPx = minMarginLeft;
+            isScrollable = true;
+          } else {
+            marginLeftPx = fittedMargin;
+          }
+        } else {
+          isScrollable = true;
+        }
+      }
+    }
+
+    if (isScrollable) {
+      handWrap.classList.add('is-scrollable');
+      // Smooth drag-to-scroll support for mouse/touchpad testing in addition to native mobile touch pan-x
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartScroll = 0;
+      handWrap.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType === 'touch') return; // let native mobile touch-action: pan-x handle touch momentum
+        dragging = true;
+        dragStartX = ev.clientX;
+        dragStartScroll = handWrap.scrollLeft;
+      });
+      handWrap.addEventListener('pointermove', (ev) => {
+        if (!dragging) return;
+        const dx = ev.clientX - dragStartX;
+        handWrap.scrollLeft = dragStartScroll - dx;
+        this.mobileHandScrollLeft = handWrap.scrollLeft;
+      });
+      const stopDrag = () => {
+        dragging = false;
+      };
+      handWrap.addEventListener('pointerup', stopDrag);
+      handWrap.addEventListener('pointercancel', stopDrag);
+      handWrap.addEventListener('pointerleave', stopDrag);
+    }
+    handWrap.onscroll = () => {
+      this.mobileHandScrollLeft = handWrap.scrollLeft;
+    };
+
+    // Keep floating action dock cleanly above the 2D hand on every phone width/height
+    const bottomHudPx = 68;
+    const handTopPx = n > 0 ? bottomHudPx + cardH + 14 : bottomHudPx + 12;
+    document.documentElement.style.setProperty('--mobile-hand-top', `${handTopPx}px`);
+
+    const hadPrevHand = this.prevMobileHandIds.size > 0;
+    const newCardIds = hadPrevHand
+      ? orderedHand.filter((id) => !this.prevMobileHandIds.has(id))
+      : [];
+    const scrollBeforeDraw = isScrollable && newCardIds.length > 0;
+    const nextSelectedHandIds = new Set<string>();
+    let firstNewTile: HTMLElement | null = null;
+    let enterIndex = 0;
+    orderedHand.forEach((cId, idx) => {
+      const card = this.state.cards[cId];
+      const def = getCardDef(CARD_REGISTRY, card);
+      const stats = getEffectiveStats(this.state, CARD_REGISTRY, cId);
+
+      const tile = document.createElement('div');
+      tile.className = 'vz-hand-2d-card';
+      const isDrivePlaceholder = this.revealingDriveCardIds.has(cId);
+      const justArrivedFromDrive = this.arrivedDriveCardIds.delete(cId);
+      const isNewCard =
+        hadPrevHand &&
+        !this.prevMobileHandIds.has(cId) &&
+        !justArrivedFromDrive &&
+        !isDrivePlaceholder;
+      if (isDrivePlaceholder) {
+        tile.classList.add('drive-slot-placeholder');
+        if (hadPrevHand && !this.prevMobileHandIds.has(cId)) {
+          tile.classList.add('slot-opening');
+        }
+      } else if (isNewCard) {
+        if (!firstNewTile) firstNewTile = tile;
+        tile.classList.add('hand-enter');
+        const baseDelay = scrollBeforeDraw ? 180 : 0;
+        tile.style.animationDelay = `${baseDelay + enterIndex * 55}ms`;
+        enterIndex++;
+      } else if (justArrivedFromDrive) {
+        tile.classList.add('drive-arrived');
+      }
+      if (disabledHand.has(cId)) tile.classList.add('disabled');
+      const isSelected =
+        this.selectedHandCardId === cId || this.redrawSelection.has(cId);
+      if (isSelected) {
+        nextSelectedHandIds.add(cId);
+        tile.classList.add('selected');
+        if (!isNewCard && !this.prevSelectedHandIds.has(cId)) {
+          tile.classList.add('just-selected');
+        }
+      } else if (!isNewCard && this.prevSelectedHandIds.has(cId)) {
+        tile.classList.add('just-deselected');
+      }
+
+      tile.style.width = `${cardW}px`;
+      tile.style.height = `${cardH}px`;
+      // Natural left-to-right stacking inside each group; single-selected card pops to front
+      tile.style.zIndex = `${this.selectedHandCardId === cId ? 40 : idx + 1}`;
+      if (idx > 0) {
+        tile.style.marginLeft = `${idx === splitIndex ? groupGapPx : marginLeftPx}px`;
+      }
+
+      const canvas = createCardFaceCanvas(def, stats.power, stats.critical);
+      tile.appendChild(canvas);
+
+      // Long-press (380ms) opens the card inspector sheet; swipe cancels long-press; tap selects/plays
+      let pressTimer: number | null = null;
+      let longPressed = false;
+      let startX = 0;
+      let startY = 0;
+      let moved = false;
+      tile.oncontextmenu = (e) => e.preventDefault();
+      tile.onpointerdown = (ev) => {
+        longPressed = false;
+        moved = false;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        pressTimer = window.setTimeout(() => {
+          longPressed = true;
+          this.isLongPressInspecting = true;
+          this.updateInspector(cId);
+        }, 380);
+      };
+      const cancelPress = () => {
+        if (pressTimer !== null) {
+          window.clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+      tile.onpointermove = (ev) => {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+          moved = true;
+          cancelPress();
+        }
+      };
+      tile.onpointerup = cancelPress;
+      tile.onpointercancel = cancelPress;
+      tile.onpointerleave = cancelPress;
+      tile.onclick = (e) => {
+        e.stopPropagation();
+        if (longPressed || moved) {
+          longPressed = false;
+          moved = false;
+          return;
+        }
+        if (!this.isBotTurn()) this.onHandCardClick(cId);
+      };
+
+      handWrap.appendChild(tile);
+    });
+
+    this.prevMobileHandIds = new Set(orderedHand);
+    this.prevSelectedHandIds = nextSelectedHandIds;
+    this.hudLayer.appendChild(handWrap);
+
+    if (isScrollable) {
+      handWrap.scrollLeft = this.mobileHandScrollLeft;
+      if (scrollBeforeDraw && firstNewTile) {
+        // Scroll smoothly to bring the newly drawn card into view before it glides in
+        const targetEl: HTMLElement = firstNewTile;
+        requestAnimationFrame(() => {
+          const maxScroll = Math.max(0, handWrap.scrollWidth - handWrap.clientWidth);
+          const cardLeft = targetEl.offsetLeft;
+          const cardRight = cardLeft + targetEl.offsetWidth;
+          let nextScroll = handWrap.scrollLeft;
+          if (cardRight > handWrap.scrollLeft + handWrap.clientWidth - 16) {
+            nextScroll = Math.min(maxScroll, cardRight - handWrap.clientWidth + 24);
+          } else if (cardLeft < handWrap.scrollLeft + 16) {
+            nextScroll = Math.max(0, cardLeft - 24);
+          }
+          if (nextScroll !== handWrap.scrollLeft) {
+            this.mobileHandScrollLeft = nextScroll;
+            handWrap.scrollTo({ left: nextScroll, behavior: 'smooth' });
+          }
+        });
+      }
+    } else {
+      this.mobileHandScrollLeft = 0;
+    }
+  }
+
+  private renderFloatingHud(viewing: PlayerId, opp: PlayerId): void {
+    if (!this.hudLayer) return;
+    this.hudLayer.innerHTML = '';
+
+    const mobilePortrait = this.isMobilePortrait() && this.viewMode === '3D';
+    this.shellEl?.classList.toggle('mobile-portrait', mobilePortrait);
+
+    if (mobilePortrait) {
+      this.renderMobilePortraitChrome(viewing, opp);
+    } else {
+      // 1. Corner Player Plates
+      this.hudLayer.append(
+        this.renderPlayerPlate(opp, true),
+        this.renderPlayerPlate(viewing, false)
+      );
+
+      // 2. Top-Right Utility Pills
+      const util = document.createElement('div');
+      util.className = 'utility-bar';
+
+      const undoPill = document.createElement('button');
+      undoPill.className = 'util-pill';
+      undoPill.textContent = '↩ Undo';
+      undoPill.disabled = this.undoStack.length === 0;
+      undoPill.onclick = () => this.undo();
+
+      const redoPill = document.createElement('button');
+      redoPill.className = 'util-pill';
+      redoPill.textContent = '↪ Redo';
+      redoPill.disabled = this.redoStack.length === 0;
+      redoPill.onclick = () => this.redo();
+
+      const aiPill = document.createElement('button');
+      aiPill.className = 'util-pill';
+      aiPill.textContent = this.vsBot ? 'vs AI' : '2P';
+      aiPill.onclick = () => {
+        this.vsBot = !this.vsBot;
+        this.state.players.P2.name = this.vsBot ? 'Kai' : 'Player 2';
+        this.render(true);
+        this.scheduleBotIfNeeded();
+      };
+
+      const peekPill = document.createElement('button');
+      peekPill.className = `util-pill ${this.revealOpponentHand ? 'active' : ''}`;
+      peekPill.textContent = this.revealOpponentHand ? '👁 Hide Opp' : '👁 Opp Hand';
+      peekPill.onclick = () => {
+        this.revealOpponentHand = !this.revealOpponentHand;
+        this.render();
+      };
+
+      const tunePill = document.createElement('button');
+      tunePill.className = `util-pill ${this.showViewTuner ? 'active' : ''}`;
+      tunePill.textContent = '🎛 Tune View';
+      tunePill.onclick = () => {
+        this.showViewTuner = !this.showViewTuner;
+        this.renderViewTuner();
+        this.render();
+      };
+
+      const resetPill = document.createElement('button');
+      resetPill.className = 'util-pill';
+      resetPill.textContent = '↻ New';
+      resetPill.onclick = () => {
+        if (this.scene3d) {
+          this.scene3d.dispose();
+          this.scene3d = null;
+        }
+        this.newGame();
+      };
+
+      const utilPills: HTMLButtonElement[] = [undoPill, redoPill, peekPill, tunePill, aiPill];
+      if (isFullscreenSupported()) {
+        const fsPill = document.createElement('button');
+        fsPill.className = `util-pill ${isFullscreen() ? 'active' : ''}`;
+        fsPill.textContent = isFullscreen() ? '⛶ Exit' : '⛶ Full';
+        fsPill.onclick = () => {
+          void toggleAppFullscreen().then(() => {
+            fsPill.className = `util-pill ${isFullscreen() ? 'active' : ''}`;
+            fsPill.textContent = isFullscreen() ? '⛶ Exit' : '⛶ Full';
+          });
+        };
+        utilPills.push(fsPill);
+      }
+      utilPills.push(resetPill);
+
+      util.append(...utilPills);
+      this.hudLayer.appendChild(util);
+    }
+
+    // 3. Top-Center Contextual Guidance + Battle Clash Meter (no redundant turn/phase clutter)
+    const topCenter = document.createElement('div');
+    topCenter.className = 'top-center-hud';
+
+    const prompt = this.state.prompt;
+    const dock = document.createElement('div');
+    dock.className = 'action-dock';
+
+    let guideText = '';
+    let guideAccent = false;
+
+    if (this.isPresentingReveal) {
+      // Wait cleanly while the current reveal/animation finishes before showing ANY prompt or Game Over modal
+    } else if (this.state.phase === 'GAME_OVER') {
+      const winnerName = this.state.winner ? this.state.players[this.state.winner].name : '';
+      const modal = document.createElement('div');
+      modal.className = 'picker-modal';
+      modal.innerHTML = `
+        <div class="picker-title">${winnerName} Wins!</div>
+        <div class="picker-sub">${this.state.winReason ?? ''}</div>
+      `;
+      modal.appendChild(this.makeBtn('Play Again', 'gold', () => this.newGame()));
+      this.hudLayer.appendChild(modal);
+    } else if (this.isBotTurn()) {
+      guideText = `${this.state.players.P2.name} is making a move…`;
+    } else if (this.isPresentingReveal) {
+      // Wait cleanly while the current card flip / trigger / ride reveal finishes before showing the next prompt
+    } else if (prompt) {
+      if (prompt.type === 'REDRAW') {
+        guideText = 'Select cards to return to your deck, then confirm';
+        guideAccent = true;
+        const label =
+          this.redrawSelection.size > 0
+            ? `Confirm Redraw (${this.redrawSelection.size})`
+            : 'Confirm Redraw';
+        dock.appendChild(
+          this.makeBtn(label, 'gold', () =>
+            this.dispatch({
+              type: 'REDRAW',
+              playerId: prompt.playerId,
+              returnCardIds: [...this.redrawSelection],
+            })
+          )
+        );
+      } else if (prompt.type === 'GUARD_ACTION') {
+        const b = this.state.battle!;
+        const atkStats = getEffectiveStats(this.state, CARD_REGISTRY, b.attackerId);
+        const boostPwr = b.boosterId
+          ? getEffectiveStats(this.state, CARD_REGISTRY, b.boosterId).power
+          : 0;
+        const tgtStats = getEffectiveStats(this.state, CARD_REGISTRY, b.targetId);
+        const shieldSum = b.guardIds.reduce(
+          (s, id) => s + getEffectiveStats(this.state, CARD_REGISTRY, id).shield,
+          0
+        );
+        const totalAtk = atkStats.power + boostPwr;
+        const totalDef = tgtStats.power + shieldSum;
+        const isSafe = tgtStats.cannotHit || totalDef > totalAtk;
+
+        const needMore = Math.max(5000, Math.ceil((totalAtk - totalDef + 1) / 5000) * 5000);
+
+        const clash = document.createElement('div');
+        clash.className = 'clash-meter';
+        clash.innerHTML = `
+          <div class="clash-side atk-hex">
+            <span class="clash-label"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="" />POW</span>
+            <span class="clash-val atk">${totalAtk}</span>
+          </div>
+          <span class="clash-vs">VS</span>
+          <div class="clash-side def-hex">
+            <span class="clash-label"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/shield.png" alt="" />DEF</span>
+            <span class="clash-val def">${totalDef}</span>
+          </div>
+          <span class="clash-status ${isSafe ? 'safe' : 'danger'}">
+            ${
+              tgtStats.cannotHit
+                ? 'Perfect Guard'
+                : totalDef > totalAtk
+                  ? `Blocked (+${totalDef - totalAtk})`
+                  : `Need +${needMore}`
+            }
+          </span>
+        `;
+        topCenter.appendChild(clash);
+
+        const defender = this.state.players[prompt.playerId];
+        const defVgId = defender.circles.VC;
+        const defVgGrade = defVgId
+          ? getEffectiveStats(this.state, CARD_REGISTRY, defVgId).grade
+          : 0;
+        const canAddHandGuard = defender.hand.some((id) => {
+          const d = getCardDef(CARD_REGISTRY, this.state.cards[id]);
+          return d.grade <= defVgGrade && (d.baseShield > 0 || !!d.tags?.includes('SENTINEL'));
+        });
+        const canIntercept = (['FL', 'FR'] as const).some((c) => {
+          const uid = defender.circles[c];
+          return !!uid && getCardDef(CARD_REGISTRY, this.state.cards[uid]).skillIcon === 'INTERCEPT';
+        });
+        const canAddMore = canAddHandGuard || canIntercept;
+
+        if (b.guardIds.length === 0) {
+          guideText = 'Tap cards in your hand to Guard, or front-row Grade 2s to Intercept';
+          guideAccent = true;
+          dock.appendChild(
+            this.makeBtn('No Guard', 'crimson', () =>
+              this.dispatch({ type: 'PASS_GUARD', playerId: prompt.playerId })
+            )
+          );
+        } else if (isSafe) {
+          guideText = 'Tap a Guardian card to return it, or confirm your guard';
+          guideAccent = true;
+          dock.appendChild(
+            this.makeBtn(`Confirm Guard (+${shieldSum})`, 'cyan', () =>
+              this.dispatch({ type: 'PASS_GUARD', playerId: prompt.playerId })
+            )
+          );
+        } else {
+          // Guard is currently less than attack power! Prompt to add another guard or return & No Guard
+          guideText = canAddMore
+            ? `Guard is short (need +${needMore} more) — add another guard, or choose No Guard`
+            : 'Guard is not enough to block — return cards and No Guard';
+          guideAccent = true;
+          dock.appendChild(
+            this.makeBtn('Return & No Guard', 'crimson', () => {
+              const locked = new Set(b.lockedGuardIds ?? []);
+              const removable = [...b.guardIds].filter((id) => !locked.has(id));
+              for (const gId of removable) {
+                const res = applyInput(this.state, CARD_REGISTRY, {
+                  type: 'REMOVE_GUARD',
+                  playerId: prompt.playerId,
+                  cardInstanceId: gId,
+                });
+                if (!res.error) this.state = res.state;
+              }
+              this.dispatch({ type: 'PASS_GUARD', playerId: prompt.playerId });
+            })
+          );
+        }
+      } else if (prompt.type === 'TRIGGER_POWER_TARGET') {
+        // Click directly on any eligible unit card on the field
+        guideText = `${prompt.triggerType} Trigger — Click a unit on your field for +5000 Power`;
+        guideAccent = true;
+      } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL') {
+        // Click directly on eligible field units for Critical (+1 Crit) or Stand (Stand a rested RG)
+        guideText =
+          prompt.triggerType === 'STAND'
+            ? 'STAND Trigger — Click a rested Rear-guard on your field to Stand'
+            : 'CRITICAL Trigger — Click a unit on your field for +1 Critical';
+        guideAccent = true;
+      } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType === 'HEAL') {
+        // Show visual Heal Damage picker clearly distinguishing Face-Up vs Flipped (Face-Down) cards
+        const modal = document.createElement('div');
+        modal.className = 'picker-modal';
+        modal.innerHTML = `
+          <div class="picker-title">Heal Trigger — Choose Damage to Heal</div>
+          <div class="picker-sub">Select a card in your Damage Zone (Flipped = Face-Down)</div>
+        `;
+        modal.appendChild(
+          this.renderVisualCardPicker(prompt.playerId, prompt.validTargetIds, true)
+        );
+        this.hudLayer.appendChild(modal);
+      } else if (prompt.type === 'CHOOSE_CIRCLE') {
+        guideText = prompt.reason;
+        guideAccent = true;
+      } else if (prompt.type === 'CHOOSE_CARD') {
+        const allOnField =
+          prompt.validCardIds.length > 0 &&
+          prompt.validCardIds.every((id) => {
+            const z = this.state.cards[id]?.zone;
+            return z === 'VC' || z === 'RC';
+          });
+        const allInHand =
+          prompt.validCardIds.length > 0 &&
+          prompt.validCardIds.every((id) => this.state.cards[id]?.zone === 'HAND');
+        if (allOnField || allInHand) {
+          guideText = prompt.reason;
+          guideAccent = true;
+        } else {
+          const modal = document.createElement('div');
+          modal.className = 'picker-modal';
+          modal.innerHTML = `
+            <div class="picker-title">Select Card</div>
+            <div class="picker-sub">${prompt.reason}</div>
+          `;
+          modal.appendChild(
+            this.renderVisualCardPicker(prompt.playerId, prompt.validCardIds, false)
+          );
+          this.hudLayer.appendChild(modal);
+        }
+      } else if (prompt.type === 'ABILITY_CONFIRM') {
+        const card = this.state.cards[prompt.sourceInstanceId];
+        const def = card ? getCardDef(CARD_REGISTRY, card) : null;
+        const stats = card
+          ? getEffectiveStats(this.state, CARD_REGISTRY, prompt.sourceInstanceId)
+          : null;
+        const cutin = document.createElement('div');
+        cutin.className = 'ability-cutin';
+
+        const inner = document.createElement('div');
+        inner.className = 'ability-cutin-inner';
+
+        if (def && stats) {
+          const cardCanvas = createCardFaceCanvas(def, stats.power, stats.critical);
+          cardCanvas.classList.add('ability-cutin-card');
+          inner.appendChild(cardCanvas);
+        }
+
+        const content = document.createElement('div');
+        content.className = 'ability-cutin-content';
+        content.innerHTML = `
+          <div class="ability-cutin-title">${def?.name ?? 'Activate Skill'}</div>
+          <div class="ability-cutin-desc">${this.formatSkillHtml(prompt.description)}</div>
+        `;
+
+        const row = document.createElement('div');
+        row.className = 'ability-cutin-actions';
+        row.append(
+          this.makeBtn('Activate', 'gold', () =>
+            this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: true })
+          ),
+          this.makeBtn('Decline', 'ghost', () =>
+            this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: false })
+          )
+        );
+        content.appendChild(row);
+        inner.appendChild(content);
+        cutin.appendChild(inner);
+        this.hudLayer.appendChild(cutin);
+      }
+    } else if (this.state.phase === 'RIDE') {
+      const vgId = this.state.players[viewing].circles.VC;
+      const vgGrade = vgId ? getEffectiveStats(this.state, CARD_REGISTRY, vgId).grade : 0;
+      const selCard = this.selectedHandCardId ? this.state.cards[this.selectedHandCardId] : null;
+      const selDef = selCard ? getCardDef(CARD_REGISTRY, selCard) : null;
+      const canRideSel = !!selDef && (selDef.grade === vgGrade || selDef.grade === vgGrade + 1);
+
+      if (selDef && canRideSel) {
+        guideText = `Click your Vanguard circle to ride ${selDef.name}`;
+        guideAccent = true;
+      } else if (selDef) {
+        guideText = `Cannot ride Grade ${selDef.grade} over Grade ${vgGrade} — choose Grade ${vgGrade} or ${vgGrade + 1}`;
+        guideAccent = false;
+      } else {
+        guideText = 'Select a card in your hand to Ride onto your Vanguard';
+        guideAccent = true;
+      }
+
+      dock.appendChild(
+        this.makeBtn('Skip Ride', 'ghost', () =>
+          this.dispatch({ type: 'SKIP_RIDE', playerId: viewing })
+        )
+      );
+    } else if (this.state.phase === 'MAIN') {
+      const selUnitId = this.selectedFieldCircle
+        ? this.state.players[viewing].circles[this.selectedFieldCircle]
+        : null;
+      const selActs = selUnitId ? this.getPlayableActAbilities(viewing, selUnitId) : [];
+      const selDef = selUnitId ? getCardDef(CARD_REGISTRY, this.state.cards[selUnitId]) : null;
+      const isSideSel =
+        this.selectedFieldCircle === 'FL' ||
+        this.selectedFieldCircle === 'BL' ||
+        this.selectedFieldCircle === 'FR' ||
+        this.selectedFieldCircle === 'BR';
+
+      if (this.selectedHandCardId) {
+        guideText = 'Tap a Rear-guard circle to Call (calling over a unit retires it)';
+        guideAccent = true;
+      } else if (this.selectedFieldCircle && selDef) {
+        if (selActs.length > 0 && isSideSel) {
+          guideText = `${selDef.name} — Activate its skill or tap the paired circle to move/swap`;
+        } else if (selActs.length > 0) {
+          guideText = `${selDef.name} — ${selActs[0].description}`;
+        } else {
+          guideText = 'Tap the other circle in this column to move or swap';
+        }
+        guideAccent = true;
+      } else {
+        const hasAnyAct = this.getPlayableActCircles(viewing).length > 0;
+        guideText = hasAnyAct
+          ? 'Call units, click a glowing unit on the field to use its skill, or advance to Battle'
+          : 'Call units to Rear-guard circles, click a side Rear-guard to move/swap, or advance to Battle';
+      }
+
+      // Floating action menu anchored directly above the clicked card on the field (never on the side dock!)
+      if (selUnitId && selDef && this.selectedFieldCircle) {
+        const hasSoul = this.selectedFieldCircle === 'VC' && this.state.players[viewing].soul.length > 0;
+        if (selActs.length > 0 || hasSoul) {
+          const menu = document.createElement('div');
+          menu.className = 'field-card-menu';
+          const screenPos = this.scene3d?.getCircleScreenPosition(this.selectedFieldCircle, false);
+          if (screenPos) {
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+            const halfMenuW = mobilePortrait ? 106 : 96;
+            const clampedX = Math.max(
+              halfMenuW,
+              Math.min(vw - halfMenuW, Math.round(screenPos.x))
+            );
+            const minTop = mobilePortrait ? 126 : 76;
+            menu.style.left = `${clampedX}px`;
+            menu.style.top = `${Math.max(minTop, Math.round(screenPos.y - 36))}px`;
+          } else {
+            menu.style.left = '50%';
+            menu.style.top = '56%';
+          }
+
+          for (const ab of selActs) {
+            const btn = document.createElement('button');
+            btn.className = 'field-menu-btn gold';
+            btn.innerHTML = '<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill';
+            btn.title = ab.description;
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              this.dispatch({
+                type: 'ACTIVATE_ACT',
+                playerId: viewing,
+                sourceInstanceId: selUnitId,
+                abilityId: ab.id,
+              });
+            };
+            menu.appendChild(btn);
+          }
+
+          if (hasSoul) {
+            const soulBtn = document.createElement('button');
+            soulBtn.className = 'field-menu-btn cyan';
+            soulBtn.textContent = `Soul (${this.state.players[viewing].soul.length})`;
+            soulBtn.onclick = (e) => {
+              e.stopPropagation();
+              this.viewingSoulOf = viewing;
+              this.selectedFieldCircle = null;
+              this.render();
+            };
+            menu.appendChild(soulBtn);
+          }
+
+          this.hudLayer.appendChild(menu);
+        }
+      }
+
+      if (this.state.turnNumber > 1) {
+        dock.appendChild(
+          this.makeBtn('Battle Phase', 'crimson', () =>
+            this.dispatch({ type: 'ENTER_BATTLE', playerId: viewing })
+          )
+        );
+      }
+
+      dock.appendChild(
+        this.makeBtn('End Turn', 'ghost', () =>
+          this.dispatch({ type: 'END_TURN', playerId: viewing })
+        )
+      );
+    } else if (this.state.phase === 'BATTLE') {
+      guideText = this.selectedAttackerCircle
+        ? 'Select an opponent front-row unit to attack'
+        : 'Select one of your standing front-row units to attack';
+      guideAccent = !!this.selectedAttackerCircle;
+
+      if (this.selectedAttackerCircle === 'VC' && this.state.players[viewing].soul.length > 0) {
+        dock.appendChild(
+          this.makeBtn(`View Soul (${this.state.players[viewing].soul.length})`, 'cyan', () => {
+            this.viewingSoulOf = viewing;
+            this.render();
+          })
+        );
+      }
+
+      const boostLabel = document.createElement('label');
+      boostLabel.className = 'boost-toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = this.boostToggle;
+      cb.onchange = () => {
+        this.boostToggle = cb.checked;
+      };
+      boostLabel.append(cb, document.createTextNode('Auto-Boost'));
+      dock.appendChild(boostLabel);
+
+      dock.appendChild(
+        this.makeBtn('End Battle', 'gold', () =>
+          this.dispatch({ type: 'END_BATTLE', playerId: viewing })
+        )
+      );
+    }
+
+    if (guideText && !mobilePortrait) {
+      const guide = document.createElement('div');
+      guide.className = `guide-banner ${guideAccent ? 'accent' : ''}`;
+      guide.innerHTML = this.formatSkillHtml(guideText);
+      topCenter.appendChild(guide);
+    }
+
+    // Mobile portrait: simple glowing phase label centered inside the Guardian Circle
+    if (mobilePortrait && this.state.phase !== 'GAME_OVER') {
+      const hasPlacedGuards =
+        this.state.prompt?.type === 'GUARD_ACTION' &&
+        (this.state.battle?.guardIds.length ?? 0) > 0;
+      const hasTriggerCard = Object.values(this.state.cards).some((c) => c.zone === 'TRIGGER');
+      if (!hasPlacedGuards && !hasTriggerCard && !this.isDeckRevealPlaying && !this.isPresentingReveal) {
+        let phaseText = `${this.state.phase} PHASE`;
+        let phaseTone: 'self' | 'opp' | 'guard' = this.isBotTurn() ? 'opp' : 'self';
+        if (prompt?.type === 'REDRAW') {
+          phaseText = 'REDRAW';
+        } else if (prompt?.type === 'GUARD_ACTION') {
+          phaseText = 'GUARD STEP';
+          phaseTone = 'guard';
+        } else if (
+          prompt?.type === 'TRIGGER_POWER_TARGET' ||
+          prompt?.type === 'TRIGGER_EFFECT_TARGET'
+        ) {
+          phaseText = `${prompt.triggerType} TRIGGER`;
+          phaseTone = 'guard';
+        } else if (this.state.phase === 'SETUP') {
+          phaseText = 'SETUP';
+        }
+
+        const gcLabel = document.createElement('div');
+        gcLabel.className = `vz-gc-phase ${phaseTone}`;
+        gcLabel.textContent = phaseText;
+        this.hudLayer.appendChild(gcLabel);
+      }
+    }
+
+    if (this.lastError) {
+      const err = document.createElement('div');
+      err.className = 'toast-error';
+      err.textContent = this.lastError;
+      topCenter.appendChild(err);
+    }
+
+    // Soul Viewer Modal when inspecting a Vanguard's Soul
+    if (this.viewingSoulOf) {
+      const owner = this.state.players[this.viewingSoulOf];
+      const modal = document.createElement('div');
+      modal.className = 'picker-modal';
+      modal.innerHTML = `
+        <div class="picker-title">${owner.name}'s Soul (${owner.soul.length})</div>
+        <div class="picker-sub">Cards currently underneath the Vanguard</div>
+      `;
+      const row = document.createElement('div');
+      row.className = 'card-picker-row';
+      for (const sId of [...owner.soul].reverse()) {
+        const card = this.state.cards[sId];
+        if (!card) continue;
+        const def = getCardDef(CARD_REGISTRY, card);
+        const tile = document.createElement('div');
+        tile.className = 'picker-card';
+        const thumb = document.createElement('div');
+        thumb.className = 'picker-card-thumb';
+        thumb.appendChild(createCardFaceCanvas(def, def.basePower, def.baseCritical));
+        const label = document.createElement('div');
+        label.className = 'picker-card-label';
+        label.textContent = def.name;
+        tile.append(thumb, label);
+        tile.onmouseenter = () => this.updateInspector(sId);
+        tile.onmouseleave = () => this.updateInspector(null);
+        row.appendChild(tile);
+      }
+      modal.appendChild(row);
+      modal.appendChild(
+        this.makeBtn('Close', 'ghost', () => {
+          this.viewingSoulOf = null;
+          this.render();
+        })
+      );
+      this.hudLayer.appendChild(modal);
+    }
+
+    this.shellEl?.classList.toggle(
+      'has-mobile-actions',
+      mobilePortrait && dock.childElementCount > 0
+    );
+    this.hudLayer.append(topCenter, dock);
+  }
+
+  private render2DCircle(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): HTMLElement {
+    const el = document.createElement('div');
+    const unitId = this.state.players[playerId].circles[circleId];
+    el.className = 'circle';
+    if (circleId === 'VC') el.classList.add('vc');
+
+    if (unitId) {
+      const card = this.state.cards[unitId];
+      const def = getCardDef(CARD_REGISTRY, card);
+      const stats = getEffectiveStats(this.state, CARD_REGISTRY, unitId);
+      if (card.orientation === 'REST') el.classList.add('rest');
+      if (
+        !isTopPlayer &&
+        (this.selectedAttackerCircle === circleId || this.selectedFieldCircle === circleId)
+      ) {
+        el.classList.add('selected');
+      }
+      const prompt = this.state.prompt;
+      const validIds =
+        prompt?.type === 'TRIGGER_POWER_TARGET' || prompt?.type === 'TRIGGER_EFFECT_TARGET'
+          ? prompt.validTargetIds
+          : prompt?.type === 'CHOOSE_CARD'
+            ? prompt.validCardIds
+            : null;
+      if (validIds && validIds.includes(unitId)) el.classList.add('prompt-target');
+
+      const thumbHtml =
+        card.faceUp && def.imageUrl
+          ? `<img class="card-thumb" src="${def.imageUrl}" alt="${def.name}" />`
+          : '';
+      el.innerHTML = `
+        <div class="circle-label">
+          <span>${circleId}</span>
+          <span>G${stats.grade}</span>
+        </div>
+        ${thumbHtml}
+        <div class="unit-name">${card.faceUp ? def.name : 'Face-Down'}</div>
+        <div class="unit-meta">
+          <span><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${stats.power}</span>
+          <span><img class="vg-inline-icon vg-sym-gold" src="icons/symbols/critical.png" alt="Critical" />${stats.critical}</span>
+        </div>
+      `;
+    } else {
+      if (
+        !isTopPlayer &&
+        this.selectedFieldCircle &&
+        circleId === this.getPairedColumnCircle(this.selectedFieldCircle)
+      ) {
+        el.classList.add('prompt-target');
+      }
+      el.innerHTML = `<div class="circle-label"><span>${circleId}</span></div>`;
+    }
+
+    el.addEventListener('click', () => this.onCircleClick(playerId, circleId, isTopPlayer));
+    return el;
+  }
+
+  private render2DBoard(viewing: PlayerId, opp: PlayerId): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'board-2d-shell';
+
+    const makeField = (pid: PlayerId, isTop: boolean) => {
+      const row = document.createElement('div');
+      row.className = 'board-2d-row';
+      const grid = document.createElement('div');
+      grid.className = 'field-grid';
+      const order: CircleId[] = isTop
+        ? ['BR', 'BC', 'BL', 'FR', 'VC', 'FL']
+        : ['FL', 'VC', 'FR', 'BL', 'BC', 'BR'];
+      for (const c of order) grid.appendChild(this.render2DCircle(pid, c, isTop));
+      row.appendChild(grid);
+      return row;
+    };
+
+    wrap.appendChild(makeField(opp, true));
+
+    // In 2D mode during Guard Step, show clickable placed Guardian cards in the center
+    if (this.state.prompt?.type === 'GUARD_ACTION' && this.state.battle && this.state.battle.guardIds.length > 0) {
+      const gcRow = document.createElement('div');
+      gcRow.className = 'hand-dock-2d gc-strip';
+      for (const gId of this.state.battle.guardIds) {
+        const gDef = getCardDef(CARD_REGISTRY, this.state.cards[gId]);
+        const isLocked = this.state.battle.lockedGuardIds?.includes(gId);
+        const cardEl = document.createElement('div');
+        cardEl.className = 'hand-card';
+        cardEl.innerHTML = `
+          ${gDef.imageUrl ? `<img class="card-thumb" src="${gDef.imageUrl}" alt="${gDef.name}" />` : ''}
+          <div class="unit-name">${gDef.name}</div>
+          <div class="unit-meta"><span><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/shield.png" alt="Shield" />${gDef.baseShield}</span><span>${isLocked ? '🔒' : '↩'}</span></div>
+        `;
+        if (!isLocked) {
+          cardEl.onclick = () =>
+            this.dispatch({
+              type: 'REMOVE_GUARD',
+              playerId: this.state.prompt!.playerId,
+              cardInstanceId: gId,
+            });
+        }
+        gcRow.appendChild(cardEl);
+      }
+      wrap.appendChild(gcRow);
+    }
+
+    wrap.appendChild(makeField(viewing, false));
+
+    // Hand dock (sorted: playable cards first, unplayable cards grouped on right, then by Grade)
+    const handRow = document.createElement('div');
+    handRow.className = 'hand-dock-2d';
+    const disabledHand = this.getDisabledHandCardIds(viewing);
+    const orderedHand = [...this.state.players[viewing].hand].sort((a, b) => {
+      const da = disabledHand.has(a) ? 1 : 0;
+      const db = disabledHand.has(b) ? 1 : 0;
+      if (da !== db) return da - db;
+      const defA = getCardDef(CARD_REGISTRY, this.state.cards[a]);
+      const defB = getCardDef(CARD_REGISTRY, this.state.cards[b]);
+      if (defA.grade !== defB.grade) return defA.grade - defB.grade;
+      if (defA.basePower !== defB.basePower) return defB.basePower - defA.basePower;
+      return defA.name.localeCompare(defB.name);
+    });
+    for (const cId of orderedHand) {
+      const def = getCardDef(CARD_REGISTRY, this.state.cards[cId]);
+      const el = document.createElement('div');
+      el.className = 'hand-card';
+      if (def.triggerType) el.classList.add('trigger');
+      if (disabledHand.has(cId)) el.classList.add('disabled');
+      if (this.selectedHandCardId === cId || this.redrawSelection.has(cId)) {
+        el.classList.add('selected');
+      }
+      el.innerHTML = `
+        ${def.imageUrl ? `<img class="card-thumb" src="${def.imageUrl}" alt="${def.name}" />` : ''}
+        <div class="unit-name">${def.name}</div>
+        <div class="unit-meta"><span><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${def.basePower}</span><span><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/shield.png" alt="Shield" />${def.baseShield}</span></div>
+      `;
+      el.onclick = () => this.onHandCardClick(cId);
+      handRow.appendChild(el);
+    }
+    wrap.appendChild(handRow);
+
+    return wrap;
+  }
+
+  private renderViewTuner(): void {
+    if (!this.tunerEl) return;
+    if (!this.showViewTuner) {
+      this.tunerEl.classList.add('hidden');
+      return;
+    }
+    this.tunerEl.classList.remove('hidden');
+    this.tunerEl.innerHTML = '';
+
+    const title = document.createElement('div');
+    title.className = 'tuner-head';
+    title.innerHTML = `<span>View &amp; Layout Tuner</span>`;
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'tuner-close';
+    closeBtn.textContent = '✕';
+    closeBtn.onclick = () => {
+      this.showViewTuner = false;
+      this.renderViewTuner();
+      this.render();
+    };
+    title.appendChild(closeBtn);
+    this.tunerEl.appendChild(title);
+
+    const sections: {
+      heading: string;
+      sliders: { key: keyof ViewTuning; label: string; min: number; max: number; step: number }[];
+    }[] = [
+      {
+        heading: 'Camera & Mat',
+        sliders: [
+          { key: 'camY', label: 'Cam Height (Y)', min: 4, max: 15, step: 0.1 },
+          { key: 'camZ', label: 'Cam Dist (Z)', min: 3, max: 15, step: 0.1 },
+          { key: 'lookZ', label: 'Cam Tilt (LookZ)', min: -4, max: 4, step: 0.05 },
+          { key: 'fov', label: 'FOV', min: 28, max: 68, step: 1 },
+          { key: 'matOffsetY', label: 'Mat Move Y', min: -2, max: 2, step: 0.05 },
+          { key: 'matOffsetZ', label: 'Mat Move Z', min: -3, max: 3, step: 0.05 },
+          { key: 'matTiltX', label: 'Mat Tilt (°)', min: -25, max: 25, step: 0.5 },
+        ],
+      },
+      {
+        heading: "Opponent's Hand",
+        sliders: [
+          { key: 'oppHandY', label: 'Opp Hand Y', min: -2, max: 4, step: 0.05 },
+          { key: 'oppHandZ', label: 'Opp Hand Z', min: -4, max: 4, step: 0.05 },
+          { key: 'oppHandTiltX', label: 'Opp Hand Tilt (°)', min: -45, max: 45, step: 1 },
+          { key: 'oppHandScale', label: 'Opp Hand Scale', min: 0.5, max: 1.5, step: 0.02 },
+        ],
+      },
+      {
+        heading: 'My Hand',
+        sliders: [
+          { key: 'myHandY', label: 'My Hand Y', min: -2, max: 4, step: 0.05 },
+          { key: 'myHandZ', label: 'My Hand Z', min: -4, max: 4, step: 0.05 },
+          { key: 'myHandTiltX', label: 'My Hand Tilt (°)', min: -45, max: 45, step: 1 },
+          { key: 'myHandScale', label: 'My Hand Scale', min: 0.5, max: 1.5, step: 0.02 },
+        ],
+      },
+    ];
+
+    for (const sec of sections) {
+      const sh = document.createElement('div');
+      sh.className = 'tuner-section';
+      sh.textContent = sec.heading;
+      this.tunerEl.appendChild(sh);
+
+      for (const s of sec.sliders) {
+        const row = document.createElement('div');
+        row.className = 'tuner-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'tuner-label';
+        lbl.textContent = s.label;
+        const val = document.createElement('span');
+        val.className = 'tuner-val';
+        val.textContent = Number(this.viewTuning[s.key]).toFixed(2);
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.min = String(s.min);
+        input.max = String(s.max);
+        input.step = String(s.step);
+        input.value = String(this.viewTuning[s.key]);
+        input.oninput = () => {
+          const num = parseFloat(input.value);
+          this.viewTuning[s.key] = num;
+          val.textContent = num.toFixed(2);
+          this.scene3d?.setViewTuning({ [s.key]: num });
+        };
+        row.append(lbl, input, val);
+        this.tunerEl.appendChild(row);
+      }
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'tuner-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'tuner-btn primary';
+    copyBtn.textContent = 'Copy Values';
+    copyBtn.onclick = () => {
+      const json = JSON.stringify(this.viewTuning, null, 2);
+      navigator.clipboard?.writeText(json).catch(() => {});
+      copyBtn.textContent = 'Copied!';
+      window.setTimeout(() => {
+        copyBtn.textContent = 'Copy Values';
+      }, 1500);
+    };
+
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'tuner-btn';
+    resetBtn.textContent = 'Reset';
+    resetBtn.onclick = () => {
+      this.viewTuning = { ...DEFAULT_VIEW_TUNING };
+      this.scene3d?.setViewTuning(this.viewTuning);
+      this.renderViewTuner();
+    };
+
+    actions.append(copyBtn, resetBtn);
+    this.tunerEl.appendChild(actions);
+  }
+
+  private render(forceRebuild = false): void {
+    const viewing = this.getViewingPlayer();
+    const opp = opponentOf(viewing);
+
+    // Fast path: keep WebGL canvas alive in 3D mode without rebuilding DOM!
+    if (this.viewMode === '3D' && this.scene3d && !forceRebuild) {
+      this.renderFloatingHud(viewing, opp);
+      this.scene3d.syncState(
+        this.state,
+        CARD_REGISTRY,
+        {
+          selectedHandCardId: this.selectedHandCardId,
+          selectedAttackerCircle: this.selectedAttackerCircle,
+          selectedMoveCircle: this.selectedFieldCircle,
+          playableActCircles: this.getPlayableActCircles(viewing),
+          disabledHandCardIds: this.getDisabledHandCardIds(viewing),
+          redrawSelection: this.redrawSelection,
+          revealOpponentHand: this.revealOpponentHand,
+          hideBottom3DHand: this.isMobilePortrait(),
+          hideTop3DHand: this.isMobilePortrait() && !this.revealOpponentHand,
+        },
+        this.vsBot ? 'P1' : null
+      );
+      return;
+    }
+
+    if (this.scene3d) {
+      this.scene3d.dispose();
+      this.scene3d = null;
+    }
+
+    this.root.innerHTML = '';
+    const shell = document.createElement('div');
+    shell.className = 'arena-shell';
+    this.shellEl = shell;
+
+    if (this.viewMode === '3D') {
+      this.canvasHost = document.createElement('div');
+      this.canvasHost.className = 'canvas-host';
+      shell.appendChild(this.canvasHost);
+    } else {
+      shell.appendChild(this.render2DBoard(viewing, opp));
+    }
+
+    this.hudLayer = document.createElement('div');
+    shell.appendChild(this.hudLayer);
+
+    this.inspectorEl = document.createElement('div');
+    this.inspectorEl.className = 'card-inspector hidden';
+    shell.appendChild(this.inspectorEl);
+
+    this.revealEl = document.createElement('div');
+    this.revealEl.className = 'reveal-banner hidden';
+    shell.appendChild(this.revealEl);
+
+    this.screenGlowEl = document.createElement('div');
+    this.screenGlowEl.className = 'trigger-screen-glow';
+    shell.appendChild(this.screenGlowEl);
+
+    this.tunerEl = document.createElement('div');
+    this.tunerEl.className = 'view-tuner hidden';
+    shell.appendChild(this.tunerEl);
+
+    this.root.appendChild(shell);
+    this.renderFloatingHud(viewing, opp);
+    this.renderViewTuner();
+
+    if (this.viewMode === '3D' && this.canvasHost) {
+      this.scene3d = new Vanguard3DScene(this.canvasHost, {
+        onCircleClick: (pid, cid, isTop) => {
+          if (!this.isBotTurn()) this.onCircleClick(pid, cid, isTop);
+        },
+        onHandCardClick: (cId) => {
+          if (!this.isBotTurn()) this.onHandCardClick(cId);
+        },
+        onGuardCardClick: (cId) => {
+          if (!this.isBotTurn() && this.state.prompt?.type === 'GUARD_ACTION') {
+            this.dispatch({
+              type: 'REMOVE_GUARD',
+              playerId: this.state.prompt.playerId,
+              cardInstanceId: cId,
+            });
+          }
+        },
+        onEmptyClick: () => {
+          if (
+            this.selectedFieldCircle !== null ||
+            this.selectedAttackerCircle !== null ||
+            this.selectedHandCardId !== null ||
+            this.viewingSoulOf !== null
+          ) {
+            this.selectedFieldCircle = null;
+            this.selectedAttackerCircle = null;
+            this.selectedHandCardId = null;
+            this.viewingSoulOf = null;
+            this.render();
+          }
+        },
+        onCardHover: (cId) => {
+          if (!this.isMobilePortrait()) this.updateInspector(cId);
+        },
+        onCardLongPress: (cId) => {
+          this.isLongPressInspecting = true;
+          this.updateInspector(cId);
+        },
+        onCardLand: () => playCallSound(),
+        onCardMove: () => playCardMoveSound(),
+        onCardRotate: () => playCardRotateSound(),
+        onDriveCardArrived: (cardId) => {
+          if (this.revealingDriveCardIds.delete(cardId)) {
+            this.arrivedDriveCardIds.add(cardId);
+            this.render();
+          }
+        },
+        onTriggerBurst: (tType, cardId) => this.showTriggerAlertNow(tType, cardId),
+      });
+      this.scene3d.setViewTuning(this.viewTuning);
+      this.render(false);
+    }
+  }
+}

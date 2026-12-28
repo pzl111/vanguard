@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 218" width="200" height="218">
+<defs>
+  <linearGradient id="silverOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#f8fafc"/>
+    <stop offset="30%" stop-color="#94a3b8"/>
+    <stop offset="55%" stop-color="#e2e8f0"/>
+    <stop offset="80%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#cbd5e1"/>
+  </linearGradient>
+  <linearGradient id="silverBevel" x1="0%" y1="100%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#334155"/>
+    <stop offset="50%" stop-color="#cbd5e1"/>
+    <stop offset="100%" stop-color="#64748b"/>
+  </linearGradient>
+  <linearGradient id="goldSeg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#fffbeb"/>
+    <stop offset="28%" stop-color="#fde047"/>
+    <stop offset="65%" stop-color="#f59e0b"/>
+    <stop offset="100%" stop-color="#b45309"/>
+  </linearGradient>
+  <linearGradient id="maroonSeg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#9d174d"/>
+    <stop offset="50%" stop-color="#6b1035"/>
+    <stop offset="100%" stop-color="#3f081e"/>
+  </linearGradient>
+  <linearGradient id="pillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#f8fafc"/>
+    <stop offset="45%" stop-color="#e2e8f0"/>
+    <stop offset="78%" stop-color="#94a3b8"/>
+    <stop offset="100%" stop-color="#64748b"/>
+  </linearGradient>
+</defs>
+  <polygon points="22,140 52,175 40,186 14,148" fill="url(#silverOuter)" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="178,140 148,175 160,186 186,148" fill="url(#silverOuter)" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="191,92 145.5,174.27 54.5,174.27 9,92 54.5,9.73 145.5,9.73" fill="url(#silverOuter)" stroke="#090d16" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="184,92 142,168.21 58,168.21 16,92 58,15.79 142,15.79" fill="#1e293b" stroke="url(#silverBevel)" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M 60,19.25 L 140,19.25 L 180,92 L 155,92 L 127.5,41.77 L 72.5,41.77 Z" fill="url(#maroonSeg)" stroke="#be185d" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 180,92 L 140,164.75 L 60,164.75 L 72.5,142.23 L 127.5,142.23 L 155,92 Z" fill="url(#maroonSeg)" stroke="#be185d" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 60,164.75 L 20,92 L 60,19.25 L 72.5,41.77 L 45,92 L 72.5,142.23 Z" fill="url(#maroonSeg)" stroke="#be185d" stroke-width="1.4" stroke-linejoin="round"/>
+  <line x1="73" y1="42.64" x2="59" y2="17.52" stroke="#0f172a" stroke-width="4.5"/>
+  <line x1="73" y1="42.64" x2="59" y2="17.52" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="154" y1="92" x2="182" y2="92" stroke="#0f172a" stroke-width="4.5"/>
+  <line x1="154" y1="92" x2="182" y2="92" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="73" y1="141.36" x2="59" y2="166.48" stroke="#0f172a" stroke-width="4.5"/>
+  <line x1="73" y1="141.36" x2="59" y2="166.48" stroke="#cbd5e1" stroke-width="2"/>
+  <polygon points="155,92 127.5,142.23 72.5,142.23 45,92 72.5,41.77 127.5,41.77" fill="#05070d" stroke="url(#silverOuter)" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="151,92 125.5,138.77 74.5,138.77 49,92 74.5,45.23 125.5,45.23" fill="#03050a" stroke="#0f172a" stroke-width="1.5"/>
+  <path d="M 100,46 C 122,46 130,60 130,92 C 130,124 122,138 100,138 C 78,138 70,124 70,92 C 70,60 78,46 100,46 Z M 100,66 C 94,66 92,72 92,92 C 92,112 94,118 100,118 C 106,118 108,112 108,92 C 108,72 106,66 100,66 Z" fill="#ffffff" fill-rule="evenodd" stroke="#020617" stroke-width="5.5" stroke-linejoin="round" paint-order="stroke"/>
+  <rect x="30" y="169" width="140" height="43" rx="16" ry="16" fill="url(#pillGrad)" stroke="#090d16" stroke-width="4"/>
+  <rect x="34" y="173" width="132" height="35" rx="13" ry="13" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.6"/>
+  <text x="100" y="201" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="31" letter-spacing="2" fill="#1e293b">GRADE</text>
+</svg>

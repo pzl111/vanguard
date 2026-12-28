@@ -1,0 +1,234 @@
+// @vitest-environment happy-dom
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CARD_REGISTRY } from '../../cards/starterDecks.ts';
+import { MinimalVanguardApp } from '../app.ts';
+
+function findButton(root: HTMLElement, textIncludes: string): HTMLButtonElement | undefined {
+  return [...root.querySelectorAll('button')].find((b) =>
+    b.textContent?.includes(textIncludes)
+  );
+}
+
+describe('Real Player UI Click-Through & Card Assets', () => {
+  it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
+    for (const def of Object.values(CARD_REGISTRY)) {
+      expect(def.imageUrl, `Missing imageUrl for ${def.id}`).toBeTruthy();
+      const rel = def.imageUrl!.replace(/^\//, '');
+      const absPath = path.resolve('public', rel);
+      expect(fs.existsSync(absPath), `File missing on disk: ${absPath}`).toBe(true);
+      expect(fs.statSync(absPath).size).toBeGreaterThan(5000);
+    }
+    const backPath = path.resolve('public', 'cards', 'card_back.webp');
+    expect(fs.existsSync(backPath), 'Missing official card_back.webp').toBe(true);
+    expect(fs.statSync(backPath).size).toBeGreaterThan(5000);
+  });
+
+  it('plays through Redraw -> Ride -> Main -> Battle -> Guard -> Click-to-Return Guard with zero debug text', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+    });
+
+    // Zero debug / redundant clutter & never uses "mulligan"
+    expect(root.querySelector('.sidebar')).toBeNull();
+    expect(root.querySelector('.phase-track')).toBeNull();
+    expect(root.querySelector('.plate-counters')).toBeNull();
+    expect(root.textContent).not.toContain('Viewing:');
+    expect(root.textContent).not.toContain('Event Stream');
+    expect(root.textContent?.toLowerCase()).not.toContain('mulligan');
+
+    // Visual 6-pip damage gauges rendered for both players
+    expect(root.querySelectorAll('.dmg-pip').length).toBe(12);
+
+    // 1. Setup: Redraw
+    expect(findButton(root, 'Confirm Redraw')).toBeTruthy();
+    const handCards1 = root.querySelectorAll<HTMLElement>('.hand-dock-2d .hand-card');
+    expect(handCards1.length).toBe(5);
+    expect(handCards1[0].querySelector('img')?.getAttribute('src')).toMatch(
+      /^cards\/(cutouts|non-cutouts)\/.*\.(webp|png|jpg)$/
+    );
+
+    handCards1[0].click();
+    expect(findButton(root, 'Confirm Redraw (1)')).toBeTruthy();
+    findButton(root, 'Confirm Redraw')!.click();
+
+    // P2 Redraw
+    findButton(root, 'Confirm Redraw')!.click();
+
+    // 2. Turn 1 (P1): RIDE -> Skip Ride -> MAIN
+    expect(findButton(root, 'Skip Ride')).toBeTruthy();
+    findButton(root, 'Skip Ride')!.click();
+
+    expect(findButton(root, 'End Turn')).toBeTruthy();
+    // Unplayable ACT skill medallions must NOT appear
+    expect(findButton(root, 'Activate Skill')).toBeUndefined();
+    // Turn 1 cannot enter Battle Phase
+    expect(findButton(root, 'Battle Phase')).toBeUndefined();
+
+    // End Turn 1 -> P2 Turn 2
+    findButton(root, 'End Turn')!.click();
+
+    // 3. Turn 2 (P2): Skip Ride -> Battle Phase -> Attack P1 VC
+    findButton(root, 'Skip Ride')!.click();
+    expect(findButton(root, 'Battle Phase')).toBeTruthy();
+    findButton(root, 'Battle Phase')!.click();
+
+    const rows = root.querySelectorAll<HTMLElement>('.board-2d-row');
+    const topField = rows[0];
+    const bottomField = rows[1];
+    bottomField.querySelector<HTMLElement>('.circle.vc')!.click();
+    topField.querySelector<HTMLElement>('.circle.vc')!.click();
+
+    // 4. GUARD STEP (P1): Battle Clash Meter + No Guard -> Confirm Guard -> Click Guardian to Return
+    expect(root.querySelector('.clash-meter')).toBeTruthy();
+    expect(findButton(root, 'No Guard')).toBeTruthy();
+
+    const p1HandCards = [
+      ...root.querySelectorAll<HTMLElement>('.hand-dock-2d:not(.gc-strip) .hand-card'),
+    ];
+    // On a Grade 0 Vanguard (Original–Limit Break rules), pick a Grade 0 Trigger (10000 Shield icon) to guard
+    const shieldCard = p1HandCards.find(
+      (el) =>
+        !el.classList.contains('disabled') &&
+        el.querySelector('img[alt="Shield"]')?.parentElement?.textContent?.includes('10000')
+    )!;
+    expect(shieldCard).toBeTruthy();
+    const handCountBefore = p1HandCards.length;
+    shieldCard.click();
+
+    expect(findButton(root, 'Confirm Guard')).toBeTruthy();
+    expect(
+      root.querySelectorAll<HTMLElement>('.hand-dock-2d:not(.gc-strip) .hand-card').length
+    ).toBe(handCountBefore - 1);
+
+    // Click placed Guardian card to return it to hand
+    const placedGcCard = root.querySelector<HTMLElement>('.gc-strip .hand-card');
+    expect(placedGcCard).toBeTruthy();
+    placedGcCard!.click();
+
+    expect(findButton(root, 'No Guard')).toBeTruthy();
+    expect(
+      root.querySelectorAll<HTMLElement>('.hand-dock-2d:not(.gc-strip) .hand-card').length
+    ).toBe(handCountBefore);
+
+    // Take hit -> resolve any trigger field target or heal modal if needed -> End Battle -> Turn 3
+    findButton(root, 'No Guard')!.click();
+    for (let i = 0; i < 6; i++) {
+      const pickerCard = root.querySelector<HTMLElement>('.picker-card');
+      if (pickerCard) {
+        pickerCard.click();
+        continue;
+      }
+      const fieldTarget = root.querySelector<HTMLElement>('.circle.prompt-target');
+      if (fieldTarget) {
+        fieldTarget.click();
+        continue;
+      }
+    }
+
+    findButton(root, 'End Battle')!.click();
+    // Back to P1 Ride Phase on Turn 3
+    expect(findButton(root, 'Skip Ride')).toBeTruthy();
+  });
+
+  it('selects trigger unit targets directly on the field and distinguishes Face-Up vs Flipped cards when healing', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+    }) as any;
+
+    const state = app.state;
+    const p1 = state.players.P1;
+    // Place a second unit on P1 FL so trigger target selection has 2 field choices
+    const flCardId = p1.hand.shift()!;
+    state.cards[flCardId].zone = 'RC';
+    state.cards[flCardId].circleId = 'FL';
+    state.cards[flCardId].faceUp = true;
+    p1.circles.FL = flCardId;
+
+    // 1. Trigger Power Target -> NO modal, click directly on field unit!
+    state.prompt = {
+      type: 'TRIGGER_POWER_TARGET',
+      playerId: 'P1',
+      triggerCardId: flCardId,
+      triggerType: 'CRITICAL',
+      validTargetIds: [p1.circles.VC!, flCardId],
+    };
+    app.render();
+
+    expect(root.querySelector('.picker-modal')).toBeNull();
+    expect(root.textContent).toContain('Click a unit on your field for +5000');
+    expect(root.querySelector('.guide-banner img[src="icons/symbols/power.png"]')).toBeTruthy();
+    const targets = root.querySelectorAll<HTMLElement>('.circle.prompt-target');
+    expect(targets.length).toBe(2);
+
+    // 2. Heal Trigger -> shows Damage Zone picker with clear FACE-UP vs FLIPPED badges
+    const dmg1 = p1.deck.shift()!;
+    const dmg2 = p1.deck.shift()!;
+    state.cards[dmg1].zone = 'DAMAGE';
+    state.cards[dmg1].faceUp = true;
+    state.cards[dmg2].zone = 'DAMAGE';
+    state.cards[dmg2].faceUp = false; // Flipped (Counter Blasted)
+    p1.damage.push(dmg1, dmg2);
+
+    state.prompt = {
+      type: 'TRIGGER_EFFECT_TARGET',
+      playerId: 'P1',
+      triggerCardId: dmg1,
+      triggerType: 'HEAL',
+      validTargetIds: [dmg1, dmg2],
+    };
+    app.render();
+
+    expect(root.querySelector('.picker-modal')).toBeTruthy();
+    expect(root.querySelectorAll('.picker-card.is-face-up').length).toBe(1);
+    expect(root.querySelectorAll('.picker-card.is-face-down').length).toBe(1);
+    expect(root.textContent).toContain('FACE-UP');
+    expect(root.textContent).toContain('FLIPPED');
+  });
+
+  it('requires manual Ride confirmation and supports Undo / Redo for each move', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+    });
+
+    // Complete P1 & P2 Redraw -> P1 RIDE phase
+    findButton(root, 'Confirm Redraw')!.click();
+    findButton(root, 'Confirm Redraw')!.click();
+    expect(findButton(root, 'Skip Ride')).toBeTruthy();
+
+    // Clicking a hand card during RIDE selects it without auto-riding
+    const handCards = root.querySelectorAll<HTMLElement>('.hand-dock-2d .hand-card');
+    handCards[0].click();
+    expect(findButton(root, 'Skip Ride')).toBeTruthy(); // still in RIDE phase!
+
+    // Skip Ride -> MAIN phase, then Undo back to RIDE, then Redo back to MAIN
+    findButton(root, 'Skip Ride')!.click();
+    expect(findButton(root, 'End Turn')).toBeTruthy();
+
+    const undoBtn = findButton(root, 'Undo')!;
+    expect(undoBtn.disabled).toBe(false);
+    undoBtn.click();
+    expect(findButton(root, 'Skip Ride')).toBeTruthy();
+
+    const redoBtn = findButton(root, 'Redo')!;
+    expect(redoBtn.disabled).toBe(false);
+    redoBtn.click();
+    expect(findButton(root, 'End Turn')).toBeTruthy();
+  });
+});
