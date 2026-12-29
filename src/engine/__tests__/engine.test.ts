@@ -374,6 +374,83 @@ describe('Battle Phase, Perfect Guard, Crossride & Break Ride', () => {
     expect(getEffectiveStats(res.state, CARD_REGISTRY, p2VgId).critical).toBe(2);
     expect(res.state.players.P1.damage.length).toBe(2);
   });
+
+  it('places a damage-check trigger in the Damage Zone before prompting for its power target', () => {
+    let state = startStandardGame(34);
+    state.turnNumber = 2;
+    state.activePlayer = 'P2';
+    state.phase = 'BATTLE';
+
+    const p2DriveCard = state.players.P2.deck.find(
+      (id) => !CARD_REGISTRY[state.cards[id].cardDefId].triggerType
+    )!;
+    state.players.P2.deck = [
+      p2DriveCard,
+      ...state.players.P2.deck.filter((id) => id !== p2DriveCard),
+    ];
+
+    const p1TriggerCard = state.players.P1.deck.find(
+      (id) => CARD_REGISTRY[state.cards[id].cardDefId].triggerType === 'CRITICAL'
+    )!;
+    state.players.P1.deck = [
+      p1TriggerCard,
+      ...state.players.P1.deck.filter((id) => id !== p1TriggerCard),
+    ];
+
+    const p1Rearguard = state.players.P1.hand.shift()!;
+    state.cards[p1Rearguard].zone = 'RC';
+    state.cards[p1Rearguard].circleId = 'FL';
+    state.players.P1.circles.FL = p1Rearguard;
+
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P2',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P1' });
+
+    expect(res.state.prompt?.type).toBe('TRIGGER_POWER_TARGET');
+    expect(res.state.cards[p1TriggerCard].zone).toBe('DAMAGE');
+    expect(res.state.players.P1.damage).toContain(p1TriggerCard);
+  });
+
+  it('does not let a damage-check Heal trigger heal itself', () => {
+    let state = startStandardGame(35);
+    state.turnNumber = 2;
+    state.activePlayer = 'P2';
+    state.phase = 'BATTLE';
+
+    const p2DriveCard = state.players.P2.deck.find(
+      (id) => !CARD_REGISTRY[state.cards[id].cardDefId].triggerType
+    )!;
+    state.players.P2.deck = [
+      p2DriveCard,
+      ...state.players.P2.deck.filter((id) => id !== p2DriveCard),
+    ];
+
+    const p1HealCard = state.players.P1.deck.find(
+      (id) => CARD_REGISTRY[state.cards[id].cardDefId].triggerType === 'HEAL'
+    )!;
+    state.players.P1.deck = [
+      p1HealCard,
+      ...state.players.P1.deck.filter((id) => id !== p1HealCard),
+    ];
+
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P2',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P1' });
+
+    expect(res.state.prompt).toBeNull();
+    expect(res.state.cards[p1HealCard].zone).toBe('DAMAGE');
+    expect(res.state.players.P1.damage).toContain(p1HealCard);
+  });
 });
 
 describe('AI vs AI Full Match Simulation', () => {

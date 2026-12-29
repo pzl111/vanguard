@@ -245,7 +245,6 @@ export interface PendingAutoAbility {
 }
 
 export interface PendingTriggerState {
-  source: 'DRIVE' | 'DAMAGE';
   playerId: PlayerId;
   triggerCardId: string;
   triggerType: TriggerType;

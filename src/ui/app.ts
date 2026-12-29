@@ -839,7 +839,13 @@ export class MinimalVanguardApp {
         playCallSound();
       }
       if (deckRevealCount > 0) {
-        const revealMs = (hasTriggerEv ? 1850 : 1450) + (deckRevealCount - 1) * 1200;
+        const revealMs =
+          this.viewMode === '3D'
+            ? (hasTriggerEv ? 1850 : 1450) +
+              (deckRevealCount - 1) * (hasTriggerEv ? 1650 : 1150)
+            : hasTriggerEv
+              ? 1950
+              : 1450 + (deckRevealCount - 1) * 1150;
         nextBotDelay = Math.max(nextBotDelay, revealMs);
         if (this.deckRevealTimer !== null) {
           window.clearTimeout(this.deckRevealTimer);
@@ -853,8 +859,7 @@ export class MinimalVanguardApp {
       }
       this.scene3d?.playEventEffects(res.events, this.state);
 
-      // Universal sequential queue in 3D mode:
-      // NEVER overlap ANY interactive prompt (or Game Over modal) with ANY reveal banner or card animation!
+      // Keep interactive prompts behind the reveal animation (3D) or banner (2D).
       if (this.promptDelayTimer !== null) {
         window.clearTimeout(this.promptDelayTimer);
         this.promptDelayTimer = null;
@@ -862,12 +867,17 @@ export class MinimalVanguardApp {
       this.isPresentingReveal = false;
       const hasPendingUserPrompt =
         (!!this.state.prompt && !this.isBotTurn()) || this.state.phase === 'GAME_OVER';
-      if (this.viewMode === '3D' && hasPendingUserPrompt) {
+      if ((this.viewMode === '3D' || deckRevealCount > 0) && hasPendingUserPrompt) {
         const isRideCinematic = !!this.revealEl?.classList.contains('ride') &&
           !this.revealEl.classList.contains('hidden');
         const waitMs =
           deckRevealCount > 0
-            ? (hasTriggerEv ? 1650 : 1200) + (deckRevealCount - 1) * 1100
+            ? this.viewMode === '3D'
+              ? (hasTriggerEv ? 1850 : 1300) +
+                (deckRevealCount - 1) * (hasTriggerEv ? 1650 : 1150)
+              : hasTriggerEv
+                ? 1950
+                : 1350
             : isRideCinematic
               ? 2050
               : hasRideEvent
@@ -1950,14 +1960,14 @@ export class MinimalVanguardApp {
         }
       } else if (prompt.type === 'TRIGGER_POWER_TARGET') {
         // Click directly on any eligible unit card on the field
-        guideText = `${prompt.triggerType} Trigger — Click a unit on your field for +5000 Power`;
+        guideText = `${prompt.triggerType} Trigger — Choose a unit to get +5000 Power`;
         guideAccent = true;
       } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL') {
         // Click directly on eligible field units for Critical (+1 Crit) or Stand (Stand a rested RG)
         guideText =
           prompt.triggerType === 'STAND'
-            ? 'STAND Trigger — Click a rested Rear-guard on your field to Stand'
-            : 'CRITICAL Trigger — Click a unit on your field for +1 Critical';
+            ? 'STAND Trigger — Choose a rested Rear-guard to Stand'
+            : 'CRITICAL Trigger — Choose a unit to get +1 Critical';
         guideAccent = true;
       } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType === 'HEAL') {
         // Show visual Heal Damage picker clearly distinguishing Face-Up vs Flipped (Face-Down) cards
@@ -2195,10 +2205,16 @@ export class MinimalVanguardApp {
       );
     }
 
-    if (guideText && !mobilePortrait) {
+    const isTriggerTargetPrompt =
+      prompt?.type === 'TRIGGER_POWER_TARGET' || prompt?.type === 'TRIGGER_EFFECT_TARGET';
+    if (guideText && (!mobilePortrait || isTriggerTargetPrompt)) {
       const guide = document.createElement('div');
       guide.className = `guide-banner ${guideAccent ? 'accent' : ''}`;
-      guide.innerHTML = this.formatSkillHtml(guideText);
+      if (isTriggerTargetPrompt) {
+        guide.textContent = guideText;
+      } else {
+        guide.innerHTML = this.formatSkillHtml(guideText);
+      }
       topCenter.appendChild(guide);
     }
 

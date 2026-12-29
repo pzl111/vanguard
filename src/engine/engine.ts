@@ -795,9 +795,11 @@ function advanceTriggerPrompt(state: GameState, events: GameEvent[]): boolean {
         return true;
       }
     } else if (pt.triggerType === 'HEAL') {
-      if (owner.damage.length >= opp.damage.length && owner.damage.length > 0) {
-        if (owner.damage.length === 1) {
-          const targetId = owner.damage.splice(0, 1)[0];
+      const healableDamage = owner.damage.filter((id) => id !== pt.triggerCardId);
+      if (healableDamage.length >= opp.damage.length && healableDamage.length > 0) {
+        if (healableDamage.length === 1) {
+          const targetId = healableDamage[0];
+          owner.damage.splice(owner.damage.indexOf(targetId), 1);
           state.cards[targetId].zone = 'DROP';
           state.cards[targetId].faceUp = true;
           owner.drop.push(targetId);
@@ -809,7 +811,7 @@ function advanceTriggerPrompt(state: GameState, events: GameEvent[]): boolean {
             playerId: pt.playerId,
             triggerCardId: pt.triggerCardId,
             triggerType: 'HEAL',
-            validTargetIds: [...owner.damage],
+            validTargetIds: healableDamage,
           };
           return true;
         }
@@ -819,19 +821,6 @@ function advanceTriggerPrompt(state: GameState, events: GameEvent[]): boolean {
     }
   }
 
-  // Trigger completely resolved: if this was a Damage Check, NOW place the checked card into the Damage Zone
-  if (pt.source === 'DAMAGE') {
-    const trigCard = state.cards[pt.triggerCardId];
-    if (trigCard && trigCard.zone === 'TRIGGER') {
-      trigCard.zone = 'DAMAGE';
-      trigCard.faceUp = true;
-      owner.damage.push(pt.triggerCardId);
-      emit(state, events, 'DAMAGE_PLACED', pt.playerId, {
-        cardInstanceId: pt.triggerCardId,
-        damageCount: owner.damage.length,
-      });
-    }
-  }
   state.pendingTrigger = null;
   state.prompt = null;
   return false;
@@ -965,7 +954,6 @@ function advanceGame(
               source: 'DRIVE',
             });
             state.pendingTrigger = {
-              source: 'DRIVE',
               playerId: attackerPlayer,
               triggerCardId: topId,
               triggerType: def.triggerType,
@@ -1047,10 +1035,9 @@ function advanceGame(
           const def = getCardDef(registry, card);
 
           if (def.triggerType) {
-            // Official rule: Damage Check card stays in Trigger Zone while resolving the Trigger
-            // (so it cannot be healed by itself and doesn't count toward damage comparison yet!)
-            card.zone = 'TRIGGER';
+            card.zone = 'DAMAGE';
             card.faceUp = true;
+            defOwner.damage.push(topId);
 
             emit(state, events, 'DAMAGE_CHECKED', defenderPlayer, {
               cardInstanceId: topId,
@@ -1062,8 +1049,11 @@ function advanceGame(
               triggerType: def.triggerType,
               source: 'DAMAGE',
             });
+            emit(state, events, 'DAMAGE_PLACED', defenderPlayer, {
+              cardInstanceId: topId,
+              damageCount: defOwner.damage.length,
+            });
             state.pendingTrigger = {
-              source: 'DAMAGE',
               playerId: defenderPlayer,
               triggerCardId: topId,
               triggerType: def.triggerType,

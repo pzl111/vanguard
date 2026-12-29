@@ -201,10 +201,30 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     app.render();
 
     expect(root.querySelector('.picker-modal')).toBeNull();
-    expect(root.textContent).toContain('Click a unit on your field for +5000');
-    expect(root.querySelector('.guide-banner img[src="icons/symbols/power.png"]')).toBeTruthy();
+    expect(root.textContent).toContain('Choose a unit to get +5000 Power');
     const targets = root.querySelectorAll<HTMLElement>('.circle.prompt-target');
     expect(targets.length).toBe(2);
+
+    state.prompt = {
+      type: 'TRIGGER_EFFECT_TARGET',
+      playerId: 'P1',
+      triggerCardId: flCardId,
+      triggerType: 'CRITICAL',
+      validTargetIds: [p1.circles.VC!, flCardId],
+    };
+    app.render();
+    expect(root.textContent).toContain('Choose a unit to get +1 Critical');
+
+    state.cards[flCardId].orientation = 'REST';
+    state.prompt = {
+      type: 'TRIGGER_EFFECT_TARGET',
+      playerId: 'P1',
+      triggerCardId: flCardId,
+      triggerType: 'STAND',
+      validTargetIds: [flCardId],
+    };
+    app.render();
+    expect(root.textContent).toContain('Choose a rested Rear-guard to Stand');
 
     // 2. Heal Trigger -> shows Damage Zone picker with clear FACE-UP vs FLIPPED badges
     const dmg1 = p1.deck.shift()!;
