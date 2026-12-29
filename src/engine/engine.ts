@@ -557,6 +557,34 @@ function continueEffectResolution(
         value: eff.value,
         duration: eff.duration,
       });
+
+      // When a Perfect Guard (CANNOT_HIT) resolves, return all other unused (unlocked) guard cards
+      // back to hand or their original Intercept RC so the player doesn't waste them.
+      if (eff.stat === 'CANNOT_HIT' && state.battle) {
+        const b = state.battle;
+        const defender = state.players[pe.playerId];
+        const locked = new Set(b.lockedGuardIds ?? []);
+        const kept: string[] = [];
+        for (const gId of b.guardIds) {
+          if (locked.has(gId) || gId === pe.sourceInstanceId) {
+            kept.push(gId);
+            continue;
+          }
+          const gCard = state.cards[gId];
+          const originCircle = b.interceptOrigins?.[gId];
+          if (originCircle) {
+            delete b.interceptOrigins![gId];
+            gCard.zone = 'RC';
+            gCard.circleId = originCircle;
+            defender.circles[originCircle] = gId;
+          } else {
+            gCard.zone = 'HAND';
+            gCard.circleId = undefined;
+            defender.hand.push(gId);
+          }
+        }
+        b.guardIds = kept;
+      }
     } else if (eff.type === 'DRAW') {
       drawCards(state, events, pe.playerId, eff.count);
     } else if (eff.type === 'SOUL_CHARGE') {

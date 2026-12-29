@@ -9,6 +9,7 @@ import {
   getGradeBadgeTexture,
   getHologramCutoutTexture,
   getPowerBadgeTexture,
+  PowerBadgeBattleInfo,
   TRIGGER_ICON_URLS,
 } from './cardTexture.ts';
 import { getPlaymatTexture, TABLE_DEPTH, TABLE_WIDTH } from './playmatTexture.ts';
@@ -23,6 +24,7 @@ import {
   getDropPosition,
   getGuardPosition,
   getHandTransform,
+  GUARD_CARD_SCALE,
 } from './layout3d.ts';
 
 export interface Scene3DCallbacks {
@@ -47,6 +49,9 @@ export interface Scene3DSelection {
   playableActCircles?: CircleId[];
   disabledHandCardIds?: Set<string>;
   redrawSelection: Set<string>;
+  guardSelection?: Set<string>;
+  stagedShield?: number;
+  stagedHasPG?: boolean;
   revealOpponentHand?: boolean;
   hideBottom3DHand?: boolean;
   hideTop3DHand?: boolean;
@@ -738,7 +743,9 @@ export class Vanguard3DScene {
         const isHovered = !isTop && this.hoveredCardId === id;
         const isSelected =
           !isTop &&
-          (selection.selectedHandCardId === id || selection.redrawSelection.has(id));
+          (selection.selectedHandCardId === id ||
+            selection.redrawSelection.has(id) ||
+            !!selection.guardSelection?.has(id));
         const handTf = getHandTransform(
           i,
           orderedHand.length,
@@ -853,14 +860,15 @@ export class Vanguard3DScene {
     placePlayer(viewing, false);
     placePlayer(opp, true);
 
-    // Guardian Circle
+    // Guardian Circle (cards placed horizontally, scaled cleanly into the center lane)
     if (state.battle) {
       const guards = state.battle.guardIds;
       guards.forEach((id, i) => {
         const pos = getGuardPosition(i, guards.length);
         desired.set(id, {
           position: pos,
-          rotation: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: -Math.PI / 2, z: 0 },
+          scale: GUARD_CARD_SCALE,
         });
       });
     }
@@ -895,6 +903,30 @@ export class Vanguard3DScene {
     }[] = [];
     const pendingGuardToDrop: CardMeshEntry[] = [];
 
+    // Precompute active battle totals so Attacker & Defender cards display live clash stats on-card
+    const activeBattle = state.battle;
+    let battleTotalAtk = 0;
+    let battleShieldSum = 0;
+    let battleTotalDef = 0;
+    let battleIsNullified = false;
+    let battleIsGuarded = false;
+    if (activeBattle) {
+      const bAtkStats = getEffectiveStats(state, registry, activeBattle.attackerId);
+      const bBoostPwr = activeBattle.boosterId
+        ? getEffectiveStats(state, registry, activeBattle.boosterId).power
+        : 0;
+      const bTgtStats = getEffectiveStats(state, registry, activeBattle.targetId);
+      battleShieldSum =
+        activeBattle.guardIds.reduce(
+          (sum, gid) => sum + getEffectiveStats(state, registry, gid).shield,
+          0
+        ) + (selection.stagedShield ?? 0);
+      battleTotalAtk = bAtkStats.power + bBoostPwr;
+      battleTotalDef = bTgtStats.power + battleShieldSum;
+      battleIsNullified = bTgtStats.cannotHit || !!selection.stagedHasPG;
+      battleIsGuarded = battleIsNullified || battleTotalDef > battleTotalAtk;
+    }
+
     // Create/update meshes for all card instances
     for (const [id, inst] of Object.entries(state.cards)) {
       const def = getCardDef(registry, inst);
@@ -907,14 +939,40 @@ export class Vanguard3DScene {
         inst.zone === 'SOUL' ||
         (inst.zone === 'DROP' && ownerState.drop[ownerState.drop.length - 1] !== id) ||
         (inst.zone === 'DAMAGE' && ownerState.damage[ownerState.damage.length - 1] !== id);
+      const isMyGuardStep =
+        state.prompt?.type === 'GUARD_ACTION' &&
+        state.prompt.playerId === inst.ownerId &&
+        inst.ownerId === viewing;
       const renderMode: CardRenderMode =
-        inst.zone === 'HAND'
-          ? 'HAND'
-          : isFieldUnit || isBuriedUnderCard
-            ? 'FIELD_ART_ONLY'
-            : 'FIELD';
+        inst.zone === 'GC'
+          ? 'HAND_GUARD'
+          : inst.zone === 'HAND'
+            ? isMyGuardStep
+              ? 'HAND_GUARD'
+              : 'HAND'
+            : isFieldUnit || isBuriedUnderCard
+              ? 'FIELD_ART_ONLY'
+              : 'FIELD';
+
+      let battleInfo: PowerBadgeBattleInfo | undefined;
+      let displayPower = stats.power;
+      if (isFieldUnit && activeBattle) {
+        if (id === activeBattle.attackerId) {
+          displayPower = battleTotalAtk;
+          battleInfo = { role: 'ATTACKER' };
+        } else if (id === activeBattle.targetId) {
+          displayPower = battleTotalDef;
+          battleInfo = {
+            role: 'DEFENDER',
+            addedShield: battleShieldSum,
+            isNullified: battleIsNullified,
+            isGuarded: battleIsGuarded,
+          };
+        }
+      }
+
       const texKey = `${def.id}:${stats.power}:${stats.critical}:${renderMode}`;
-      const badgeKey = `${stats.grade}:${stats.power}:${stats.critical}:${def.basePower}`;
+      const badgeKey = `${stats.grade}:${displayPower}:${stats.critical}:${def.basePower}:${battleInfo?.role ?? 'NONE'}:${battleInfo?.addedShield ?? 0}:${battleInfo?.isNullified ? 1 : 0}:${battleInfo?.isGuarded ? 1 : 0}`;
 
       let entry = this.cardEntries.get(id);
       if (!entry) {
@@ -948,15 +1006,25 @@ export class Vanguard3DScene {
         initialParent.add(mesh);
 
         // Camera-facing upright billboard sprites for field unit Power & Grade badges
+        const pwrTex = getPowerBadgeTexture(
+          def,
+          displayPower,
+          stats.critical,
+          this.maxAnisotropy,
+          battleInfo
+        );
         const pwrMat = new THREE.SpriteMaterial({
-          map: getPowerBadgeTexture(def, stats.power, stats.critical, this.maxAnisotropy),
+          map: pwrTex,
           transparent: true,
           fog: false,
           depthWrite: false,
         });
         const powerSprite = new THREE.Sprite(pwrMat);
         const pwrW = CARD_WIDTH * 0.846;
-        powerSprite.scale.set(pwrW, pwrW * (116 / 396), 1);
+        const pwrImg = pwrTex.image as HTMLCanvasElement | undefined;
+        const pwrWScale = pwrImg?.width ? pwrImg.width / 396 : 1;
+        const pwrHScale = pwrImg?.height ? pwrImg.height / 116 : 1;
+        powerSprite.scale.set(pwrW * pwrWScale, pwrW * (116 / 396) * pwrHScale, 1);
         powerSprite.renderOrder = 10;
         powerSprite.visible = isFieldUnit;
         this.matGroup.add(powerSprite);
@@ -1028,9 +1096,10 @@ export class Vanguard3DScene {
         if (entry.lastBadgeKey !== badgeKey) {
           entry.powerSprite.material.map = getPowerBadgeTexture(
             def,
-            stats.power,
+            displayPower,
             stats.critical,
-            this.maxAnisotropy
+            this.maxAnisotropy,
+            battleInfo
           );
           entry.powerSprite.material.needsUpdate = true;
           entry.gradeSprite.material.map = getGradeBadgeTexture(
@@ -1426,6 +1495,21 @@ export class Vanguard3DScene {
     const tgtOwner = state.cards[state.battle.targetId]?.ownerId;
     if (!atkOwner || !tgtOwner) return;
 
+    const atkStats = getEffectiveStats(state, this.latestRegistry, state.battle.attackerId);
+    const boostPwr = state.battle.boosterId
+      ? getEffectiveStats(state, this.latestRegistry, state.battle.boosterId).power
+      : 0;
+    const tgtStats = getEffectiveStats(state, this.latestRegistry, state.battle.targetId);
+    const shieldSum =
+      state.battle.guardIds.reduce(
+        (sum, gid) => sum + getEffectiveStats(state, this.latestRegistry, gid).shield,
+        0
+      ) + (this.latestSelection.stagedShield ?? 0);
+    const isGuarded =
+      tgtStats.cannotHit ||
+      !!this.latestSelection.stagedHasPG ||
+      tgtStats.power + shieldSum > atkStats.power + boostPwr;
+
     const start = getCirclePosition(state.battle.attackerCircle, atkOwner !== viewing);
     const end = getCirclePosition(state.battle.targetCircle, tgtOwner !== viewing);
     const p1 = new THREE.Vector3(start.x, 0.36, start.z);
@@ -1438,12 +1522,12 @@ export class Vanguard3DScene {
 
     const group = new THREE.Group();
 
-    // 1. Sleek glowing translucent shaft along the arc
+    // 1. Sleek glowing translucent shaft along the arc (emerald when guarded, crimson/amber when hitting)
     const shaftGeo = new THREE.TubeGeometry(curve, 32, 0.045, 8, false);
     const shaftMat = new THREE.MeshBasicMaterial({
-      color: '#f59e0b',
+      color: isGuarded ? '#10b981' : '#ef4444',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.52,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -1453,7 +1537,7 @@ export class Vanguard3DScene {
     // 2. Bold glowing 3D arrowhead right at the target end of the arc
     const tipGeo = new THREE.ConeGeometry(0.24, 0.56, 4);
     const tipMat = new THREE.MeshBasicMaterial({
-      color: '#fde047',
+      color: isGuarded ? '#6ee7b7' : '#fde047',
       transparent: true,
       opacity: 0.95,
       blending: THREE.AdditiveBlending,
@@ -1473,7 +1557,13 @@ export class Vanguard3DScene {
     for (let i = 0; i < pulseCount; i++) {
       const pGeo = new THREE.ConeGeometry(0.16, 0.38, 4);
       const pMat = new THREE.MeshBasicMaterial({
-        color: i % 2 === 0 ? '#fef08a' : '#fb923c',
+        color: isGuarded
+          ? i % 2 === 0
+            ? '#6ee7b7'
+            : '#34d399'
+          : i % 2 === 0
+            ? '#fef08a'
+            : '#f97316',
         transparent: true,
         opacity: 0.9,
         blending: THREE.AdditiveBlending,
@@ -2038,9 +2128,18 @@ export class Vanguard3DScene {
         entry.gradeSprite.position.copy(grdAnchor).addScaledVector(grdRay, 0.28);
 
         // Scale Grade & Power badges directly to the card's 3D scale so every unit on the field
-        // has the exact same crisp badge-to-card proportion on both desktop and portrait mobile
+        // has the exact same crisp badge-to-card proportion on both desktop and portrait mobile.
+        // When the Critical stretched-hex badge is attached to the right, shift the sprite right
+        // by half the extra width so the main Power plate stays dead-center on the card.
         const pwrW = CARD_WIDTH * 0.94 * s;
-        entry.powerSprite.scale.set(pwrW, pwrW * (116 / 396), 1);
+        const baseH = pwrW * (116 / 396);
+        const texImg = entry.powerSprite.material.map?.image as HTMLCanvasElement | undefined;
+        const widthRatio = texImg && texImg.width > 0 ? texImg.width / 396 : 1;
+        const heightRatio = texImg && texImg.height > 0 ? texImg.height / 116 : 1;
+        if (widthRatio > 1.01) {
+          entry.powerSprite.position.x += ((widthRatio - 1) * pwrW) / 2;
+        }
+        entry.powerSprite.scale.set(pwrW * widthRatio, baseH * heightRatio, 1);
 
         const grdW = CARD_WIDTH * 0.34 * s;
         entry.gradeSprite.scale.set(grdW, grdW * (160 / 168), 1);

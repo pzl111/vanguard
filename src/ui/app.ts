@@ -83,6 +83,9 @@ export class MinimalVanguardApp {
   private viewTuning: ViewTuning = { ...DEFAULT_VIEW_TUNING };
   private tunerEl: HTMLElement | null = null;
   private redrawSelection = new Set<string>();
+  private guardSelection = new Set<string>();
+  private interceptSelection = new Set<'FL' | 'FR'>();
+  private isCommittingGuard = false;
   private undoStack: GameState[] = [];
   private redoStack: GameState[] = [];
   private startupScreen = document.querySelector<HTMLButtonElement>('#startup-screen');
@@ -725,6 +728,112 @@ export class MinimalVanguardApp {
     this.selectedFieldCircle = null;
     this.viewingSoulOf = null;
     this.redrawSelection.clear();
+    this.guardSelection.clear();
+    this.interceptSelection.clear();
+    this.isCommittingGuard = false;
+  }
+
+  private getStagedGuardStats(playerId: PlayerId): {
+    stagedShield: number;
+    stagedHasPG: boolean;
+    stagedCount: number;
+  } {
+    if (this.state.prompt?.type !== 'GUARD_ACTION' || this.state.prompt.playerId !== playerId) {
+      return { stagedShield: 0, stagedHasPG: false, stagedCount: 0 };
+    }
+    const player = this.state.players[playerId];
+    let stagedShield = 0;
+    let stagedHasPG = false;
+    let stagedCount = 0;
+    for (const id of [...this.guardSelection]) {
+      if (!player.hand.includes(id)) {
+        this.guardSelection.delete(id);
+        continue;
+      }
+      const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
+      if (def.tags?.includes('SENTINEL')) stagedHasPG = true;
+      stagedShield += getEffectiveStats(this.state, CARD_REGISTRY, id).shield;
+      stagedCount++;
+    }
+    for (const c of [...this.interceptSelection]) {
+      const uid = player.circles[c];
+      if (!uid || getCardDef(CARD_REGISTRY, this.state.cards[uid]).skillIcon !== 'INTERCEPT') {
+        this.interceptSelection.delete(c);
+        continue;
+      }
+      stagedShield += getEffectiveStats(this.state, CARD_REGISTRY, uid).shield;
+      stagedCount++;
+    }
+    return { stagedShield, stagedHasPG, stagedCount };
+  }
+
+  private commitAndConfirmGuard(playerId: PlayerId): void {
+    if (this.isCommittingGuard) return;
+    const handIds = [...this.guardSelection];
+    const interceptCircles = [...this.interceptSelection];
+    this.guardSelection.clear();
+    this.interceptSelection.clear();
+
+    if (handIds.length === 0 && interceptCircles.length === 0) {
+      this.dispatch({ type: 'PASS_GUARD', playerId });
+      return;
+    }
+
+    this.undoStack.push(structuredClone(this.state));
+    if (this.undoStack.length > 100) this.undoStack.shift();
+    this.redoStack = [];
+    const collectedEvents: GameEvent[] = [];
+    for (const cId of handIds) {
+      const res = applyInput(this.state, CARD_REGISTRY, {
+        type: 'CALL_GUARD',
+        playerId,
+        cardInstanceId: cId,
+      });
+      if (!res.error) {
+        this.state = res.state;
+        collectedEvents.push(...res.events);
+      }
+      // If a Sentinel or on-GC ability opened a prompt, stop immediately so the player resolves it
+      if (this.state.prompt?.type !== 'GUARD_ACTION') break;
+    }
+    if (this.state.prompt?.type === 'GUARD_ACTION') {
+      for (const circleId of interceptCircles) {
+        const res = applyInput(this.state, CARD_REGISTRY, {
+          type: 'INTERCEPT',
+          playerId,
+          circleId,
+        });
+        if (!res.error) {
+          this.state = res.state;
+          collectedEvents.push(...res.events);
+        }
+        if (this.state.prompt?.type !== 'GUARD_ACTION') break;
+      }
+    }
+
+    if (this.scene3d && collectedEvents.length > 0) {
+      this.scene3d.playEventEffects(collectedEvents, this.state);
+    }
+    this.render();
+
+    // If a Sentinel / on-GC prompt is now active, let the player resolve it first
+    if (this.state.prompt?.type !== 'GUARD_ACTION') {
+      this.scheduleBotIfNeeded();
+      return;
+    }
+
+    // In 3D mode, let the full-size cards visibly land on the Guardian Circle before Drive/Drop
+    if (this.scene3d) {
+      this.isCommittingGuard = true;
+      window.setTimeout(() => {
+        this.isCommittingGuard = false;
+        if (this.state.prompt?.type === 'GUARD_ACTION' && this.state.prompt.playerId === playerId) {
+          this.dispatch({ type: 'PASS_GUARD', playerId });
+        }
+      }, 540);
+    } else {
+      this.dispatch({ type: 'PASS_GUARD', playerId });
+    }
   }
 
   private getPlayableActAbilities(playerId: PlayerId, unitId: string) {
@@ -969,14 +1078,26 @@ export class MinimalVanguardApp {
       }
     }
 
-    // 2. Intercept during Guard Step
+    // 2. Intercept during Guard Step (toggle staged intercept selection)
     if (
       prompt?.type === 'GUARD_ACTION' &&
       !isTopPlayer &&
       (circleId === 'FL' || circleId === 'FR') &&
       unitId
     ) {
-      this.dispatch({ type: 'INTERCEPT', playerId: viewing, circleId });
+      if (getCardDef(CARD_REGISTRY, this.state.cards[unitId]).skillIcon !== 'INTERCEPT') return;
+      if (this.interceptSelection.has(circleId)) {
+        this.interceptSelection.delete(circleId);
+      } else {
+        // Deselect any staged Sentinel since player is choosing a normal Intercept
+        for (const id of [...this.guardSelection]) {
+          if (getCardDef(CARD_REGISTRY, this.state.cards[id]).tags?.includes('SENTINEL')) {
+            this.guardSelection.delete(id);
+          }
+        }
+        this.interceptSelection.add(circleId);
+      }
+      this.render();
       return;
     }
 
@@ -1165,7 +1286,26 @@ export class MinimalVanguardApp {
       else this.redrawSelection.add(cId);
       this.render();
     } else if (prompt?.type === 'GUARD_ACTION') {
-      this.dispatch({ type: 'CALL_GUARD', playerId: viewing, cardInstanceId: cId });
+      if (this.isCommittingGuard) return;
+      if (this.guardSelection.has(cId)) {
+        this.guardSelection.delete(cId);
+      } else {
+        const def = getCardDef(CARD_REGISTRY, this.state.cards[cId]);
+        if (def.tags?.includes('SENTINEL')) {
+          // Selecting a Perfect Guard clears any other staged non-PG cards
+          this.guardSelection.clear();
+          this.interceptSelection.clear();
+        } else {
+          // Selecting a normal guard clears any staged Sentinel
+          for (const id of [...this.guardSelection]) {
+            if (getCardDef(CARD_REGISTRY, this.state.cards[id]).tags?.includes('SENTINEL')) {
+              this.guardSelection.delete(id);
+            }
+          }
+        }
+        this.guardSelection.add(cId);
+      }
+      this.render();
     } else if (prompt?.type === 'CHOOSE_CARD' && prompt.validCardIds.includes(cId)) {
       this.dispatch({ type: 'RESPOND_PROMPT', playerId: viewing, selectedIds: [cId] });
     } else if (!prompt && this.state.phase === 'RIDE') {
@@ -1633,7 +1773,9 @@ export class MinimalVanguardApp {
       }
       if (disabledHand.has(cId)) tile.classList.add('disabled');
       const isSelected =
-        this.selectedHandCardId === cId || this.redrawSelection.has(cId);
+        this.selectedHandCardId === cId ||
+        this.redrawSelection.has(cId) ||
+        this.guardSelection.has(cId);
       if (isSelected) {
         nextSelectedHandIds.add(cId);
         tile.classList.add('selected');
@@ -1652,7 +1794,14 @@ export class MinimalVanguardApp {
         tile.style.marginLeft = `${idx === splitIndex ? groupGapPx : marginLeftPx}px`;
       }
 
-      const canvas = createCardFaceCanvas(def, stats.power, stats.critical);
+      const isMyGuardStep =
+        this.state.prompt?.type === 'GUARD_ACTION' && this.state.prompt.playerId === viewing;
+      const canvas = createCardFaceCanvas(
+        def,
+        stats.power,
+        stats.critical,
+        isMyGuardStep ? 'HAND_GUARD' : 'HAND'
+      );
       tile.appendChild(canvas);
 
       // Long-press (380ms) opens the card inspector sheet; swipe cancels long-press; tap selects/plays
@@ -1875,33 +2024,39 @@ export class MinimalVanguardApp {
           (s, id) => s + getEffectiveStats(this.state, CARD_REGISTRY, id).shield,
           0
         );
+        const { stagedShield, stagedHasPG, stagedCount } = this.getStagedGuardStats(
+          prompt.playerId
+        );
+        const totalShield = shieldSum + stagedShield;
         const totalAtk = atkStats.power + boostPwr;
-        const totalDef = tgtStats.power + shieldSum;
-        const isSafe = tgtStats.cannotHit || totalDef > totalAtk;
+        const totalDef = tgtStats.power + totalShield;
+        const isNullified = tgtStats.cannotHit || stagedHasPG;
+        const isSafe = isNullified || totalDef > totalAtk;
 
         const needMore = Math.max(5000, Math.ceil((totalAtk - totalDef + 1) / 5000) * 5000);
+        const isTie = !isNullified && totalDef === totalAtk;
+
+        let statusClass = 'danger';
+        let statusText = isTie ? `Tie (Hits) · Need +${needMore}` : `Need +${needMore}`;
+        if (isNullified) {
+          statusClass = 'safe';
+          statusText = 'Perfect Guard';
+        } else if (totalDef > totalAtk) {
+          const surplus = totalDef - totalAtk;
+          const triggersToPass = Math.ceil(surplus / 5000);
+          statusClass = triggersToPass === 1 ? 'warn' : 'safe';
+          statusText =
+            triggersToPass === 1
+              ? `1-to-Pass (+${surplus})`
+              : triggersToPass === 2
+                ? `2-to-Pass (+${surplus})`
+                : `No Pass (+${surplus})`;
+        }
 
         const clash = document.createElement('div');
         clash.className = 'clash-meter';
         clash.innerHTML = `
-          <div class="clash-side atk-hex">
-            <span class="clash-label"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="" />POW</span>
-            <span class="clash-val atk">${totalAtk}</span>
-          </div>
-          <span class="clash-vs">VS</span>
-          <div class="clash-side def-hex">
-            <span class="clash-label"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/shield.png" alt="" />DEF</span>
-            <span class="clash-val def">${totalDef}</span>
-          </div>
-          <span class="clash-status ${isSafe ? 'safe' : 'danger'}">
-            ${
-              tgtStats.cannotHit
-                ? 'Perfect Guard'
-                : totalDef > totalAtk
-                  ? `Blocked (+${totalDef - totalAtk})`
-                  : `Need +${needMore}`
-            }
-          </span>
+          <span class="clash-status ${statusClass}">${statusText}</span>
         `;
         topCenter.appendChild(clash);
 
@@ -1911,16 +2066,19 @@ export class MinimalVanguardApp {
           ? getEffectiveStats(this.state, CARD_REGISTRY, defVgId).grade
           : 0;
         const canAddHandGuard = defender.hand.some((id) => {
+          if (this.guardSelection.has(id)) return false;
           const d = getCardDef(CARD_REGISTRY, this.state.cards[id]);
           return d.grade <= defVgGrade && (d.baseShield > 0 || !!d.tags?.includes('SENTINEL'));
         });
         const canIntercept = (['FL', 'FR'] as const).some((c) => {
+          if (this.interceptSelection.has(c)) return false;
           const uid = defender.circles[c];
           return !!uid && getCardDef(CARD_REGISTRY, this.state.cards[uid]).skillIcon === 'INTERCEPT';
         });
         const canAddMore = canAddHandGuard || canIntercept;
+        const hasAnyGuard = b.guardIds.length > 0 || stagedCount > 0;
 
-        if (b.guardIds.length === 0) {
+        if (!hasAnyGuard) {
           guideText = 'Tap cards in your hand to Guard, or front-row Grade 2s to Intercept';
           guideAccent = true;
           dock.appendChild(
@@ -1929,21 +2087,27 @@ export class MinimalVanguardApp {
             )
           );
         } else if (isSafe) {
-          guideText = 'Tap a Guardian card to return it, or confirm your guard';
+          guideText = 'Tap selected cards to deselect, or confirm your guard';
           guideAccent = true;
+          const confirmLabel = stagedHasPG
+            ? 'Confirm Perfect Guard'
+            : tgtStats.cannotHit
+              ? 'Confirm Guard'
+              : `Confirm Guard (+${totalShield})`;
           dock.appendChild(
-            this.makeBtn(`Confirm Guard (+${shieldSum})`, 'cyan', () =>
-              this.dispatch({ type: 'PASS_GUARD', playerId: prompt.playerId })
+            this.makeBtn(confirmLabel, 'cyan', () =>
+              this.commitAndConfirmGuard(prompt.playerId)
             )
           );
         } else {
-          // Guard is currently less than attack power! Prompt to add another guard or return & No Guard
           guideText = canAddMore
-            ? `Guard is short (need +${needMore} more) — add another guard, or choose No Guard`
-            : 'Guard is not enough to block — return cards and No Guard';
+            ? `Guard is short (need +${needMore} more) — select another guard, or choose No Guard`
+            : 'Guard is not enough to block — clear selection and No Guard';
           guideAccent = true;
           dock.appendChild(
-            this.makeBtn('Return & No Guard', 'crimson', () => {
+            this.makeBtn('Clear & No Guard', 'crimson', () => {
+              this.guardSelection.clear();
+              this.interceptSelection.clear();
               const locked = new Set(b.lockedGuardIds ?? []);
               const removable = [...b.guardIds].filter((id) => !locked.has(id));
               for (const gId of removable) {
@@ -2314,7 +2478,9 @@ export class MinimalVanguardApp {
       if (card.orientation === 'REST') el.classList.add('rest');
       if (
         !isTopPlayer &&
-        (this.selectedAttackerCircle === circleId || this.selectedFieldCircle === circleId)
+        (this.selectedAttackerCircle === circleId ||
+          this.selectedFieldCircle === circleId ||
+          ((circleId === 'FL' || circleId === 'FR') && this.interceptSelection.has(circleId)))
       ) {
         el.classList.add('selected');
       }
@@ -2326,6 +2492,40 @@ export class MinimalVanguardApp {
             ? prompt.validCardIds
             : null;
       if (validIds && validIds.includes(unitId)) el.classList.add('prompt-target');
+
+      const b = this.state.battle;
+      let displayPower = stats.power;
+      let roleClass = '';
+      let rightMetaHtml = `<span class="unit-crit-box${stats.critical > 1 ? ' is-high' : ''}"><img class="vg-inline-icon vg-sym-gold" src="icons/symbols/critical.png" alt="Critical" />${stats.critical}</span>`;
+
+      if (b && unitId === b.attackerId) {
+        const boostPwr = b.boosterId
+          ? getEffectiveStats(this.state, CARD_REGISTRY, b.boosterId).power
+          : 0;
+        displayPower = stats.power + boostPwr;
+        roleClass = 'is-attacker';
+      } else if (b && unitId === b.targetId) {
+        const atkStats = getEffectiveStats(this.state, CARD_REGISTRY, b.attackerId);
+        const boostPwr = b.boosterId
+          ? getEffectiveStats(this.state, CARD_REGISTRY, b.boosterId).power
+          : 0;
+        const shieldSum = b.guardIds.reduce(
+          (sum, gid) => sum + getEffectiveStats(this.state, CARD_REGISTRY, gid).shield,
+          0
+        );
+        displayPower = stats.power + shieldSum;
+        const isGuarded = stats.cannotHit || displayPower > atkStats.power + boostPwr;
+        roleClass = isGuarded ? 'is-defender is-guarded' : 'is-defender';
+        if (stats.cannotHit) {
+          rightMetaHtml = `<span class="unit-shield-box is-guarded">PG</span>`;
+        } else if (shieldSum > 0) {
+          const shTxt = shieldSum % 1000 === 0 ? `+${shieldSum / 1000}K` : `+${shieldSum}`;
+          rightMetaHtml = `<span class="unit-shield-box${isGuarded ? ' is-guarded' : ''}">${shTxt}</span>`;
+        } else {
+          rightMetaHtml = `<span class="unit-shield-box"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/shield.png" alt="Shield" /></span>`;
+        }
+      }
+      if (roleClass) el.classList.add(...roleClass.split(' '));
 
       const thumbHtml =
         card.faceUp && def.imageUrl
@@ -2339,8 +2539,8 @@ export class MinimalVanguardApp {
         ${thumbHtml}
         <div class="unit-name">${card.faceUp ? def.name : 'Face-Down'}</div>
         <div class="unit-meta">
-          <span><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${stats.power}</span>
-          <span><img class="vg-inline-icon vg-sym-gold" src="icons/symbols/critical.png" alt="Critical" />${stats.critical}</span>
+          <span class="unit-pow-box"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${b && unitId === b.targetId && stats.cannotHit ? 'NULL' : displayPower}</span>
+          ${rightMetaHtml}
         </div>
       `;
     } else {
@@ -2426,7 +2626,11 @@ export class MinimalVanguardApp {
       el.className = 'hand-card';
       if (def.triggerType) el.classList.add('trigger');
       if (disabledHand.has(cId)) el.classList.add('disabled');
-      if (this.selectedHandCardId === cId || this.redrawSelection.has(cId)) {
+      if (
+        this.selectedHandCardId === cId ||
+        this.redrawSelection.has(cId) ||
+        this.guardSelection.has(cId)
+      ) {
         el.classList.add('selected');
       }
       el.innerHTML = `
@@ -2567,6 +2771,7 @@ export class MinimalVanguardApp {
 
     // Fast path: keep WebGL canvas alive in 3D mode without rebuilding DOM!
     if (this.viewMode === '3D' && this.scene3d && !forceRebuild) {
+      const stagedGuard = this.getStagedGuardStats(viewing);
       this.renderFloatingHud(viewing, opp);
       this.scene3d.syncState(
         this.state,
@@ -2578,6 +2783,9 @@ export class MinimalVanguardApp {
           playableActCircles: this.getPlayableActCircles(viewing),
           disabledHandCardIds: this.getDisabledHandCardIds(viewing),
           redrawSelection: this.redrawSelection,
+          guardSelection: this.guardSelection,
+          stagedShield: stagedGuard.stagedShield,
+          stagedHasPG: stagedGuard.stagedHasPG,
           revealOpponentHand: this.revealOpponentHand,
           hideBottom3DHand: this.isMobilePortrait(),
           hideTop3DHand: this.isMobilePortrait() && !this.revealOpponentHand,

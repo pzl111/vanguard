@@ -152,6 +152,7 @@ export const SKILL_ICON_URLS: Record<string, string> = {
 };
 
 const CRIT_SYMBOL_URL = 'icons/symbols/critical.png';
+const SHIELD_SYMBOL_URL = 'icons/symbols/shield.png';
 
 function getTriggerStyle(trigger: string): { bg: string; fg: string; short: string } {
   // Official Cardfight!! Vanguard Trigger colors
@@ -264,10 +265,12 @@ interface CardIconImages {
   trigger: HTMLImageElement | null;
   gradeHex: HTMLImageElement | null;
   crit: HTMLImageElement | null;
+  shield?: HTMLImageElement | null;
 }
 
 export type CardRenderMode =
   | 'HAND'
+  | 'HAND_GUARD'
   | 'FIELD'
   | 'FIELD_ART_ONLY'
   | 'FIELD_REST_CW'
@@ -566,42 +569,76 @@ function paintCardFront(
     ctx.stroke();
     ctx.restore();
 
-    // Crisp slanted solid-color Power numerals
-    ctx.save();
-    const pwrCenterX = effectiveCritical > 1 ? w / 2 - 26 : w / 2;
-    const pwrCenterY = barY + barH / 2 + 3;
-    ctx.translate(pwrCenterX, pwrCenterY);
-    ctx.transform(1, 0, -0.17, 1, 0, 0); // sleek Vanguard ZERO italic slant
-    ctx.font = '700 84px "VeraHumana", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#020617';
-    const pwrText = `${effectivePower}`;
-    ctx.strokeText(pwrText, 0, 0);
-    ctx.fillStyle = isBuffedPower ? '#38bdf8' : '#facc15';
-    ctx.fillText(pwrText, 0, 0);
-    ctx.restore();
+    // Crisp slanted solid-color Power numerals (or Shield values during Guard Step)
+    if (mode === 'HAND_GUARD') {
+      const isSentinel = !!def.tags?.includes('SENTINEL');
+      const shieldVal = def.baseShield ?? 0;
+      const shText = isSentinel ? 'PG' : `${shieldVal}`;
+      const shCenterX = w / 2 + (icons.shield ? 26 : 0);
+      const shCenterY = barY + barH / 2 + 3;
 
-    // Official Critical icon + multiplier if > 1
-    if (effectiveCritical > 1) {
-      ctx.save();
-      const critRightX = barX + barW - 26;
-      ctx.font = '700 44px "VeraHumana", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#020617';
-      ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
-      if (icons.crit) {
-        ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
-        const cSize = 38;
-        ctx.drawImage(icons.crit, critRightX - 66, barY + (barH - cSize) / 2, cSize, cSize);
+      if (icons.shield) {
+        ctx.save();
+        const sSize = 54;
+        ctx.filter = isSentinel
+          ? 'brightness(0.85) sepia(1) saturate(5) hue-rotate(105deg) brightness(1.2)'
+          : shieldVal > 0
+            ? 'brightness(0.85) sepia(1) saturate(4) hue-rotate(165deg) brightness(1.25)'
+            : 'grayscale(1) brightness(0.65)';
+        ctx.drawImage(icons.shield, barX + 34, barY + (barH - sSize) / 2, sSize, sSize);
         ctx.filter = 'none';
+        ctx.restore();
       }
+
+      ctx.save();
+      ctx.translate(shCenterX, shCenterY);
+      ctx.transform(1, 0, -0.17, 1, 0, 0);
+      ctx.font = '700 78px "VeraHumana", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#020617';
+      ctx.strokeText(shText, 0, 0);
+      ctx.fillStyle = isSentinel ? '#6ee7b7' : shieldVal > 0 ? '#38bdf8' : '#64748b';
+      ctx.fillText(shText, 0, 0);
       ctx.restore();
+    } else {
+      ctx.save();
+      const pwrCenterX = effectiveCritical > 1 ? w / 2 - 26 : w / 2;
+      const pwrCenterY = barY + barH / 2 + 3;
+      ctx.translate(pwrCenterX, pwrCenterY);
+      ctx.transform(1, 0, -0.17, 1, 0, 0); // sleek Vanguard ZERO italic slant
+      ctx.font = '700 84px "VeraHumana", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#020617';
+      const pwrText = `${effectivePower}`;
+      ctx.strokeText(pwrText, 0, 0);
+      ctx.fillStyle = isBuffedPower ? '#38bdf8' : '#facc15';
+      ctx.fillText(pwrText, 0, 0);
+      ctx.restore();
+
+      // Official Critical icon + multiplier if > 1
+      if (effectiveCritical > 1) {
+        ctx.save();
+        const critRightX = barX + barW - 26;
+        ctx.font = '700 44px "VeraHumana", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#020617';
+        ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+        if (icons.crit) {
+          ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
+          const cSize = 38;
+          ctx.drawImage(icons.crit, critRightX - 66, barY + (barH - cSize) / 2, cSize, cSize);
+          ctx.filter = 'none';
+        }
+        ctx.restore();
+      }
     }
 
     // Protruding Top-Left Flat-Top Grade Hexagon (using our HD generated grade*_hex.svg!)
@@ -651,6 +688,7 @@ export function getCardFrontTexture(
     trigger: trigUrl ? (imageCache.get(trigUrl) ?? null) : null,
     gradeHex: gradeHexUrl ? (imageCache.get(gradeHexUrl) ?? null) : null,
     crit: imageCache.get(CRIT_SYMBOL_URL) ?? null,
+    shield: imageCache.get(SHIELD_SYMBOL_URL) ?? null,
   });
 
   const repaint = () => {
@@ -663,6 +701,7 @@ export function getCardFrontTexture(
   if (trigUrl) loadArtImage(trigUrl, repaint);
   if (gradeHexUrl) loadArtImage(gradeHexUrl, repaint);
   loadArtImage(CRIT_SYMBOL_URL, repaint);
+  loadArtImage(SHIELD_SYMBOL_URL, repaint);
 
   // Actively load official Vanguard fonts & repaint once ready so Impact always renders on 3D cards!
   if (typeof document !== 'undefined' && document.fonts) {
@@ -684,7 +723,8 @@ export function getCardFrontTexture(
 export function createCardFaceCanvas(
   def: CardDefinition,
   effectivePower = def.basePower,
-  effectiveCritical = def.baseCritical
+  effectiveCritical = def.baseCritical,
+  mode: CardRenderMode = 'HAND'
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W;
@@ -698,17 +738,19 @@ export function createCardFaceCanvas(
     trigger: trigUrl ? (imageCache.get(trigUrl) ?? null) : null,
     gradeHex: gradeHexUrl ? (imageCache.get(gradeHexUrl) ?? null) : null,
     crit: imageCache.get(CRIT_SYMBOL_URL) ?? null,
+    shield: imageCache.get(SHIELD_SYMBOL_URL) ?? null,
   });
 
   const repaint = () => {
     const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
-    paintCardFront(canvas, def, effectivePower, effectiveCritical, loadedArt, 'HAND', gatherIcons());
+    paintCardFront(canvas, def, effectivePower, effectiveCritical, loadedArt, mode, gatherIcons());
   };
 
   const cachedImg = def.imageUrl ? loadArtImage(def.imageUrl, repaint) : null;
   if (trigUrl) loadArtImage(trigUrl, repaint);
   if (gradeHexUrl) loadArtImage(gradeHexUrl, repaint);
   loadArtImage(CRIT_SYMBOL_URL, repaint);
+  loadArtImage(SHIELD_SYMBOL_URL, repaint);
 
   if (typeof document !== 'undefined' && document.fonts) {
     document.fonts
@@ -717,27 +759,50 @@ export function createCardFaceCanvas(
       .catch(() => {});
   }
 
-  paintCardFront(canvas, def, effectivePower, effectiveCritical, cachedImg, 'HAND', gatherIcons());
+  paintCardFront(canvas, def, effectivePower, effectiveCritical, cachedImg, mode, gatherIcons());
   return canvas;
+}
+
+export interface PowerBadgeBattleInfo {
+  role: 'NONE' | 'ATTACKER' | 'DEFENDER';
+  addedShield?: number;
+  isNullified?: boolean;
+  isGuarded?: boolean;
 }
 
 /**
  * Upright billboard texture for the Power plate (< 10000 >) rendered on a camera-facing THREE.Sprite
  * so Power numbers stay 100% upright while the 3D card lies tilted/rotated on the playmat.
+ * During combat, Attacker gets a small Critical box to the right of its power plate,
+ * and Defender incorporates total defense + a symmetric Shield box to the right.
  */
 export function getPowerBadgeTexture(
   def: CardDefinition,
   effectivePower: number,
   effectiveCritical: number,
-  maxAnisotropy = 16
+  maxAnisotropy = 16,
+  battleInfo?: PowerBadgeBattleInfo
 ): THREE.CanvasTexture {
+  const role = battleInfo?.role ?? 'NONE';
+  const addedShield = battleInfo?.addedShield ?? 0;
+  const isNullified = !!battleInfo?.isNullified;
+  const isGuarded = !!battleInfo?.isGuarded;
   const isBuffed = effectivePower > def.basePower;
-  const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}`;
+
+  const hasCritHex = role === 'ATTACKER' || effectiveCritical > 1;
+  const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}:${role}:${addedShield}:${isNullified ? 1 : 0}:${isGuarded ? 1 : 0}`;
   const existing = powerBadgeCache.get(key);
   if (existing) return existing;
 
-  const cw = 396;
-  const ch = 116;
+  const baseBarW = 396;
+  const baseBarH = 116;
+  // Critical stretched-hex (< ★1 >) attaches cleanly to the RIGHT of the Power plate
+  // so it never collides with the Grade hexagon on the left.
+  const boxW = 158;
+  const boxH = 88;
+  const boxX = baseBarW - 22;
+  const cw = hasCritHex ? boxX + boxW + 8 : baseBarW;
+  const ch = baseBarH;
   const canvas = document.createElement('canvas');
   canvas.width = cw;
   canvas.height = ch;
@@ -757,9 +822,10 @@ export function getPowerBadgeTexture(
 
     const barX = 14;
     const barY = 10;
-    const barW = cw - 28;
-    const barH = ch - 20;
+    const barW = baseBarW - 28;
+    const barH = 96;
 
+    // 1. Main Power Hex Plate — keep original iconic navy-blue + cyan/magenta rim unchanged
     ctx.save();
     drawPowerHexBar(ctx, barX, barY, barW, barH);
     const barFill = ctx.createLinearGradient(barX, barY, barX, barY + barH);
@@ -783,46 +849,86 @@ export function getPowerBadgeTexture(
     ctx.stroke();
     ctx.restore();
 
+    // 2. Power Value Text (original gold/cyan styling; PG shows NULL)
     ctx.save();
-    const pwrCenterX = effectiveCritical > 1 ? cw / 2 - 26 : cw / 2;
+    const pwrCenterX = baseBarW / 2;
     const pwrCenterY = barY + barH / 2 + 3;
     ctx.translate(pwrCenterX, pwrCenterY);
     ctx.transform(1, 0, -0.17, 1, 0, 0);
+    const pwrText = isNullified ? 'NULL' : `${effectivePower}`;
     ctx.font = '700 80px "VeraHumana", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#020617';
-    const pwrText = `${effectivePower}`;
     ctx.strokeText(pwrText, 0, 0);
-    ctx.fillStyle = isBuffed ? '#38bdf8' : '#facc15';
+    ctx.fillStyle = isNullified
+      ? '#6ee7b7'
+      : isBuffed || (role === 'DEFENDER' && addedShield > 0)
+        ? '#38bdf8'
+        : '#facc15';
     ctx.fillText(pwrText, 0, 0);
     ctx.restore();
 
-    if (effectiveCritical > 1) {
+    // 3. Vanguard ZERO-style Stretched Horizontal Hexagon Critical Badge (< ★1 >) on the RIGHT
+    if (hasCritHex) {
+      const boxY = Math.round((ch - boxH) / 2);
+
       ctx.save();
-      const critRightX = barX + barW - 24;
-      ctx.font = '700 42px "VeraHumana", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 5;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 10;
+
+      drawPowerHexBar(ctx, boxX, boxY, boxW, boxH);
+      const fillGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+      fillGrad.addColorStop(0.0, '#2a2711');
+      fillGrad.addColorStop(0.55, '#131309');
+      fillGrad.addColorStop(1.0, '#070704');
+      ctx.fillStyle = fillGrad;
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = '#020617';
-      ctx.strokeText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`${effectiveCritical}`, critRightX, barY + barH / 2 + 3);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // Crisp metallic silver-white bevel rim (matching Vanguard ZERO)
+      const rimGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+      rimGrad.addColorStop(0.0, '#f8fafc');
+      rimGrad.addColorStop(0.45, '#94a3b8');
+      rimGrad.addColorStop(1.0, '#e2e8f0');
+      ctx.strokeStyle = rimGrad;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Tightly paired golden Critical star + bold white numeral with minimal gap
       const critImg = imageCache.get(CRIT_SYMBOL_URL);
+      const cx = boxX + boxW / 2;
+      const cy = boxY + boxH / 2;
       if (critImg) {
-        ctx.filter = 'brightness(0.85) sepia(1) saturate(5) hue-rotate(10deg) brightness(1.15)';
-        const cSize = 36;
-        ctx.drawImage(critImg, critRightX - 62, barY + (barH - cSize) / 2, cSize, cSize);
+        const cSize = 52;
+        ctx.filter =
+          'brightness(0.85) sepia(1) saturate(6) hue-rotate(8deg) brightness(1.22)';
+        ctx.drawImage(critImg, cx - 50, cy - cSize / 2, cSize, cSize);
         ctx.filter = 'none';
       }
+
+      ctx.font = '700 68px "VeraHumana", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#020617';
+      const numX = critImg ? cx + 24 : cx;
+      ctx.strokeText(`${effectiveCritical}`, numX, cy + 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${effectiveCritical}`, numX, cy + 3);
       ctx.restore();
     }
+
     tex.needsUpdate = true;
   };
 
   loadArtImage(CRIT_SYMBOL_URL, paint);
+  loadArtImage(SHIELD_SYMBOL_URL, paint);
   if (typeof document !== 'undefined' && document.fonts) {
     document.fonts
       .load('700 80px "VeraHumana"')

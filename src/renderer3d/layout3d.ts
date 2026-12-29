@@ -68,10 +68,18 @@ export function getDamagePosition(index: number, isTop: boolean): Vec3 {
     : { x: -3.85, y, z: 0.9 + index * step };
 }
 
+export const GUARD_CARD_SCALE = 1;
+
 export function getGuardPosition(index: number, total: number): Vec3 {
-  const spacing = 1.45;
+  // Horizontal cards at original size (width = CARD_HEIGHT) centered side-by-side up to the
+  // outer width of FL..FR, then overlapping cleanly within that max width.
+  const guardWidth = CARD_HEIGHT * GUARD_CARD_SCALE;
+  const idealSpacing = guardWidth + 0.12;
+  const maxOuterSpan = COL_X.RIGHT - COL_X.LEFT + CARD_WIDTH;
+  const maxCenterSpan = Math.max(0, maxOuterSpan - guardWidth);
+  const spacing = total <= 1 ? 0 : Math.min(idealSpacing, maxCenterSpan / (total - 1));
   const offset = (index - (total - 1) / 2) * spacing;
-  return { x: offset, y: 0.08 + index * 0.015, z: 0 };
+  return { x: offset, y: 0.1 + index * 0.02, z: 0 };
 }
 
 export function getHandTransform(

@@ -135,17 +135,19 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     )!;
     expect(shieldCard).toBeTruthy();
     const handCountBefore = p1HandCards.length;
+    const shieldCardIdx = p1HandCards.indexOf(shieldCard);
     shieldCard.click();
 
+    // Selecting a guard card lifts/highlights it in hand (still in hand) and shows Confirm Guard
     expect(findButton(root, 'Confirm Guard')).toBeTruthy();
-    expect(
-      root.querySelectorAll<HTMLElement>('.hand-dock-2d:not(.gc-strip) .hand-card').length
-    ).toBe(handCountBefore - 1);
+    const handAfterSelect = [
+      ...root.querySelectorAll<HTMLElement>('.hand-dock-2d:not(.gc-strip) .hand-card'),
+    ];
+    expect(handAfterSelect.length).toBe(handCountBefore);
+    expect(handAfterSelect[shieldCardIdx].classList.contains('selected')).toBe(true);
 
-    // Click placed Guardian card to return it to hand
-    const placedGcCard = root.querySelector<HTMLElement>('.gc-strip .hand-card');
-    expect(placedGcCard).toBeTruthy();
-    placedGcCard!.click();
+    // Click the selected hand card again to deselect it
+    handAfterSelect[shieldCardIdx].click();
 
     expect(findButton(root, 'No Guard')).toBeTruthy();
     expect(
