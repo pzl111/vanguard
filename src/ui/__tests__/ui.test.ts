@@ -37,6 +37,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
 
     expect(screen.disabled).toBe(false);
     expect(screen.querySelector('#startup-title')?.textContent).toBe('The arena is ready');
+    expect(screen.querySelector('#startup-status')?.hasAttribute('hidden')).toBe(true);
     expect(screen.querySelector('#startup-action')?.hasAttribute('hidden')).toBe(false);
 
     screen.click();

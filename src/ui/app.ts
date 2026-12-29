@@ -162,7 +162,7 @@ export class MinimalVanguardApp {
       if (!title || !status || !spinner || !action) return;
 
       title.textContent = 'The arena is ready';
-      status.textContent = 'Touch anywhere to continue';
+      status.setAttribute('hidden', '');
       spinner.hidden = true;
       action.hidden = false;
       screen.disabled = false;
