@@ -1563,7 +1563,6 @@ export class MinimalVanguardApp {
       <div class="vz-plate-top">
         <span class="vz-plate-name">${oppPlayer.name}</span>
       </div>
-      <div class="vz-dmg-label crimson">DAMAGE</div>
       <div class="vz-dmg-pips">${this.renderDamagePipsHtml(opp)}</div>
     `;
 
@@ -1744,7 +1743,9 @@ export class MinimalVanguardApp {
     const selfDmg = document.createElement('div');
     selfDmg.className = `vz-self-plate ${this.state.activePlayer === viewing ? 'is-active' : ''}`;
     selfDmg.innerHTML = `
-      <div class="vz-dmg-label azure">${selfPlayer.name} · DAMAGE</div>
+      <div class="vz-plate-top">
+        <span class="vz-plate-name">${selfPlayer.name}</span>
+      </div>
       <div class="vz-dmg-pips">${this.renderDamagePipsHtml(viewing)}</div>
     `;
 

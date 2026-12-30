@@ -235,7 +235,7 @@ export class DeckBuilderOverlay {
     const head = document.createElement('div');
     head.className = 'db-lobby-head';
     head.innerHTML = `
-      <div class="db-eyebrow">CARDFIGHT!! VANGUARD • SEASON 1</div>
+      <img class="db-lobby-logo" src="icons/vg_logo.png" alt="Cardfight!! Vanguard" />
       <h1 class="db-lobby-title">Select Decks</h1>
     `;
     card.appendChild(head);
