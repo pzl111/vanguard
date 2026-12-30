@@ -36,7 +36,7 @@ export interface Scene3DCallbacks {
   onEmptyClick?: () => void;
   onCardHover?: (cardInstanceId: string | null) => void;
   onCardLongPress?: (cardInstanceId: string) => void;
-  onCardLand?: () => void;
+  onCardLand?: (isVanguard: boolean) => void;
   onCardMove?: () => void;
   onCardRotate?: () => void;
   onDriveCardArrived?: (cardInstanceId: string) => void;
@@ -51,6 +51,7 @@ export interface Scene3DSelection {
   disabledHandCardIds?: Set<string>;
   redrawSelection: Set<string>;
   guardSelection?: Set<string>;
+  interceptSelection?: Set<CircleId>;
   stagedShield?: number;
   stagedHasPG?: boolean;
   revealOpponentHand?: boolean;
@@ -69,6 +70,7 @@ interface Waypoint {
 
 interface CardMeshEntry {
   mesh: THREE.Mesh;
+  selectionGlow: THREE.Mesh;
   powerSprite: THREE.Sprite;
   gradeSprite: THREE.Sprite;
   showBadges: boolean;
@@ -90,6 +92,7 @@ interface CardMeshEntry {
   lastZone: Zone | null;
   lastTextureKey: string;
   playLandSound?: boolean;
+  playLandIsVanguard?: boolean;
   hideAfterAnim?: boolean;
 }
 
@@ -167,6 +170,7 @@ export class Vanguard3DScene {
   private vcRingTex!: THREE.Texture;
   private rgRingTex!: THREE.Texture;
   private bloomTex!: THREE.Texture;
+  private cardGlowTex!: THREE.Texture;
   private triggerIconTextures = new Map<string, THREE.Texture>();
   private maxAnisotropy: number;
   private enableHolograms = false;
@@ -332,6 +336,50 @@ export class Vanguard3DScene {
     bctx.fillRect(0, 0, 256, 256);
     const bloomTex = new THREE.CanvasTexture(bloomCanvas);
     this.bloomTex = bloomTex;
+
+    // Exact concave pinched-waist card-silhouette golden glow matching the 2D hand drop-shadow
+    const pad = 104;
+    const cgW = 512 + pad * 2;
+    const cgH = 746 + pad * 2;
+    const cgCanvas = document.createElement('canvas');
+    cgCanvas.width = cgW;
+    cgCanvas.height = cgH;
+    const cgCtx = cgCanvas.getContext('2d')!;
+    const traceConcaveSilhouette = () => {
+      cgCtx.beginPath();
+      cgCtx.moveTo(pad + 56, pad + 48);
+      cgCtx.lineTo(pad + 452, pad + 48);
+      cgCtx.lineTo(pad + 478, pad + 74);
+      cgCtx.quadraticCurveTo(pad + 430, pad + 346, pad + 478, pad + 636);
+      cgCtx.lineTo(pad + 448, pad + 672);
+      cgCtx.lineTo(pad + 64, pad + 672);
+      cgCtx.lineTo(pad + 34, pad + 636);
+      cgCtx.quadraticCurveTo(pad + 82, pad + 346, pad + 34, pad + 74);
+      cgCtx.closePath();
+    };
+    cgCtx.clearRect(0, 0, cgW, cgH);
+    cgCtx.save();
+    // Wide outer golden aura + vivid tight inner rim following the exact concave card edge
+    cgCtx.shadowColor = 'rgba(253, 224, 71, 1)';
+    cgCtx.shadowBlur = 72;
+    cgCtx.fillStyle = 'rgba(253, 224, 71, 1)';
+    for (let i = 0; i < 4; i++) {
+      traceConcaveSilhouette();
+      cgCtx.fill();
+    }
+    cgCtx.shadowBlur = 26;
+    cgCtx.strokeStyle = 'rgba(254, 240, 138, 1)';
+    cgCtx.lineWidth = 18;
+    traceConcaveSilhouette();
+    cgCtx.stroke();
+    // Punch out only the inner card body so the bright feathered halo wraps cleanly outside the curve
+    cgCtx.shadowBlur = 0;
+    cgCtx.globalCompositeOperation = 'destination-out';
+    traceConcaveSilhouette();
+    cgCtx.fill();
+    cgCtx.restore();
+    this.cardGlowTex = new THREE.CanvasTexture(cgCanvas);
+    this.cardGlowTex.colorSpace = THREE.SRGBColorSpace;
 
     // Invisible clickable hit pads + vivid multi-layer additive glow overlays right over the mat markings
     for (const side of ['BOTTOM', 'TOP'] as const) {
@@ -1109,6 +1157,25 @@ export class Vanguard3DScene {
         const initialParent = inst.zone === 'HAND' ? this.scene : this.matGroup;
         initialParent.add(mesh);
 
+        // Golden feathered concave-silhouette halo child matching the 2D hand drop-shadow
+        const selGlowGeo = new THREE.PlaneGeometry(
+          CARD_WIDTH * ((512 + 208) / 512),
+          CARD_HEIGHT * ((746 + 208) / 746)
+        );
+        const selGlowMat = new THREE.MeshBasicMaterial({
+          map: this.cardGlowTex,
+          transparent: true,
+          opacity: 1,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const selectionGlow = new THREE.Mesh(selGlowGeo, selGlowMat);
+        selectionGlow.rotation.x = -Math.PI / 2;
+        selectionGlow.position.y = -0.016;
+        selectionGlow.visible = false;
+        mesh.add(selectionGlow);
+
         // Camera-facing upright billboard sprites for field unit Power & Grade badges
         const pwrTex = getPowerBadgeTexture(
           def,
@@ -1161,6 +1228,7 @@ export class Vanguard3DScene {
 
         entry = {
           mesh,
+          selectionGlow,
           powerSprite,
           gradeSprite,
           showBadges: isFieldUnit,
@@ -1223,6 +1291,22 @@ export class Vanguard3DScene {
       entry.powerSprite.visible = entry.showBadges;
       entry.gradeSprite.visible = entry.showBadges;
 
+      // Show golden selection glow on clicked/selected field units AND selected 3D hand cards
+      const isSelectedField =
+        isFieldUnit &&
+        !isTopOwner &&
+        !!inst.circleId &&
+        (selection.selectedAttackerCircle === inst.circleId ||
+          selection.selectedMoveCircle === inst.circleId ||
+          !!selection.interceptSelection?.has(inst.circleId));
+      const isSelectedHand =
+        inst.zone === 'HAND' &&
+        !isTopOwner &&
+        (selection.selectedHandCardId === id ||
+          selection.redrawSelection.has(id) ||
+          !!selection.guardSelection?.has(id));
+      entry.selectionGlow.visible = isSelectedField || isSelectedHand;
+
       // Board cards live in matGroup so they move & tilt with the mat; hand cards stay in scene space
       const desiredParent = inst.zone === 'HAND' ? this.scene : this.matGroup;
       if (entry.mesh.parent !== desiredParent) {
@@ -1248,6 +1332,17 @@ export class Vanguard3DScene {
       } else {
         frontMat.color.set('#ffffff');
         frontMat.opacity = 1;
+      }
+
+      // Guardian Circle cards render on top of all board cards and Power/Grade boxes
+      const gcIdx =
+        inst.zone === 'GC' && activeBattle ? activeBattle.guardIds.indexOf(id) : -1;
+      if (gcIdx >= 0) {
+        entry.mesh.renderOrder = 15 + gcIdx;
+        frontMat.depthTest = false;
+      } else {
+        entry.mesh.renderOrder = 0;
+        frontMat.depthTest = true;
       }
 
       // Hide 3D hand meshes when portrait 2D hand overlay is active, during Heal Damage focus, or opponent hand is hidden
@@ -1323,6 +1418,7 @@ export class Vanguard3DScene {
               entry.lastZone !== inst.zone;
             if (isPlacingOnField) {
               entry.playLandSound = true;
+              entry.playLandIsVanguard = inst.zone === 'VC';
             }
             const isFieldSlide =
               (entry.lastZone === 'RC' || entry.lastZone === 'VC') &&
@@ -2213,7 +2309,9 @@ export class Vanguard3DScene {
           } else {
             if (entry.playLandSound) {
               entry.playLandSound = false;
-              this.callbacks.onCardLand?.();
+              const isVg = !!entry.playLandIsVanguard;
+              entry.playLandIsVanguard = false;
+              this.callbacks.onCardLand?.(isVg);
             }
             if (entry.hideAfterAnim) {
               entry.hideAfterAnim = false;

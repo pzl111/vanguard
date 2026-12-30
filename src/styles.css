@@ -1062,7 +1062,7 @@ body {
   border: 1px solid rgba(245, 185, 66, 0.65);
   border-radius: 14px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 32px rgba(245, 185, 66, 0.22);
-  z-index: 22;
+  z-index: 42;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1258,6 +1258,63 @@ body {
 .picker-modal.is-heal-picker .picker-face-badge {
   font-size: 10px;
   padding: 2px 6px;
+}
+
+/* Compact Frameless Soul Viewer Overlay */
+.soul-viewer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 16, 0.55);
+  z-index: 41;
+  pointer-events: auto;
+}
+
+.picker-modal.is-soul-viewer {
+  padding: 12px 16px;
+  gap: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.85), 0 0 24px rgba(56, 189, 248, 0.2);
+}
+
+.soul-viewer-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.picker-modal.is-soul-viewer .picker-title {
+  font-size: 14px;
+  color: #7dd3fc;
+  letter-spacing: 0.08em;
+}
+
+.soul-viewer-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.picker-modal.is-soul-viewer .picker-card {
+  width: 96px;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.picker-modal.is-soul-viewer .picker-card-thumb {
+  height: 136px;
 }
 
 .modal-actions {
@@ -2229,25 +2286,25 @@ body {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(64px + env(safe-area-inset-bottom));
+  bottom: calc(58px + env(safe-area-inset-bottom));
   z-index: 31;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 30px 4vw 8px;
+  padding: 54px 4vw 14px;
   pointer-events: none;
   transition: bottom 0.18s ease;
 }
 
 .mobile-portrait.has-mobile-actions .vz-hand-2d {
-  bottom: calc(116px + env(safe-area-inset-bottom));
+  bottom: calc(110px + env(safe-area-inset-bottom));
 }
 
 .vz-hand-2d.is-scrollable {
   justify-content: flex-start;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 30px 16px 8px;
+  padding: 54px 24px 14px;
   pointer-events: auto;
   touch-action: pan-x;
   overscroll-behavior-x: contain;
@@ -2257,7 +2314,7 @@ body {
 
 .vz-hand-2d.is-scrollable::after {
   content: '';
-  flex: 0 0 16px;
+  flex: 0 0 24px;
 }
 
 .vz-hand-2d.is-scrollable::-webkit-scrollbar {

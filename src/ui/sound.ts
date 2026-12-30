@@ -137,11 +137,12 @@ function playSoundUrl(url: string, volume = 1.0): void {
 }
 
 /**
- * Plays call_fast.mp3 and summon_fast.mp3 simultaneously when a card lands on the mat.
+ * Plays call_fast.mp3 when a card lands on the mat; also layers summon_fast.mp3 for Vanguard placements.
  */
-export function playCallSound(): void {
-  for (const url of CALL_SOUND_URLS) {
-    playSoundUrl(url, 0.85);
+export function playCallSound(includeSummon = false): void {
+  playSoundUrl(CALL_SOUND_URLS[0], 0.85);
+  if (includeSummon) {
+    playSoundUrl(CALL_SOUND_URLS[1], 0.85);
   }
 }
 

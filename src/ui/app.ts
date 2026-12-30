@@ -384,15 +384,14 @@ export class MinimalVanguardApp {
       tone = 'ride';
       duration = 1550;
     } else if (hitEv) {
-      kicker = hitEv.type === 'ATTACK_HIT' ? 'IMPACT' : 'GUARDED';
-      title =
-        hitEv.type === 'ATTACK_HIT'
-          ? 'ATTACK HIT!'
-          : hitEv.payload.cannotHit
-            ? 'PERFECT GUARD!'
-            : 'ATTACK BLOCKED!';
+      // Only show Perfect Guard callout; skip generic ATTACK HIT / ATTACK BLOCKED boxes
+      if (hitEv.type === 'ATTACK_HIT' || !hitEv.payload.cannotHit) {
+        return 1150;
+      }
+      kicker = 'GUARDED';
+      title = 'PERFECT GUARD!';
       sub = `${hitEv.payload.totalAtk} vs ${hitEv.payload.totalDef}`;
-      tone = hitEv.type === 'ATTACK_HIT' ? 'hit' : 'guard';
+      tone = 'guard';
       duration = 1350;
     } else {
       return 1150;
@@ -969,7 +968,7 @@ export class MinimalVanguardApp {
           e.type === 'INTERCEPTED'
       );
       if (hasFieldPlacementEv && this.viewMode === '2D') {
-        playCallSound();
+        playCallSound(hasRideEvent);
       }
       if (deckRevealCount > 0) {
         const revealMs =
@@ -2143,13 +2142,8 @@ export class MinimalVanguardApp {
         } else if (isSafe) {
           guideText = 'Tap selected cards to deselect, or confirm your guard';
           guideAccent = true;
-          const confirmLabel = stagedHasPG
-            ? 'Confirm Perfect Guard'
-            : tgtStats.cannotHit
-              ? 'Confirm Guard'
-              : `Confirm Guard (+${totalShield})`;
           dock.appendChild(
-            this.makeBtn(confirmLabel, 'cyan', () =>
+            this.makeBtn('Confirm Guard', 'cyan', () =>
               this.commitAndConfirmGuard(prompt.playerId)
             )
           );
@@ -2484,15 +2478,33 @@ export class MinimalVanguardApp {
       topCenter.appendChild(err);
     }
 
-    // Soul Viewer Modal when inspecting a Vanguard's Soul
+    // Compact Soul Viewer Modal when inspecting a Vanguard's Soul
     if (this.viewingSoulOf) {
       const owner = this.state.players[this.viewingSoulOf];
+      const backdrop = document.createElement('div');
+      backdrop.className = 'soul-viewer-backdrop';
+      backdrop.onclick = () => {
+        this.viewingSoulOf = null;
+        this.render();
+      };
+      this.hudLayer.appendChild(backdrop);
+
       const modal = document.createElement('div');
-      modal.className = 'picker-modal';
-      modal.innerHTML = `
-        <div class="picker-title">${owner.name}'s Soul (${owner.soul.length})</div>
-        <div class="picker-sub">Cards currently underneath the Vanguard</div>
-      `;
+      modal.className = 'picker-modal is-soul-viewer';
+      const head = document.createElement('div');
+      head.className = 'soul-viewer-head';
+      head.innerHTML = `<div class="picker-title">${owner.name}'s Soul (${owner.soul.length})</div>`;
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'soul-viewer-close';
+      closeBtn.type = 'button';
+      closeBtn.textContent = '✕';
+      closeBtn.onclick = () => {
+        this.viewingSoulOf = null;
+        this.render();
+      };
+      head.appendChild(closeBtn);
+      modal.appendChild(head);
+
       const row = document.createElement('div');
       row.className = 'card-picker-row';
       for (const sId of [...owner.soul].reverse()) {
@@ -2504,21 +2516,13 @@ export class MinimalVanguardApp {
         const thumb = document.createElement('div');
         thumb.className = 'picker-card-thumb';
         thumb.appendChild(createCardFaceCanvas(def, def.basePower, def.baseCritical));
-        const label = document.createElement('div');
-        label.className = 'picker-card-label';
-        label.textContent = def.name;
-        tile.append(thumb, label);
+        tile.appendChild(thumb);
         tile.onmouseenter = () => this.updateInspector(sId);
         tile.onmouseleave = () => this.updateInspector(null);
+        tile.onclick = () => this.updateInspector(sId);
         row.appendChild(tile);
       }
       modal.appendChild(row);
-      modal.appendChild(
-        this.makeBtn('Close', 'ghost', () => {
-          this.viewingSoulOf = null;
-          this.render();
-        })
-      );
       this.hudLayer.appendChild(modal);
     }
 
@@ -2848,6 +2852,7 @@ export class MinimalVanguardApp {
           disabledHandCardIds: this.getDisabledHandCardIds(viewing),
           redrawSelection: this.redrawSelection,
           guardSelection: this.guardSelection,
+          interceptSelection: this.interceptSelection,
           stagedShield: stagedGuard.stagedShield,
           stagedHasPG: stagedGuard.stagedHasPG,
           revealOpponentHand: this.revealOpponentHand,
@@ -2954,7 +2959,7 @@ export class MinimalVanguardApp {
           this.isLongPressInspecting = true;
           this.updateInspector(cId);
         },
-        onCardLand: () => playCallSound(),
+        onCardLand: (isVanguard) => playCallSound(isVanguard),
         onCardMove: () => playCardMoveSound(),
         onCardRotate: () => playCardRotateSound(),
         onDriveCardArrived: (cardId) => {
