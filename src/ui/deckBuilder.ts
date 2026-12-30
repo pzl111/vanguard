@@ -18,7 +18,7 @@ export interface DeckBuilderOptions {
   onCancel?: () => void;
 }
 
-type ClanFilter = 'ALL' | 'Royal Paladin' | 'Kagero' | 'Shadow Paladin';
+type ClanFilter = 'ALL' | 'Royal Paladin' | 'Kagero' | 'Shadow Paladin' | 'Dark Irregulars';
 type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
 type MobileTab = 'CATALOG' | 'DECK';
 type ViewState =
@@ -256,11 +256,12 @@ export class DeckBuilderOverlay {
       const preset = matchPreset(deck);
       const cover = getDeckCoverCard(deck);
       const starterDef = CARD_REGISTRY[deck.starter];
-      const clanTone = stats.clanLabel.includes('Shadow Paladin')
-        ? 'sp'
-        : stats.clanLabel.includes('Kagero')
-          ? 'kagero'
-          : 'rp';
+      const clanTone =
+        stats.clanLabel.includes('Shadow Paladin') || stats.clanLabel.includes('Dark Irregulars')
+          ? 'sp'
+          : stats.clanLabel.includes('Kagero')
+            ? 'kagero'
+            : 'rp';
 
       const box = document.createElement('div');
       box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}`;
@@ -440,7 +441,7 @@ export class DeckBuilderOverlay {
       const cover = CARD_REGISTRY[preset.coverCardId];
       const isSelected = currentPreset?.id === preset.id;
       const clanTone =
-        preset.clan === 'Shadow Paladin'
+        preset.clan === 'Shadow Paladin' || preset.clan === 'Dark Irregulars'
           ? 'sp'
           : preset.clan === 'Kagero'
             ? 'kagero'
@@ -604,6 +605,7 @@ export class DeckBuilderOverlay {
       ['Royal Paladin', 'Royal Paladin'],
       ['Kagero', 'Kagero'],
       ['Shadow Paladin', 'Shadow Paladin'],
+      ['Dark Irregulars', 'Dark Irregulars'],
     ] as [ClanFilter, string][]) {
       const opt = document.createElement('option');
       opt.value = val;

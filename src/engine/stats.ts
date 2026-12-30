@@ -22,6 +22,13 @@ export function checkCondition(
         const inst = state.cards[id];
         return inst && getCardDef(registry, inst).name === condition.cardName;
       });
+    case 'SOUL_CLAN_AT_LEAST': {
+      const count = owner.soul.filter((id) => {
+        const inst = state.cards[id];
+        return inst && getCardDef(registry, inst).clan === condition.clan;
+      }).length;
+      return count >= condition.count;
+    }
     case 'VG_NAME_CONTAINS': {
       const vg = getVanguard(state, card.ownerId);
       if (!vg) return false;
@@ -98,6 +105,39 @@ export function checkCondition(
       if (condition.isVanguard && atk.zone !== 'VC') return false;
       return true;
     }
+    case 'BOOSTER_IS_CLAN': {
+      const boosterId =
+        context.boosterUnitId ??
+        (state.battle && state.battle.attackerId === sourceInstanceId
+          ? state.battle.boosterId
+          : undefined);
+      if (!boosterId) return false;
+      const b = state.cards[boosterId];
+      return !!b && getCardDef(registry, b).clan === condition.clan;
+    }
+    case 'PLACED_UNIT_IS_CLAN': {
+      if (!context.placedUnitId) return false;
+      const placed = state.cards[context.placedUnitId];
+      return !!placed && getCardDef(registry, placed).clan === condition.clan;
+    }
+    case 'ATTACKED_UNIT_IS_CLAN': {
+      const attackedId = context.attackedUnitId ?? state.battle?.targetId;
+      if (!attackedId) return false;
+      const tgt = state.cards[attackedId];
+      return !!tgt && getCardDef(registry, tgt).clan === condition.clan;
+    }
+    case 'HAS_RESTRAINT': {
+      const hasRemove = state.modifiers.some(
+        (m) => m.targetInstanceId === sourceInstanceId && m.stat === 'REMOVE_RESTRAINT' && m.value === true
+      );
+      if (hasRemove) return false;
+      return sourceDef.abilities.some(
+        (a) =>
+          a.type === 'CONT' &&
+          a.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP') &&
+          a.contModifiers?.some((cm) => cm.stat === 'RESTRAINT' && cm.value === true)
+      );
+    }
     case 'RODE_BY_NAME': {
       if (!context.newVanguardId) return false;
       const newVg = state.cards[context.newVanguardId];
@@ -148,6 +188,7 @@ export interface ComputedStats {
   driveCount: number;
   cannotHit: boolean;
   cannotBeBoosted: boolean;
+  cannotAttack: boolean;
 }
 
 export function getEffectiveStats(
@@ -168,11 +209,13 @@ export function getEffectiveStats(
   let driveCount = def.skillIcon === 'TWIN_DRIVE' ? 2 : 1;
   let cannotHit = false;
   let cannotBeBoosted = false;
+  let hasRestraint = false;
+  let removeRestraint = false;
 
   // 1. Evaluate active CONT abilities on this card
   for (const ab of def.abilities) {
     if (ab.type !== 'CONT' || !ab.contModifiers) continue;
-    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND')) continue;
+    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP')) continue;
     if (!checkAllConditions(state, registry, instanceId, ab.id, ab.conditions)) continue;
 
     for (const mod of ab.contModifiers) {
@@ -183,6 +226,12 @@ export function getEffectiveStats(
         ).length;
         power += mod.value * allyRgCount;
       }
+      if (mod.stat === 'POWER_PER_SOUL_CLAN' && typeof mod.value === 'number') {
+        const soulClanCount = state.players[inst.ownerId].soul.filter(
+          (id) => state.cards[id] && getCardDef(registry, state.cards[id]).clan === def.clan
+        ).length;
+        power += mod.value * soulClanCount;
+      }
       if (mod.stat === 'CRITICAL' && typeof mod.value === 'number') critical += mod.value;
       if (mod.stat === 'SHIELD' && typeof mod.value === 'number') shield += mod.value;
       if (mod.stat === 'GRADE' && typeof mod.value === 'number') grade += mod.value;
@@ -190,6 +239,9 @@ export function getEffectiveStats(
       if (mod.stat === 'CANNOT_HIT' && typeof mod.value === 'boolean') cannotHit = cannotHit || mod.value;
       if (mod.stat === 'CANNOT_BE_BOOSTED' && typeof mod.value === 'boolean') {
         cannotBeBoosted = cannotBeBoosted || mod.value;
+      }
+      if (mod.stat === 'RESTRAINT' && typeof mod.value === 'boolean') {
+        hasRestraint = hasRestraint || mod.value;
       }
     }
   }
@@ -203,6 +255,10 @@ export function getEffectiveStats(
     if (mod.stat === 'GRADE' && typeof mod.value === 'number') grade += mod.value;
     if (mod.stat === 'DRIVE_COUNT' && typeof mod.value === 'number') driveCount += mod.value;
     if (mod.stat === 'CANNOT_HIT' && typeof mod.value === 'boolean') cannotHit = cannotHit || mod.value;
+    if (mod.stat === 'RESTRAINT' && typeof mod.value === 'boolean') hasRestraint = hasRestraint || mod.value;
+    if (mod.stat === 'REMOVE_RESTRAINT' && typeof mod.value === 'boolean') {
+      removeRestraint = removeRestraint || mod.value;
+    }
   }
 
   return {
@@ -213,5 +269,6 @@ export function getEffectiveStats(
     driveCount: Math.max(0, driveCount),
     cannotHit,
     cannotBeBoosted,
+    cannotAttack: hasRestraint && !removeRestraint,
   };
 }

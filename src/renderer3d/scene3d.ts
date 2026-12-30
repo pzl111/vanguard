@@ -53,6 +53,7 @@ export interface Scene3DSelection {
   disabledHandCardIds?: Set<string>;
   redrawSelection: Set<string>;
   guardSelection?: Set<string>;
+  chooseCardSelection?: Set<string>;
   interceptSelection?: Set<CircleId>;
   stagedShield?: number;
   stagedHasPG?: boolean;
@@ -894,7 +895,8 @@ export class Vanguard3DScene {
           !isTop &&
           (selection.selectedHandCardId === id ||
             selection.redrawSelection.has(id) ||
-            !!selection.guardSelection?.has(id));
+            !!selection.guardSelection?.has(id) ||
+            !!selection.chooseCardSelection?.has(id));
         const handTf = getHandTransform(
           i,
           orderedHand.length,
@@ -1304,8 +1306,10 @@ export class Vanguard3DScene {
         !isTopOwner &&
         (selection.selectedHandCardId === id ||
           selection.redrawSelection.has(id) ||
-          !!selection.guardSelection?.has(id));
-      entry.selectionGlow.visible = isSelectedField || isSelectedHand;
+          !!selection.guardSelection?.has(id) ||
+          !!selection.chooseCardSelection?.has(id));
+      entry.selectionGlow.visible =
+        isSelectedField || isSelectedHand || !!selection.chooseCardSelection?.has(id);
 
       // Board cards live in matGroup so they move & tilt with the mat; hand cards stay in scene space
       const desiredParent = inst.zone === 'HAND' ? this.scene : this.matGroup;

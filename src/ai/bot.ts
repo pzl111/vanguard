@@ -171,7 +171,80 @@ export function chooseBotInput(
     }
 
     if (prompt.type === 'CHOOSE_CARD') {
-      // If choosing from hand (discard), pick lowest shield / least useful card
+      const step = state.pendingEffect?.step;
+      // 1. Forced ride from soul (Stil Vampir): pick highest grade & power
+      if (step === 'SELECT_FORCED_RIDE_FROM_SOUL') {
+        const sorted = [...prompt.validCardIds].sort((a, b) => {
+          const da = getCardDef(registry, state.cards[a]);
+          const db = getCardDef(registry, state.cards[b]);
+          return db.grade - da.grade || db.basePower - da.basePower;
+        });
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botId,
+          selectedIds: sorted.slice(0, prompt.min),
+        };
+      }
+      // 2. Soul Blast: avoid blasting key soul cards (Blaster Blade, Overlord, PBD, Werwolf Sieger, G3s)
+      if (step === 'PAY_SOUL_BLAST') {
+        const keepNames = new Set([
+          'Blaster Blade',
+          'Dragonic Overlord',
+          'Phantom Blaster Dragon',
+          'Werwolf Sieger',
+          'Amber Dragon, Dusk',
+          'Blaster Dark',
+        ]);
+        const sorted = [...prompt.validCardIds].sort((a, b) => {
+          const da = getCardDef(registry, state.cards[a]);
+          const db = getCardDef(registry, state.cards[b]);
+          const ka = keepNames.has(da.name) ? 1 : 0;
+          const kb = keepNames.has(db.name) ? 1 : 0;
+          return ka - kb || da.grade - db.grade;
+        });
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botId,
+          selectedIds: sorted.slice(0, prompt.min),
+        };
+      }
+      // 3. Deck search / deck call: prefer Sentinel for search, highest power for call
+      if (step === 'SELECT_SEARCH_DECK_TO_HAND' || step === 'SELECT_CALL_CARD_FROM_DECK') {
+        const sorted = [...prompt.validCardIds].sort((a, b) => {
+          const da = getCardDef(registry, state.cards[a]);
+          const db = getCardDef(registry, state.cards[b]);
+          if (step === 'SELECT_SEARCH_DECK_TO_HAND') {
+            const sa = da.tags?.includes('SENTINEL') ? 1 : 0;
+            const sb = db.tags?.includes('SENTINEL') ? 1 : 0;
+            if (sa !== sb) return sb - sa;
+          }
+          return db.basePower - da.basePower;
+        });
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botId,
+          selectedIds: sorted.slice(0, prompt.min),
+        };
+      }
+      // 4. Retiring / sacrificing own RGs (or Stil Vampir picking weakest opp RG): pick lowest power
+      if (
+        step === 'PAY_RETIRE_ALLY_RG' ||
+        step === 'PAY_PUT_ALLY_RG_TO_SOUL' ||
+        step === 'SELECT_OPPONENT_OWN_RETIRE' ||
+        step === 'SELECT_STIL_VAMPIR_TARGET'
+      ) {
+        const sorted = [...prompt.validCardIds].sort(
+          (a, b) =>
+            getEffectiveStats(state, registry, a).power -
+            getEffectiveStats(state, registry, b).power
+        );
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botId,
+          selectedIds: sorted.slice(0, prompt.min),
+        };
+      }
+      // 5. Choosing from hand (discard / put to soul): pick lowest shield
       const inHand = prompt.validCardIds.every((id) => bot.hand.includes(id));
       if (inHand) {
         const sorted = [...prompt.validCardIds].sort((a, b) => {
@@ -185,7 +258,7 @@ export function chooseBotInput(
           selectedIds: sorted.slice(0, prompt.min),
         };
       }
-      // Otherwise choosing field targets (retire opponent RGs or buff ally RGs): pick up to max highest-power units
+      // 6. Otherwise choosing field targets (retire opponent RGs or buff ally RGs): pick up to max highest-power units
       const sorted = [...prompt.validCardIds].sort(
         (a, b) =>
           getEffectiveStats(state, registry, b).power -
@@ -320,6 +393,7 @@ export function chooseBotInput(
     for (const c of attackOrder) {
       const atkId = bot.circles[c];
       if (!atkId || state.cards[atkId].orientation !== 'STAND') continue;
+      if (getEffectiveStats(state, registry, atkId).cannotAttack) continue;
 
       const backId = bot.circles[BEHIND_CIRCLE[c]];
       const canBoost =

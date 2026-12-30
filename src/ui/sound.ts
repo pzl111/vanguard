@@ -22,13 +22,106 @@ const ALL_SOUND_URLS = [
   ...ATTACK_SOUND_URLS,
 ];
 
+const STORAGE_KEY_MUSIC_VOL = 'vg_music_volume';
+const STORAGE_KEY_SFX_VOL = 'vg_sfx_volume';
+const TARGET_SFX_RMS = 0.16;
+
+function loadStoredVolume(key: string, fallback: number): number {
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const num = Number(raw);
+    if (Number.isFinite(num)) return Math.max(0, Math.min(1, num));
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+function saveStoredVolume(key: string, value: number): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+let musicVolume = loadStoredVolume(STORAGE_KEY_MUSIC_VOL, 0.7);
+let sfxVolume = loadStoredVolume(STORAGE_KEY_SFX_VOL, 0.5);
+
 let lastAttackSoundIdx = -1;
 
 let audioCtx: AudioContext | null = null;
 const decodedBuffers = new Map<string, AudioBuffer>();
+const normalizedGains = new Map<string, number>();
 const loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
 let lastMoveSoundTime = 0;
 let lastRotateSoundTime = 0;
+
+function computeNormalizationGain(buf: AudioBuffer): number {
+  let activeSumSq = 0;
+  let activeCount = 0;
+  let totalSumSq = 0;
+  let totalCount = 0;
+  let peak = 0;
+
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const data = buf.getChannelData(ch);
+    for (let i = 0; i < data.length; i++) {
+      const s = data[i];
+      const abs = s < 0 ? -s : s;
+      if (abs > peak) peak = abs;
+      const sq = s * s;
+      totalSumSq += sq;
+      totalCount++;
+      if (abs > 0.015) {
+        activeSumSq += sq;
+        activeCount++;
+      }
+    }
+  }
+
+  const rms =
+    activeCount > 0
+      ? Math.sqrt(activeSumSq / activeCount)
+      : totalCount > 0
+        ? Math.sqrt(totalSumSq / totalCount)
+        : 0;
+
+  if (rms <= 1e-4 || peak <= 1e-4) return 1.0;
+  const targetGain = TARGET_SFX_RMS / rms;
+  const peakSafeGain = 0.95 / peak;
+  return Math.max(0.1, Math.min(targetGain, peakSafeGain, 3.0));
+}
+
+export function getMusicVolume(): number {
+  return musicVolume;
+}
+
+export function setMusicVolume(volume: number): void {
+  musicVolume = Math.max(0, Math.min(1, volume));
+  saveStoredVolume(STORAGE_KEY_MUSIC_VOL, musicVolume);
+  const effective = getEffectiveBgmVolume();
+  if (activeBgmAudio && !activeBgmAudio.paused) {
+    cancelFade(activeBgmAudio);
+    try {
+      activeBgmAudio.volume = effective;
+    } catch {
+      // Ignore volume errors
+    }
+  }
+}
+
+export function getSfxVolume(): number {
+  return sfxVolume;
+}
+
+export function setSfxVolume(volume: number): void {
+  sfxVolume = Math.max(0, Math.min(1, volume));
+  saveStoredVolume(STORAGE_KEY_SFX_VOL, sfxVolume);
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -58,6 +151,7 @@ function preloadBuffer(url: string): Promise<AudioBuffer | null> {
       const arr = await res.arrayBuffer();
       const buf = await ctx.decodeAudioData(arr);
       decodedBuffers.set(url, buf);
+      normalizedGains.set(url, computeNormalizationGain(buf));
       return buf;
     } catch {
       return null;
@@ -108,20 +202,22 @@ function startBuffer(ctx: AudioContext, buf: AudioBuffer, volume: number): void 
   }
 }
 
-function playSoundUrl(url: string, volume = 1.0): void {
+function playSoundUrl(url: string): void {
+  if (sfxVolume <= 0.001) return;
   const ctx = getAudioContext();
   if (ctx) {
     const playNow = (buf: AudioBuffer | null) => {
-      if (!buf || !audioCtx) return;
+      if (!buf || !audioCtx || sfxVolume <= 0.001) return;
+      const gainVal = (normalizedGains.get(url) ?? 1.0) * sfxVolume;
       if (audioCtx.state === 'suspended') {
         void audioCtx
           .resume()
           .then(() => {
-            if (audioCtx) startBuffer(audioCtx, buf, volume);
+            if (audioCtx) startBuffer(audioCtx, buf, gainVal);
           })
           .catch(() => {});
       } else {
-        startBuffer(audioCtx, buf, volume);
+        startBuffer(audioCtx, buf, gainVal);
       }
     };
 
@@ -138,7 +234,7 @@ function playSoundUrl(url: string, volume = 1.0): void {
   if (typeof Audio === 'undefined') return;
   try {
     const audio = new Audio(url);
-    audio.volume = Math.min(1, volume);
+    audio.volume = Math.max(0, Math.min(1, sfxVolume));
     const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch {
@@ -150,9 +246,9 @@ function playSoundUrl(url: string, volume = 1.0): void {
  * Plays call_fast.mp3 when a card lands on the mat; also layers summon_fast.mp3 for Vanguard placements.
  */
 export function playCallSound(includeSummon = false): void {
-  playSoundUrl(CALL_SOUND_URLS[0], 0.85);
+  playSoundUrl(CALL_SOUND_URLS[0]);
   if (includeSummon) {
-    playSoundUrl(CALL_SOUND_URLS[1], 0.85);
+    playSoundUrl(CALL_SOUND_URLS[1]);
   }
 }
 
@@ -165,7 +261,7 @@ export function playCardMoveSound(): void {
   if (now - lastMoveSoundTime < 60) return;
   lastMoveSoundTime = now;
   const idx = Math.floor(Math.random() * CARD_MOVE_SOUND_URLS.length);
-  playSoundUrl(CARD_MOVE_SOUND_URLS[idx], 1.5);
+  playSoundUrl(CARD_MOVE_SOUND_URLS[idx]);
 }
 
 /**
@@ -176,14 +272,14 @@ export function playCardRotateSound(): void {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   if (now - lastRotateSoundTime < 60) return;
   lastRotateSoundTime = now;
-  playSoundUrl(CARD_ROTATE_SOUND_URL, 1.15);
+  playSoundUrl(CARD_ROTATE_SOUND_URL);
 }
 
 /**
  * Plays trigger.mp3 at the exact moment a Drive Check / Damage Check Trigger bursts open.
  */
 export function playTriggerSound(): void {
-  playSoundUrl(TRIGGER_SOUND_URL, 1.0);
+  playSoundUrl(TRIGGER_SOUND_URL);
 }
 
 /**
@@ -192,14 +288,14 @@ export function playTriggerSound(): void {
 export function playAttackSound(): void {
   const idx = pickRandomIndex(ATTACK_SOUND_URLS.length, lastAttackSoundIdx);
   lastAttackSoundIdx = idx;
-  playSoundUrl(ATTACK_SOUND_URLS[idx], 0.95);
+  playSoundUrl(ATTACK_SOUND_URLS[idx]);
 }
 
 /**
  * Plays menu_click.wav for menu / lobby / deck builder UI button clicks.
  */
 export function playMenuClickSound(): void {
-  playSoundUrl(MENU_CLICK_SOUND_URL, 0.38);
+  playSoundUrl(MENU_CLICK_SOUND_URL);
 }
 
 const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';
@@ -214,9 +310,13 @@ const FINAL_TURN_BGM_URLS = [
   'sounds/bgm/final_turn/final_turn_2.wav',
 ] as const;
 
-const BGM_TARGET_VOLUME = 0.22;
+const BGM_MAX_VOLUME = 0.34;
 const BGM_FADE_IN_MS = 750;
 const BGM_FADE_OUT_MS = 650;
+
+function getEffectiveBgmVolume(): number {
+  return Math.max(0, Math.min(1, BGM_MAX_VOLUME * musicVolume));
+}
 
 type BgmMode = 'NONE' | 'LOBBY' | 'NORMAL' | 'FINAL_TURN';
 
@@ -344,7 +444,7 @@ function crossfadeToTrack(
       const p = nextAudio.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     }
-    fadeAudioTo(nextAudio, BGM_TARGET_VOLUME, BGM_FADE_IN_MS);
+    fadeAudioTo(nextAudio, getEffectiveBgmVolume(), BGM_FADE_IN_MS);
   } catch {
     // Ignore autoplay errors
   }

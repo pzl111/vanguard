@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { validateDeck } from '../../cards/registry.ts';
 import {
   CARD_REGISTRY,
+  DECK_PRESETS,
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../../cards/starterDecks.ts';
@@ -152,7 +154,7 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     spawnCard(state, 'P1', 'rp_g2_blaster_blade', 'DECK');
     addFaceUpDamage(state, 'P1', 1);
 
-    // 1. Barcgal rests to call Future Knight, Llew from deck
+    // 1. Barcgal rests to call Future Knight, Llew from deck (player chooses card & open circle)
     let res = applyInput(state, CARD_REGISTRY, {
       type: 'ACTIVATE_ACT',
       playerId: 'P1',
@@ -161,6 +163,20 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     });
     expect(res.error).toBeUndefined();
     expect(res.state.cards[barcgalId].orientation).toBe('REST');
+    if (res.state.prompt?.type === 'CHOOSE_CARD') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P1',
+        selectedIds: [llewInDeck],
+      });
+    }
+    if (res.state.prompt?.type === 'CHOOSE_CIRCLE') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P1',
+        selectedCircle: res.state.prompt.validCircles[0],
+      });
+    }
     expect(res.state.cards[llewInDeck].zone).toBe('RC');
 
     // 2. Future Knight, Llew puts Llew, Barcgal, and Flogal into soul & Superior Rides Blaster Blade
@@ -305,7 +321,16 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
       playerId: 'P1',
       accept: true,
     });
+    expect(res.state.prompt?.type).toBe('CHOOSE_CIRCLE');
+    if (res.state.prompt?.type === 'CHOOSE_CIRCLE') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P1',
+        selectedCircle: 'FL',
+      });
+    }
     expect(res.state.cards[bbSoul].zone).toBe('RC');
+    expect(res.state.players.P1.circles.FL).toBe(bbSoul);
   });
 
   it('implements Amber Dragon ride chain (Dawn -> Daylight -> Dusk -> Eclipse)', () => {
@@ -591,7 +616,16 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
       cardInstanceId: caarHand,
       circleId: 'FR',
     });
+    expect(res.state.prompt?.type).toBe('CHOOSE_CIRCLE');
+    if (res.state.prompt?.type === 'CHOOSE_CIRCLE') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P1',
+        selectedCircle: 'BR',
+      });
+    }
     expect(res.state.cards[topSp].zone).toBe('RC');
+    expect(res.state.players.P1.circles.BR).toBe(topSp);
 
     // 3. Demon World Castle, DonnerSchlag: 10000 with PBD on VC, 5000 with non-PBD/BD on VC
     state = startBlankGame(23);
@@ -625,5 +659,187 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P2' });
     expect(res.events.some((e) => e.type === 'ATTACK_HIT')).toBe(true);
     expect(dmdId).toBeTruthy();
+  });
+
+  it('validates all Deck Presets including all 4 Season 1 Dark Irregulars presets', () => {
+    const diPresets = DECK_PRESETS.filter((p) => p.clan === 'Dark Irregulars');
+    expect(diPresets.length).toBeGreaterThanOrEqual(4);
+    for (const preset of DECK_PRESETS) {
+      const cfg = preset.getDeck();
+      const validation = validateDeck(cfg.starter, cfg.deck, CARD_REGISTRY);
+      expect(validation.valid, `Preset ${preset.id} errors: ${validation.errors.join('; ')}`).toBe(
+        true
+      );
+    }
+  });
+
+  it('implements Dark Irregulars: Amon, Doreen, Saraqael Restraint, Stil Vampir, Death Anchor, Rock the Wall & Dark Soul Conductor', () => {
+    // 1. Demon World Marquis, Amon (+1000 per DI in soul + CB1 put chosen DI RG to soul -> opponent chooses own RG to retire) + Doreen the Thruster
+    let state = startBlankGame(30);
+    state.phase = 'MAIN';
+    const amonId = spawnCard(state, 'P1', 'di_g3_amon', 'VC');
+    const doreenId = spawnCard(state, 'P1', 'di_g1_doreen', 'RC', 'BC');
+    const sacrificeRg1 = spawnCard(state, 'P1', 'di_g1_prisoner_beast', 'RC', 'FL');
+    const sacrificeRg2 = spawnCard(state, 'P1', 'di_g1_alluring_succubus', 'RC', 'FR');
+    const oppRg1 = spawnCard(state, 'P2', 'kg_g1_vanilla', 'RC', 'FL');
+    const oppRg2 = spawnCard(state, 'P2', 'kg_g2_vanilla', 'RC', 'FR');
+    spawnCard(state, 'P1', 'di_g0_vermillion', 'SOUL');
+    spawnCard(state, 'P1', 'di_g1_doreen', 'SOUL');
+    addFaceUpDamage(state, 'P1', 1);
+
+    // 2 DI in soul -> Amon is 10000 + 2000 = 12000
+    expect(getEffectiveStats(state, CARD_REGISTRY, amonId).power).toBe(12000);
+
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: amonId,
+      abilityId: 'amon_retire',
+    });
+    // P1 chooses WHICH DI RG to put into soul
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    expect(res.state.prompt?.playerId).toBe('P1');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [sacrificeRg1],
+    });
+    // Opponent (P2) chooses WHICH of their own RGs to retire!
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    expect(res.state.prompt?.playerId).toBe('P2');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P2',
+      selectedIds: [oppRg1],
+    });
+    expect(res.state.cards[sacrificeRg1].zone).toBe('SOUL');
+    expect(res.state.cards[sacrificeRg2].zone).toBe('RC');
+    expect(res.state.cards[oppRg1].zone).toBe('DROP');
+    expect(res.state.cards[oppRg2].zone).toBe('RC');
+    // Amon now has 3 DI in soul -> 13000; Doreen triggered on soul put -> 6000 + 3000 = 9000!
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, amonId).power).toBe(13000);
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, doreenId).power).toBe(9000);
+
+    // 2. Imprisoned Fallen Angel, Saraqael: Restraint blocks attack until SB3 (with player-chosen soul cards), then +5000 when boosted by DI on VC
+    state = startBlankGame(31);
+    state.turnNumber = 3;
+    state.phase = 'BATTLE';
+    const saraqaelId = spawnCard(state, 'P1', 'di_g2_saraqael', 'VC');
+    const boosterId = spawnCard(state, 'P1', 'di_g1_prisoner_beast', 'RC', 'BC');
+    expect(getEffectiveStats(state, CARD_REGISTRY, saraqaelId).cannotAttack).toBe(true);
+    let atkFail = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: true,
+    });
+    expect(atkFail.error).toContain('Restraint');
+
+    // Move to MAIN, give 4 soul cards, activate SB3 -> player chooses 3 soul cards -> Restraint removed!
+    state.phase = 'MAIN';
+    const s1 = spawnCard(state, 'P1', 'di_g0_blitzritter', 'SOUL');
+    const s2 = spawnCard(state, 'P1', 'di_g0_cursed_doctor', 'SOUL');
+    const s3 = spawnCard(state, 'P1', 'di_g0_hades_puppet', 'SOUL');
+    const sKeep = spawnCard(state, 'P1', 'di_g2_werwolf_sieger', 'SOUL');
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: saraqaelId,
+      abilityId: 'saraqael_unrestrain',
+    });
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [s1, s2, s3],
+    });
+    expect(res.state.players.P1.soul).toContain(sKeep);
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, saraqaelId).cannotAttack).toBe(false);
+
+    // Enter battle and attack boosted by Prisoner Beast -> Saraqael gets +5000 (11000 + 5000 = 16000)!
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'ENTER_BATTLE', playerId: 'P1' });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: true,
+    });
+    expect(res.error).toBeUndefined();
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, saraqaelId).power).toBe(16000);
+    expect(boosterId).toBeTruthy();
+
+    // 3. Stil Vampir Megablast swaps opponent's RG onto VC, and at End Phase opponent rides from Soul
+    state = startBlankGame(32);
+    state.phase = 'MAIN';
+    const stilId = spawnCard(state, 'P1', 'di_g3_stil_vampir', 'VC');
+    for (let i = 0; i < 8; i++) spawnCard(state, 'P1', 'di_g0_blitzritter', 'SOUL');
+    addFaceUpDamage(state, 'P1', 5);
+    const oppOrigVg = spawnCard(state, 'P2', 'kg_g3_overlord', 'VC');
+    const oppWeakRg = spawnCard(state, 'P2', 'kg_g0_crit', 'RC', 'FL');
+
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: stilId,
+      abilityId: 'stil_vampir_megablast',
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.players.P2.circles.VC).toBe(oppWeakRg);
+    expect(res.state.players.P2.soul).toContain(oppOrigVg);
+
+    // End turn -> P2 chooses a card from soul to ride back onto VC
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'END_TURN', playerId: 'P1' });
+    if (res.state.prompt?.type === 'CHOOSE_CARD') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P2',
+        selectedIds: [oppOrigVg],
+      });
+    }
+    expect(res.state.players.P2.circles.VC).toBe(oppOrigVg);
+
+    // 4. Rock the Wall & Dark Soul Conductor trigger when put into Drop Zone from GC
+    state = startBlankGame(33);
+    state.turnNumber = 3;
+    state.activePlayer = 'P2';
+    state.phase = 'BATTLE';
+    spawnCard(state, 'P1', 'di_g2_werwolf_sieger', 'VC');
+    const rockHand = spawnCard(state, 'P1', 'di_g0_rock_the_wall', 'HAND');
+    const dscHand = spawnCard(state, 'P1', 'di_g2_dark_soul_conductor', 'HAND');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'VC');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'DECK');
+    const soulBefore = state.players.P1.soul.length;
+
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P2',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'CALL_GUARD',
+      playerId: 'P1',
+      cardInstanceId: rockHand,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'CALL_GUARD',
+      playerId: 'P1',
+      cardInstanceId: dscHand,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P1' });
+    // Dark Soul Conductor is optional SC2 -> accept it
+    if (res.state.prompt?.type === 'ABILITY_CONFIRM') {
+      res = applyInput(res.state, CARD_REGISTRY, {
+        type: 'RESPOND_PROMPT',
+        playerId: 'P1',
+        accept: true,
+      });
+    }
+    // Rock the Wall moved itself from Drop to Soul (+1) and Dark Soul Conductor SC2 (+2) => +3 soul!
+    expect(res.state.cards[rockHand].zone).toBe('SOUL');
+    expect(res.state.players.P1.soul.length).toBe(soulBefore + 3);
   });
 });

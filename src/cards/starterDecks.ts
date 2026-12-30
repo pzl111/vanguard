@@ -20,6 +20,7 @@ const CARDS: CardDefinition[] = [
         trigger: 'CARD_RODE_OVER_SELF',
         zones: ['VC'],
         optional: true,
+        conditions: [{ type: 'RODE_BY_CLAN', clan: 'Royal Paladin' }],
         description: 'Forerunner: When another Royal Paladin rides this unit, you may call this card to RC.',
         effects: [{ type: 'MOVE_SELF_TO_RC' }],
       },
@@ -133,6 +134,7 @@ const CARDS: CardDefinition[] = [
         trigger: 'UNIT_PLACED_ON_GC',
         zones: ['GC'],
         optional: true,
+        conditions: [{ type: 'ATTACKED_UNIT_IS_CLAN', clan: 'Royal Paladin' }],
         description: 'Sentinel: [Discard 1 Royal Paladin] When placed on GC, nullify the attack.',
         costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
         effects: [
@@ -306,7 +308,14 @@ const CARDS: CardDefinition[] = [
         costs: [{ type: 'COUNTER_BLAST', count: 3 }],
         description:
           'ACT [VC/RC]: [Counter Blast 3] Search your deck for a Grade 2 or less Royal Paladin and call it to RC.',
-        effects: [{ type: 'SUPERIOR_CALL_FROM_DECK', maxGrade: 2 }],
+        effects: [
+          {
+            type: 'SUPERIOR_CALL_FROM_DECK',
+            maxGrade: 2,
+            clan: 'Royal Paladin',
+            allowTrigger: true,
+          },
+        ],
       },
     ],
   },
@@ -837,6 +846,7 @@ const CARDS: CardDefinition[] = [
         trigger: 'CARD_RODE_OVER_SELF',
         zones: ['VC'],
         optional: true,
+        conditions: [{ type: 'RODE_BY_CLAN', clan: 'Kagero' }],
         description: 'Forerunner: When another Kagero rides this unit, you may call this card to RC.',
         effects: [{ type: 'MOVE_SELF_TO_RC' }],
       },
@@ -847,7 +857,7 @@ const CARDS: CardDefinition[] = [
         costs: [{ type: 'COUNTER_BLAST', count: 1 }, { type: 'RETIRE_SELF' }],
         description:
           'ACT [RC]: [Counter Blast 1 & Retire this unit] Search your deck for a Grade 1 or less Kagero and add it to your hand.',
-        effects: [{ type: 'SEARCH_DECK_TO_HAND', maxGrade: 1 }],
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', maxGrade: 1, clan: 'Kagero' }],
       },
     ],
   },
@@ -938,6 +948,7 @@ const CARDS: CardDefinition[] = [
         trigger: 'UNIT_PLACED_ON_GC',
         zones: ['GC'],
         optional: true,
+        conditions: [{ type: 'ATTACKED_UNIT_IS_CLAN', clan: 'Kagero' }],
         description: 'Sentinel: [Discard 1 Kagero] When placed on GC, nullify the attack.',
         costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
         effects: [
@@ -1145,7 +1156,6 @@ const CARDS: CardDefinition[] = [
         trigger: 'ATTACK_HIT',
         zones: ['VC'],
         optional: true,
-        conditions: [{ type: 'ONCE_PER_TURN' }],
         costs: [
           { type: 'COUNTER_BLAST', count: 2 },
           { type: 'DISCARD_HAND', count: 1, exactName: 'Dragonic Overlord the End' },
@@ -1878,6 +1888,7 @@ const CARDS: CardDefinition[] = [
         trigger: 'UNIT_PLACED_ON_GC',
         zones: ['GC'],
         optional: true,
+        conditions: [{ type: 'ATTACKED_UNIT_IS_CLAN', clan: 'Shadow Paladin' }],
         description: 'Sentinel: [Discard 1 Shadow Paladin] When placed on GC, nullify the attack.',
         costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
         effects: [
@@ -2540,6 +2551,827 @@ const CARDS: CardDefinition[] = [
       },
     ],
   },
+
+  // ==========================================
+  // DARK IRREGULARS — Complete Season 1 Set (BT01, BT03, BT05, S1 PR — 29 Cards)
+  // ==========================================
+  {
+    id: 'di_g0_vermillion',
+    name: 'Vermillion Gatekeeper',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'vermillion_ride_sc1',
+        type: 'AUTO',
+        trigger: 'CARD_RODE_OVER_SELF',
+        zones: ['VC'],
+        optional: true,
+        conditions: [{ type: 'RODE_BY_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO [VC]: When another Dark Irregulars rides this unit, you may Soul Charge 1.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g0_rock_the_wall',
+    name: 'Rock the Wall',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'rock_the_wall_soul',
+        type: 'AUTO',
+        trigger: 'UNIT_PUT_TO_DROP_FROM_GC',
+        zones: ['GC', 'DROP'],
+        description:
+          'AUTO: When this unit is put into the Drop Zone from GC, put this card into your Soul.',
+        effects: [{ type: 'PUT_SELF_FROM_DROP_TO_SOUL' }],
+      },
+    ],
+  },
+  {
+    id: 'di_g0_blitzritter',
+    name: 'Blitzritter',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [],
+  },
+  {
+    id: 'di_g0_dark_queen',
+    name: 'Dark Queen of Nightmareland',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 4000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'STAND',
+    abilities: [
+      {
+        id: 'dark_queen_boost_hit',
+        type: 'AUTO',
+        trigger: 'BOOSTED_ATTACK_HIT',
+        zones: ['RC'],
+        optional: true,
+        description:
+          'AUTO [RC]: When an attack hits during the battle that this unit boosted, you may Soul Charge 1. If you do, return this unit to your deck, and shuffle your deck.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }, { type: 'RETURN_SELF_TO_DECK' }],
+      },
+    ],
+  },
+  {
+    id: 'di_g0_hades_puppet',
+    name: 'Hades Puppet Master',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'STAND',
+    abilities: [],
+  },
+  {
+    id: 'di_g0_cursed_doctor',
+    name: 'Cursed Doctor',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'HEAL',
+    abilities: [],
+  },
+  {
+    id: 'di_g0_hysteric_shirley',
+    name: 'Hysteric Shirley',
+    clan: 'Dark Irregulars',
+    grade: 0,
+    basePower: 4000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'DRAW',
+    abilities: [
+      {
+        id: 'shirley_soul_sc1',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        costs: [{ type: 'PUT_SELF_TO_SOUL' }],
+        description:
+          'ACT [RC]: [Put this unit into your soul] If you have a Dark Irregulars Vanguard, you may Soul Charge 1.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_prisoner_beast',
+    name: 'Prisoner Beast',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [],
+  },
+  {
+    id: 'di_g1_march_rabbit',
+    name: 'March Rabbit of Nightmareland',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    tags: ['SENTINEL'],
+    abilities: [
+      {
+        id: 'march_rabbit_pg',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED_ON_GC',
+        zones: ['GC'],
+        optional: true,
+        conditions: [{ type: 'ATTACKED_UNIT_IS_CLAN', clan: 'Dark Irregulars' }],
+        description: 'Sentinel: [Discard 1 Dark Irregulars] When placed on GC, nullify the attack.',
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'ATTACKED_UNIT',
+            stat: 'CANNOT_HIT',
+            value: true,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_doreen',
+    name: 'Doreen the Thruster',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'doreen_soul_buff',
+        type: 'AUTO',
+        trigger: 'CARD_PUT_TO_SOUL',
+        zones: ['RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'IN_PHASE', phase: 'MAIN' },
+          { type: 'VG_CLAN', clan: 'Dark Irregulars' },
+        ],
+        description:
+          'AUTO [RC]: During your Main Phase, when a card is put into your Soul, if you have a Dark Irregulars Vanguard, this unit gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_alluring_succubus',
+    name: 'Alluring Succubus',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'alluring_succubus_sc1',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO: When this unit is placed on VC or RC, if you have a Dark Irregulars Vanguard, you may Soul Charge 1.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_bloody_calf',
+    name: 'Bloody Calf',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'bloody_calf_retire',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When placed on VC or RC, if you have a Dark Irregulars Vanguard, retire 1 opponent Grade 1 or less Rear-guard.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, maxGrade: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_poet_amon',
+    name: 'Poet of Darkness, Amon',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'poet_amon_soul6',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 6 },
+        ],
+        description:
+          'CONT [VC/RC]: During your turn, if you have 6 or more Dark Irregulars in your Soul, this unit gets +3000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 3000 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_nightmare_baby',
+    name: 'Nightmare Baby',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'nightmare_baby_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'BOOSTED_UNIT_EXACT_NAME', cardName: 'Blue Dust' }],
+        description:
+          'AUTO [RC]: When this unit boosts "Blue Dust", the boosted unit gets +4000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g1_devil_child',
+    name: 'Devil Child',
+    clan: 'Dark Irregulars',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'devil_child_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [
+          { type: 'BOOSTED_UNIT_IS_CLAN', clan: 'Dark Irregulars', isVanguard: true },
+          { type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 6 },
+        ],
+        description:
+          'AUTO [RC]: When this unit boosts a Dark Irregulars Vanguard, if you have 6 or more Dark Irregulars in your Soul, the boosted unit gets +4000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_werwolf_sieger',
+    name: 'Werwolf Sieger',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 10000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [],
+  },
+  {
+    id: 'di_g2_gwynn',
+    name: 'Gwynn the Ripper',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'gwynn_retire',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When placed on VC or RC, if you have a Dark Irregulars Vanguard, retire 1 opponent Grade 2 or less Rear-guard.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, maxGrade: 2 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_saraqael',
+    name: 'Imprisoned Fallen Angel, Saraqael',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 11000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'saraqael_restraint',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        description: 'CONT [VC/RC]: Restraint (This unit cannot attack.)',
+        contModifiers: [{ stat: 'RESTRAINT', value: true }],
+      },
+      {
+        id: 'saraqael_unrestrain',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'HAS_RESTRAINT' }],
+        costs: [{ type: 'SOUL_BLAST', count: 3 }],
+        description:
+          'ACT [VC/RC]: [Soul Blast 3] This unit loses "Restraint" until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'REMOVE_RESTRAINT',
+            value: true,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'saraqael_boosted',
+        type: 'AUTO',
+        trigger: 'UNIT_BOOSTED',
+        zones: ['VC'],
+        conditions: [{ type: 'BOOSTER_IS_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO [VC]: When this unit is boosted by a Dark Irregulars, this unit gets +5000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 5000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_aspiration_amon',
+    name: 'Demon of Aspiration, Amon',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'aspiration_amon_soul6',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 6 },
+        ],
+        description:
+          'CONT [VC/RC]: During your turn, if you have 6 or more Dark Irregulars in your Soul, this unit gets +3000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 3000 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_decadent_succubus',
+    name: 'Decadent Succubus',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'decadent_succubus_sc1',
+        type: 'AUTO',
+        trigger: 'OTHER_ALLY_PLACED_ON_RC',
+        zones: ['VC'],
+        optional: true,
+        conditions: [{ type: 'PLACED_UNIT_IS_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO [VC]: When another of your Dark Irregulars is placed on RC, you may Soul Charge 1.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_blue_dust',
+    name: 'Blue Dust',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'blue_dust_hit_sc1',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO [VC/RC]: When this unit\'s attack hits, if you have a Dark Irregulars Vanguard, you may Soul Charge 1.',
+        effects: [{ type: 'SOUL_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_dark_soul_conductor',
+    name: 'Dark Soul Conductor',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'dark_soul_conductor_sc2',
+        type: 'AUTO',
+        trigger: 'UNIT_PUT_TO_DROP_FROM_GC',
+        zones: ['GC', 'DROP'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        description:
+          'AUTO: When this unit is put into the Drop Zone from GC, if you have a Dark Irregulars Vanguard, you may Soul Charge 2.',
+        effects: [{ type: 'SOUL_CHARGE', count: 2 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g2_knowledge_drunkard',
+    name: 'Knowledge Drunkard',
+    clan: 'Dark Irregulars',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'knowledge_drunkard_draw',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT_VG',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dark Irregulars' }],
+        costs: [{ type: 'PUT_HAND_TO_SOUL', count: 1 }],
+        description:
+          'AUTO [VC/RC]: [Put 1 card from your hand into your soul] When this unit\'s attack hits a Vanguard, if you have a Dark Irregulars Vanguard, draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_stil_vampir',
+    name: 'Stil Vampir',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'stil_vampir_sc1',
+        type: 'AUTO',
+        trigger: 'MAIN_PHASE_START',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: At the beginning of your Main Phase, Soul Charge 1 and this unit gets +2000 Power until end of turn.',
+        effects: [
+          { type: 'SOUL_CHARGE', count: 1 },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'stil_vampir_megablast',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        costs: [
+          { type: 'SOUL_BLAST', count: 8 },
+          { type: 'COUNTER_BLAST', count: 5 },
+        ],
+        description:
+          'ACT [VC/RC]: [Soul Blast 8 & Counter Blast 5] Choose one of your opponent\'s Rear-guards, put it on your opponent\'s VC, and at the beginning of the End Phase your opponent chooses a card from their Soul and rides it.',
+        effects: [{ type: 'STIL_VAMPIR_SWAP' }],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_amon',
+    name: 'Demon World Marquis, Amon',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'amon_soul_power',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'IS_YOUR_TURN' }],
+        description:
+          'CONT [VC]: During your turn, this unit gets +1000 Power for each Dark Irregulars in your Soul.',
+        contModifiers: [{ stat: 'POWER_PER_SOUL_CLAN', value: 1000 }],
+      },
+      {
+        id: 'amon_retire',
+        type: 'ACT',
+        zones: ['VC'],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 1 },
+          { type: 'PUT_ALLY_RG_TO_SOUL', count: 1, clan: 'Dark Irregulars' },
+        ],
+        description:
+          'ACT [VC]: [Counter Blast 1 & Put 1 of your Dark Irregulars Rear-guards into your soul] Your opponent chooses one of their Rear-guards and retires it.',
+        effects: [{ type: 'OPPONENT_RETIRE_OWN_RG', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_edel_rose',
+    name: 'Edel Rose',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 9000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'edel_rose_sieger_soul',
+        type: 'ACT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Werwolf Sieger' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'ACT [VC]: [Counter Blast 2] If "Werwolf Sieger" is in your Soul, +5000 Power and +1 Critical until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 5000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'edel_rose_hand_search',
+        type: 'ACT',
+        zones: ['HAND'],
+        costs: [{ type: 'RETURN_SELF_FROM_HAND_TO_DECK' }],
+        description:
+          'ACT [Hand]: [Reveal this card and put it on top of your deck] Search your deck for up to one "Werwolf Sieger", put it into your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Werwolf Sieger' }],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_demon_eater',
+    name: 'Demon Eater',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'demon_eater_sc1',
+        type: 'AUTO',
+        trigger: 'MAIN_PHASE_START',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: At the beginning of your Main Phase, Soul Charge 1 and this unit gets +2000 Power until end of turn.',
+        effects: [
+          { type: 'SOUL_CHARGE', count: 1 },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'demon_eater_megablast',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT',
+        zones: ['VC', 'RC'],
+        optional: true,
+        costs: [
+          { type: 'SOUL_BLAST', count: 8 },
+          { type: 'COUNTER_BLAST', count: 5 },
+        ],
+        description:
+          'AUTO [VC/RC]: [Soul Blast 8 & Counter Blast 5] When this unit\'s attack hits, retire all of your opponent\'s Rear-guards.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 5, all: true }],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_beelzebub',
+    name: 'King of Diptera, Beelzebub',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'beelzebub_soul8',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 8 }],
+        description:
+          'CONT [VC]: If you have 8 or more Dark Irregulars in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'beelzebub_buff',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC'],
+        optional: true,
+        conditions: [{ type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 6 }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO [VC]: [Counter Blast 2] When this unit attacks, if you have 6 or more Dark Irregulars in your Soul, choose up to two of your Dark Irregulars Rear-guards, and they get +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 2,
+            clan: 'Dark Irregulars',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'di_g3_death_anchor',
+    name: 'No Life King, Death Anchor',
+    clan: 'Dark Irregulars',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'death_anchor_soul8',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CLAN_AT_LEAST', clan: 'Dark Irregulars', count: 8 }],
+        description:
+          'CONT [VC]: If you have 8 or more Dark Irregulars in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'death_anchor_sc1',
+        type: 'AUTO',
+        trigger: 'MAIN_PHASE_START',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: At the beginning of your Main Phase, Soul Charge 1 and this unit gets +2000 Power until end of turn.',
+        effects: [
+          { type: 'SOUL_CHARGE', count: 1 },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'death_anchor_damage_soul',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC'],
+        optional: true,
+        costs: [{ type: 'PUT_FACEUP_DAMAGE_TO_SOUL', count: 5, clan: 'Dark Irregulars' }],
+        description:
+          'AUTO [VC]: [Put 5 face-up Dark Irregulars from your Damage Zone into your soul] When this unit attacks, +10000 Power and +1 Critical until end of turn, and at the beginning of the End Phase put 5 cards from the top of your deck into your Damage Zone.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 10000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          { type: 'SCHEDULE_END_OF_TURN_DAMAGE', count: 5 },
+        ],
+      },
+    ],
+  },
 ];
 
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
@@ -2665,6 +3497,35 @@ const CARD_RACES: Record<string, string> = {
   sp_g3_badhabh_caar: 'Elf',
   sp_g3_gusion: 'Demon',
   sp_g3_skull_face: 'Human',
+  di_g0_vermillion: 'Demon',
+  di_g0_rock_the_wall: 'Ogre',
+  di_g0_blitzritter: 'Elf',
+  di_g0_dark_queen: 'Human',
+  di_g0_hades_puppet: 'Ghost',
+  di_g0_cursed_doctor: 'Human',
+  di_g0_hysteric_shirley: 'Human',
+  di_g1_prisoner_beast: 'Chimera',
+  di_g1_march_rabbit: 'Warbeast',
+  di_g1_doreen: 'Elf',
+  di_g1_alluring_succubus: 'Succubus',
+  di_g1_bloody_calf: 'Elf',
+  di_g1_poet_amon: 'Demon',
+  di_g1_nightmare_baby: 'Demon',
+  di_g1_devil_child: 'Demon',
+  di_g2_werwolf_sieger: 'Warbeast',
+  di_g2_gwynn: 'Elf',
+  di_g2_saraqael: 'Angel',
+  di_g2_aspiration_amon: 'Demon',
+  di_g2_decadent_succubus: 'Succubus',
+  di_g2_blue_dust: 'Human',
+  di_g2_dark_soul_conductor: 'Elf',
+  di_g2_knowledge_drunkard: 'Demon',
+  di_g3_stil_vampir: 'Vampire',
+  di_g3_amon: 'Demon',
+  di_g3_edel_rose: 'Vampire',
+  di_g3_demon_eater: 'Elf',
+  di_g3_beelzebub: 'Demon',
+  di_g3_death_anchor: 'Ghost',
 };
 
 for (const id of Object.keys(CARD_REGISTRY)) {
@@ -3000,6 +3861,94 @@ export function getSkullFaceMegablastDeck(): { starter: string; deck: string[] }
   };
 }
 
+export function getAmonDarkIrregularsDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'di_g0_vermillion',
+    deck: [
+      ...repeat('di_g0_blitzritter', 4), // 4 Crit
+      ...repeat('di_g0_dark_queen', 4), // 4 Stand
+      ...repeat('di_g0_hysteric_shirley', 4), // 4 Draw
+      ...repeat('di_g0_cursed_doctor', 4), // 4 Heal
+      ...repeat('di_g1_march_rabbit', 4), // 4 PG
+      ...repeat('di_g1_doreen', 4), // 4 Doreen the Thruster
+      ...repeat('di_g1_alluring_succubus', 4), // 4 Alluring Succubus
+      ...repeat('di_g1_poet_amon', 2), // 2 Poet of Darkness, Amon
+      ...repeat('di_g2_gwynn', 4), // 4 Gwynn the Ripper
+      ...repeat('di_g2_aspiration_amon', 4), // 4 Demon of Aspiration, Amon
+      ...repeat('di_g2_decadent_succubus', 3), // 3 Decadent Succubus
+      ...repeat('di_g3_amon', 4), // 4 Demon World Marquis, Amon
+      ...repeat('di_g3_beelzebub', 4), // 4 King of Diptera, Beelzebub
+    ],
+  };
+}
+
+export function getStilVampirEdelRoseDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'di_g0_vermillion',
+    deck: [
+      ...repeat('di_g0_blitzritter', 4), // 4 Crit
+      ...repeat('di_g0_dark_queen', 4), // 4 Stand
+      ...repeat('di_g0_hysteric_shirley', 4), // 4 Draw
+      ...repeat('di_g0_cursed_doctor', 4), // 4 Heal
+      ...repeat('di_g1_march_rabbit', 4), // 4 PG
+      ...repeat('di_g1_doreen', 4), // 4 Doreen
+      ...repeat('di_g1_prisoner_beast', 3), // 3 Prisoner Beast
+      ...repeat('di_g1_alluring_succubus', 3), // 3 Alluring Succubus
+      ...repeat('di_g2_werwolf_sieger', 4), // 4 Werwolf Sieger
+      ...repeat('di_g2_dark_soul_conductor', 4), // 4 Dark Soul Conductor
+      ...repeat('di_g2_gwynn', 3), // 3 Gwynn the Ripper
+      ...repeat('di_g3_stil_vampir', 4), // 4 Stil Vampir
+      ...repeat('di_g3_edel_rose', 4), // 4 Edel Rose
+    ],
+  };
+}
+
+export function getBeelzebubSoulDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'di_g0_rock_the_wall',
+    deck: [
+      ...repeat('di_g0_blitzritter', 4), // 4 Crit
+      ...repeat('di_g0_hades_puppet', 4), // 4 Stand
+      ...repeat('di_g0_hysteric_shirley', 4), // 4 Draw
+      ...repeat('di_g0_cursed_doctor', 4), // 4 Heal
+      ...repeat('di_g1_march_rabbit', 4), // 4 PG
+      ...repeat('di_g1_devil_child', 4), // 4 Devil Child
+      ...repeat('di_g1_nightmare_baby', 3), // 3 Nightmare Baby
+      ...repeat('di_g1_bloody_calf', 3), // 3 Bloody Calf
+      ...repeat('di_g2_blue_dust', 4), // 4 Blue Dust
+      ...repeat('di_g2_knowledge_drunkard', 4), // 4 Knowledge Drunkard
+      ...repeat('di_g2_saraqael', 3), // 3 Imprisoned Fallen Angel, Saraqael
+      ...repeat('di_g3_beelzebub', 4), // 4 King of Diptera, Beelzebub
+      ...repeat('di_g3_demon_eater', 4), // 4 Demon Eater
+    ],
+  };
+}
+
+export function getDeathAnchorDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'di_g0_vermillion',
+    deck: [
+      ...repeat('di_g0_blitzritter', 4), // 4 Crit
+      ...repeat('di_g0_dark_queen', 4), // 4 Stand
+      ...repeat('di_g0_hysteric_shirley', 4), // 4 Draw
+      ...repeat('di_g0_cursed_doctor', 4), // 4 Heal
+      ...repeat('di_g1_march_rabbit', 4), // 4 PG
+      ...repeat('di_g1_doreen', 4), // 4 Doreen
+      ...repeat('di_g1_devil_child', 3), // 3 Devil Child
+      ...repeat('di_g1_alluring_succubus', 3), // 3 Alluring Succubus
+      ...repeat('di_g2_dark_soul_conductor', 4), // 4 Dark Soul Conductor
+      ...repeat('di_g2_aspiration_amon', 4), // 4 Demon of Aspiration, Amon
+      ...repeat('di_g2_decadent_succubus', 3), // 3 Decadent Succubus
+      ...repeat('di_g3_death_anchor', 4), // 4 No Life King, Death Anchor
+      ...repeat('di_g3_amon', 4), // 4 Demon World Marquis, Amon
+    ],
+  };
+}
+
 export const DECK_PRESETS: DeckPreset[] = [
   {
     id: 'rp_default',
@@ -3112,5 +4061,37 @@ export const DECK_PRESETS: DeckPreset[] = [
     coverCardId: 'sp_g3_skull_face',
     subtitle: 'Skull Face • Vaha & Phantom Bringer',
     getDeck: getSkullFaceMegablastDeck,
+  },
+  {
+    id: 'di_amon',
+    name: 'Demon World Marquis, Amon',
+    clan: 'Dark Irregulars',
+    coverCardId: 'di_g3_amon',
+    subtitle: 'Amon • Doreen the Thruster & Soul Charge',
+    getDeck: getAmonDarkIrregularsDeck,
+  },
+  {
+    id: 'di_stil_vampir',
+    name: 'Stil Vampir & Edel Rose',
+    clan: 'Dark Irregulars',
+    coverCardId: 'di_g3_stil_vampir',
+    subtitle: 'Stil Vampir Megablast • Edel Rose & Sieger',
+    getDeck: getStilVampirEdelRoseDeck,
+  },
+  {
+    id: 'di_beelzebub',
+    name: 'King of Diptera, Beelzebub',
+    clan: 'Dark Irregulars',
+    coverCardId: 'di_g3_beelzebub',
+    subtitle: 'Beelzebub • Demon Eater & Saraqael',
+    getDeck: getBeelzebubSoulDeck,
+  },
+  {
+    id: 'di_death_anchor',
+    name: 'No Life King, Death Anchor',
+    clan: 'Dark Irregulars',
+    coverCardId: 'di_g3_death_anchor',
+    subtitle: 'Death Anchor • 5-Damage Soul Burst',
+    getDeck: getDeathAnchorDeck,
   },
 ];

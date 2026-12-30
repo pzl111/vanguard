@@ -31,6 +31,7 @@ import {
 } from '../renderer3d/scene3d.ts';
 import { preloadAllGameAssets } from './assetPreloader.ts';
 import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
+import { openAudioSettingsModal } from './settingsModal.ts';
 import {
   playAttackSound,
   playCallSound,
@@ -98,6 +99,7 @@ export class MinimalVanguardApp {
   private tunerEl: HTMLElement | null = null;
   private redrawSelection = new Set<string>();
   private guardSelection = new Set<string>();
+  private chooseCardSelection = new Set<string>();
   private interceptSelection = new Set<'FL' | 'FR'>();
   private isCommittingGuard = false;
   private undoStack: GameState[] = [];
@@ -755,7 +757,9 @@ export class MinimalVanguardApp {
         ? 'clan-kagero'
         : def.clan === 'Royal Paladin'
           ? 'clan-royal-paladin'
-          : '';
+          : def.clan === 'Dark Irregulars'
+            ? 'clan-dark-irregulars'
+            : '';
     const trigIcon = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : null;
     const raceLabel = def.race ?? (def.baseShield > 0 ? `Shield ${def.baseShield}` : 'Normal Unit');
     const extraHtml = trigIcon
@@ -848,6 +852,7 @@ export class MinimalVanguardApp {
     this.viewingSoulOf = null;
     this.redrawSelection.clear();
     this.guardSelection.clear();
+    this.chooseCardSelection.clear();
     this.interceptSelection.clear();
     this.isCommittingGuard = false;
   }
@@ -1186,6 +1191,26 @@ export class MinimalVanguardApp {
     return this.state.prompt ? this.state.prompt.playerId : this.state.activePlayer;
   }
 
+  private handleChooseCardClick(cId: string): void {
+    const prompt = this.state.prompt;
+    if (!prompt || prompt.type !== 'CHOOSE_CARD') return;
+    if (!prompt.validCardIds.includes(cId)) return;
+    if (prompt.min === 1 && prompt.max === 1) {
+      this.dispatch({
+        type: 'RESPOND_PROMPT',
+        playerId: prompt.playerId,
+        selectedIds: [cId],
+      });
+      return;
+    }
+    if (this.chooseCardSelection.has(cId)) {
+      this.chooseCardSelection.delete(cId);
+    } else if (this.chooseCardSelection.size < prompt.max) {
+      this.chooseCardSelection.add(cId);
+    }
+    this.render();
+  }
+
   private onCircleClick(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): void {
     if (this.isPresentingReveal) return;
     const viewing = this.getViewingPlayer();
@@ -1208,12 +1233,14 @@ export class MinimalVanguardApp {
     }
 
     if (prompt && unitId) {
+      if (prompt.type === 'CHOOSE_CARD' && prompt.validCardIds.includes(unitId)) {
+        this.handleChooseCardClick(unitId);
+        return;
+      }
       const validIds =
         prompt.type === 'TRIGGER_POWER_TARGET' || prompt.type === 'TRIGGER_EFFECT_TARGET'
           ? prompt.validTargetIds
-          : prompt.type === 'CHOOSE_CARD'
-            ? prompt.validCardIds
-            : null;
+          : null;
       if (validIds && validIds.includes(unitId)) {
         this.dispatch({
           type: 'RESPOND_PROMPT',
@@ -1353,6 +1380,9 @@ export class MinimalVanguardApp {
           }
           return;
         }
+        if (getEffectiveStats(this.state, CARD_REGISTRY, unitId).cannotAttack) {
+          return;
+        }
         this.selectedAttackerCircle = circleId;
         this.viewingSoulOf = null;
         this.render();
@@ -1474,7 +1504,7 @@ export class MinimalVanguardApp {
       }
       this.render();
     } else if (prompt?.type === 'CHOOSE_CARD' && prompt.validCardIds.includes(cId)) {
-      this.dispatch({ type: 'RESPOND_PROMPT', playerId: viewing, selectedIds: [cId] });
+      this.handleChooseCardClick(cId);
     } else if (!prompt && this.state.phase === 'RIDE') {
       // Manual Ride: clicking a hand card selects it; confirm via Ride button or clicking VC
       this.selectedHandCardId = this.selectedHandCardId === cId ? null : cId;
@@ -1531,6 +1561,58 @@ export class MinimalVanguardApp {
     return plate;
   }
 
+  private attachHoldToInspect(
+    el: HTMLElement,
+    cardInstanceId: string,
+    onTap?: () => void
+  ): void {
+    let pressTimer: number | null = null;
+    let longPressed = false;
+    let startX = 0;
+    let startY = 0;
+    let moved = false;
+
+    const cancelPress = () => {
+      if (pressTimer !== null) {
+        window.clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+
+    el.oncontextmenu = (e) => e.preventDefault();
+    el.onpointerdown = (ev) => {
+      longPressed = false;
+      moved = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      cancelPress();
+      pressTimer = window.setTimeout(() => {
+        pressTimer = null;
+        longPressed = true;
+        this.isLongPressInspecting = true;
+        this.updateInspector(cardInstanceId);
+      }, 340);
+    };
+    el.onpointermove = (ev) => {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+        moved = true;
+        cancelPress();
+      }
+    };
+    el.onpointerup = cancelPress;
+    el.onpointercancel = cancelPress;
+    el.onpointerleave = cancelPress;
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if (longPressed || moved) {
+        longPressed = false;
+        moved = false;
+        return;
+      }
+      onTap?.();
+    };
+  }
+
   private renderVisualCardPicker(
     playerId: PlayerId,
     cardIds: string[],
@@ -1557,6 +1639,13 @@ export class MinimalVanguardApp {
         stamp.alt = 'Face-Down';
         thumb.appendChild(stamp);
       }
+      if (this.chooseCardSelection.has(cId)) {
+        tile.classList.add('is-selected');
+        const check = document.createElement('div');
+        check.className = 'picker-check-badge';
+        check.textContent = '✓';
+        thumb.appendChild(check);
+      }
       tile.appendChild(thumb);
 
       if (showDamageFaceState) {
@@ -1571,21 +1660,19 @@ export class MinimalVanguardApp {
         label.className = 'picker-card-label';
         label.textContent = def.name;
         tile.appendChild(label);
-
-        const meta = document.createElement('div');
-        meta.className = 'picker-card-meta';
-        meta.innerHTML = `<img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${stats.power}`;
-        tile.appendChild(meta);
       }
 
-      tile.onmouseenter = () => this.updateInspector(cId);
-      tile.onmouseleave = () => this.updateInspector(null);
-      tile.onclick = () =>
-        this.dispatch({
-          type: 'RESPOND_PROMPT',
-          playerId,
-          selectedIds: [cId],
-        });
+      this.attachHoldToInspect(tile, cId, () => {
+        if (this.state.prompt?.type === 'CHOOSE_CARD') {
+          this.handleChooseCardClick(cId);
+        } else {
+          this.dispatch({
+            type: 'RESPOND_PROMPT',
+            playerId,
+            selectedIds: [cId],
+          });
+        }
+      });
       row.appendChild(tile);
     }
     return row;
@@ -1745,6 +1832,11 @@ export class MinimalVanguardApp {
       }
 
       grid.append(
+        makeDrawerBtn('⚙ Settings', () => {
+          this.mobileDrawerOpen = false;
+          this.render();
+          openAudioSettingsModal();
+        }),
         makeDrawerBtn('🃏 Edit Decks', () => {
           this.mobileDrawerOpen = false;
           this.render();
@@ -1971,7 +2063,8 @@ export class MinimalVanguardApp {
       const isSelected =
         this.selectedHandCardId === cId ||
         this.redrawSelection.has(cId) ||
-        this.guardSelection.has(cId);
+        this.guardSelection.has(cId) ||
+        this.chooseCardSelection.has(cId);
       if (isSelected) {
         nextSelectedHandIds.add(cId);
         tile.classList.add('selected');
@@ -2142,6 +2235,13 @@ export class MinimalVanguardApp {
         this.openDeckBuilder(true);
       };
 
+      const settingsPill = document.createElement('button');
+      settingsPill.className = 'util-pill';
+      settingsPill.textContent = '⚙ Settings';
+      settingsPill.onclick = () => {
+        openAudioSettingsModal();
+      };
+
       const resetPill = document.createElement('button');
       resetPill.className = 'util-pill';
       resetPill.textContent = '↻ New';
@@ -2160,6 +2260,7 @@ export class MinimalVanguardApp {
         tunePill,
         aiPill,
         decksPill,
+        settingsPill,
       ];
       if (isFullscreenSupported()) {
         const fsPill = document.createElement('button');
@@ -2331,6 +2432,7 @@ export class MinimalVanguardApp {
         guideText = prompt.reason;
         guideAccent = true;
       } else if (prompt.type === 'CHOOSE_CARD') {
+        const isMulti = prompt.max > 1 || prompt.min === 0;
         const allOnField =
           prompt.validCardIds.length > 0 &&
           prompt.validCardIds.every((id) => {
@@ -2341,18 +2443,68 @@ export class MinimalVanguardApp {
           prompt.validCardIds.length > 0 &&
           prompt.validCardIds.every((id) => this.state.cards[id]?.zone === 'HAND');
         if (allOnField || allInHand) {
-          guideText = prompt.reason;
+          guideText = isMulti
+            ? `${prompt.reason} (${this.chooseCardSelection.size}/${prompt.max} selected)`
+            : prompt.reason;
           guideAccent = true;
+          if (isMulti) {
+            const count = this.chooseCardSelection.size;
+            const canConfirm = count >= prompt.min && count <= prompt.max;
+            const confirmBtn = this.makeBtn(
+              `Confirm (${count}/${prompt.max})`,
+              'gold',
+              () => {
+                if (!canConfirm) return;
+                this.dispatch({
+                  type: 'RESPOND_PROMPT',
+                  playerId: prompt.playerId,
+                  selectedIds: [...this.chooseCardSelection],
+                });
+              }
+            );
+            confirmBtn.disabled = !canConfirm;
+            dock.appendChild(confirmBtn);
+          }
         } else {
           const modal = document.createElement('div');
-          modal.className = 'picker-modal';
+          modal.className = 'picker-modal is-card-select';
+          const countPill = isMulti
+            ? `<span class="picker-count-pill">${this.chooseCardSelection.size} / ${prompt.max} selected</span>`
+            : '';
           modal.innerHTML = `
-            <div class="picker-title">Select Card</div>
-            <div class="picker-sub">${prompt.reason}</div>
+            <div class="picker-header">
+              <div class="picker-title-row">
+                <div class="picker-title">Select Card${prompt.max > 1 ? 's' : ''}</div>
+                ${countPill}
+              </div>
+              <div class="picker-sub">${prompt.reason}</div>
+              <div class="picker-hint">Tap to select · Hold any card to view skill</div>
+            </div>
           `;
           modal.appendChild(
             this.renderVisualCardPicker(prompt.playerId, prompt.validCardIds, false)
           );
+          if (isMulti) {
+            const count = this.chooseCardSelection.size;
+            const canConfirm = count >= prompt.min && count <= prompt.max;
+            const confirmRow = document.createElement('div');
+            confirmRow.className = 'picker-footer';
+            const confirmBtn = this.makeBtn(
+              `Confirm (${count}/${prompt.max})`,
+              'gold',
+              () => {
+                if (!canConfirm) return;
+                this.dispatch({
+                  type: 'RESPOND_PROMPT',
+                  playerId: prompt.playerId,
+                  selectedIds: [...this.chooseCardSelection],
+                });
+              }
+            );
+            confirmBtn.disabled = !canConfirm;
+            confirmRow.appendChild(confirmBtn);
+            modal.appendChild(confirmRow);
+          }
           this.hudLayer.appendChild(modal);
         }
       } else if (prompt.type === 'ABILITY_CONFIRM') {
@@ -2634,7 +2786,8 @@ export class MinimalVanguardApp {
     }
 
     // Side camera pan buttons in 3D mode (Left = Damage Zone, Right = Deck & Drop Zone)
-    if (this.viewMode === '3D' && this.state.phase !== 'GAME_OVER') {
+    const hasFullscreenPicker = !!this.hudLayer.querySelector('.picker-modal.is-card-select');
+    if (this.viewMode === '3D' && this.state.phase !== 'GAME_OVER' && !hasFullscreenPicker) {
       const setPan = (next: CameraPanMode) => {
         this.cameraPan = next;
         this.scene3d?.setCameraPan(next);
@@ -2744,9 +2897,7 @@ export class MinimalVanguardApp {
         thumb.className = 'picker-card-thumb';
         thumb.appendChild(createCardFaceCanvas(def, def.basePower, def.baseCritical));
         tile.appendChild(thumb);
-        tile.onmouseenter = () => this.updateInspector(sId);
-        tile.onmouseleave = () => this.updateInspector(null);
-        tile.onclick = () => this.updateInspector(sId);
+        this.attachHoldToInspect(tile, sId);
         row.appendChild(tile);
       }
       modal.appendChild(row);
@@ -2787,6 +2938,7 @@ export class MinimalVanguardApp {
             ? prompt.validCardIds
             : null;
       if (validIds && validIds.includes(unitId)) el.classList.add('prompt-target');
+      if (this.chooseCardSelection.has(unitId)) el.classList.add('selected');
 
       const b = this.state.battle;
       let displayPower = stats.power;
@@ -2927,7 +3079,8 @@ export class MinimalVanguardApp {
       if (
         this.selectedHandCardId === cId ||
         this.redrawSelection.has(cId) ||
-        this.guardSelection.has(cId)
+        this.guardSelection.has(cId) ||
+        this.chooseCardSelection.has(cId)
       ) {
         el.classList.add('selected');
       }
@@ -3094,6 +3247,7 @@ export class MinimalVanguardApp {
           disabledHandCardIds: this.getDisabledHandCardIds(viewing),
           redrawSelection: this.redrawSelection,
           guardSelection: this.guardSelection,
+          chooseCardSelection: this.chooseCardSelection,
           interceptSelection: this.interceptSelection,
           stagedShield: stagedGuard.stagedShield,
           stagedHasPG: stagedGuard.stagedHasPG,
@@ -3194,8 +3348,8 @@ export class MinimalVanguardApp {
             this.render();
           }
         },
-        onCardHover: (cId) => {
-          if (!this.isMobilePortrait()) this.updateInspector(cId);
+        onCardHover: () => {
+          // Hold-to-inspect only: do not auto-show card skills on hover
         },
         onCardLongPress: (cId) => {
           this.isLongPressInspecting = true;
