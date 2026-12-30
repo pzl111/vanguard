@@ -2554,7 +2554,7 @@ export class MinimalVanguardApp {
           prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
           prompt.triggerType === 'HEAL' &&
           prompt.playerId === viewing;
-        if (!is3DHealPrompt) {
+        if (!is3DHealPrompt && this.cameraPan === 'CENTER') {
           const gcLabel = document.createElement('div');
           gcLabel.className = `vz-gc-phase ${phaseTone}`;
           gcLabel.textContent = phaseText;

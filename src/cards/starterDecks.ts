@@ -1885,6 +1885,8 @@ export interface DeckPreset {
   id: string;
   name: string;
   clan: string;
+  coverCardId: string;
+  subtitle: string;
   getDeck: () => { starter: string; deck: string[] };
 }
 
@@ -1960,30 +1962,40 @@ export const DECK_PRESETS: DeckPreset[] = [
     id: 'rp_default',
     name: 'Default Royal Paladin',
     clan: 'Royal Paladin',
+    coverCardId: 'rp_g3_alfred_breakride',
+    subtitle: 'King of Knights, Alfred • Blaster Blade',
     getDeck: getRoyalPaladinStarterDeck,
   },
   {
     id: 'rp_soul_saver',
-    name: 'Barcgal & Soul Saver (RP)',
+    name: 'Barcgal & Soul Saver',
     clan: 'Royal Paladin',
+    coverCardId: 'rp_g3_soul_saver',
+    subtitle: 'Soul Saver Dragon • Superior Ride',
     getDeck: getSoulSaverPaladinDeck,
   },
   {
     id: 'kg_default',
     name: 'Default Kagero',
     clan: 'Kagero',
+    coverCardId: 'kg_g3_the_end',
+    subtitle: 'Dragonic Overlord the End • Crossride',
     getDeck: getKageroStarterDeck,
   },
   {
     id: 'kg_amber',
-    name: 'Amber Dragon Chain (KG)',
+    name: 'Amber Dragon Chain',
     clan: 'Kagero',
+    coverCardId: 'kg_g3_amber_eclipse',
+    subtitle: 'Amber Dragon, Eclipse • Ride Chain',
     getDeck: getAmberDragonKageroDeck,
   },
   {
     id: 'kg_blazing_flare',
-    name: 'Blazing Flare & Waterfall (KG)',
+    name: 'Blazing Flare & Waterfall',
     clan: 'Kagero',
+    coverCardId: 'kg_g3_blazing_flare',
+    subtitle: 'Blazing Flare Dragon • Dragonic Waterfall',
     getDeck: getBlazingFlareKageroDeck,
   },
 ];

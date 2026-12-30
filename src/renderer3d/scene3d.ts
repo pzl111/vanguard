@@ -1088,10 +1088,7 @@ export class Vanguard3DScene {
       const isTopOwner = inst.ownerId !== viewing;
       const isBuriedUnderCard =
         inst.zone === 'SOUL' ||
-        (inst.zone === 'DROP' && ownerState.drop[ownerState.drop.length - 1] !== id) ||
-        (inst.zone === 'DAMAGE' &&
-          !(isHealDamagePrompt && inst.ownerId === viewing) &&
-          ownerState.damage[ownerState.damage.length - 1] !== id);
+        (inst.zone === 'DROP' && ownerState.drop[ownerState.drop.length - 1] !== id);
       const isMyGuardStep =
         state.prompt?.type === 'GUARD_ACTION' &&
         state.prompt.playerId === inst.ownerId &&

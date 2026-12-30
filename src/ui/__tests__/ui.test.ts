@@ -339,14 +339,18 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     barcgalFvBtn.click();
     expect(startBtn().disabled).toBe(false);
 
-    // Click Done to return to minimal lobby, then switch Player 2 preset to Amber Dragon Chain
+    // Click Done to return to minimal lobby, then open P2's visual Preset Picker and select Amber Dragon Chain
     findButton(root, 'Done')!.click();
     expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
-    const p2Preset = root.querySelector<HTMLSelectElement>(
-      '.db-lobby-player[data-player-card="P2"] .db-preset-select'
-    )!;
-    p2Preset.value = 'kg_amber';
-    p2Preset.dispatchEvent(new Event('change'));
+    const p2PresetBtn = root.querySelector<HTMLButtonElement>('button[data-preset-player="P2"]')!;
+    expect(p2PresetBtn).toBeTruthy();
+    p2PresetBtn.click();
+    expect(root.querySelector('.deck-builder-overlay.is-presets')).toBeTruthy();
+    const amberCard = root.querySelector<HTMLElement>('.db-preset-card[data-preset-id="kg_amber"]')!;
+    expect(amberCard.querySelector('img')?.getAttribute('src')).toContain('kg_g3_amber_eclipse');
+    const selectAmberBtn = amberCard.querySelector<HTMLButtonElement>('button[data-select-preset="kg_amber"]')!;
+    selectAmberBtn.click();
+    expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
     expect(startBtn().disabled).toBe(false);
 
     // Click Start Game -> closes Deck Builder & starts match with Barcgal (P1) and Amber Dragon, Dawn (P2)!
