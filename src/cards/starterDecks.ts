@@ -1957,6 +1957,119 @@ export function getBlazingFlareKageroDeck(): { starter: string; deck: string[] }
   };
 }
 
+export function getBlasterBladeRushDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'rp_g0_starter', // Wingal Brave
+    deck: [
+      ...repeat('rp_g0_epona', 4), // 4 Crit
+      ...repeat('rp_g0_stand', 4), // 4 Alabaster Owl (Crit)
+      ...repeat('rp_g0_draw', 4), // 4 Margal (Draw)
+      ...repeat('rp_g0_heal', 4), // 4 Heal
+      ...repeat('rp_g1_pg', 4), // 4 Iseult
+      ...repeat('rp_g1_wingal', 4), // 4 Wingal
+      ...repeat('rp_g1_attacker', 4), // 4 Kay
+      ...repeat('rp_g1_dream_painter', 2), // 2 Dream Painter
+      ...repeat('rp_g2_blaster_blade', 4), // 4 Blaster Blade
+      ...repeat('rp_g2_star_call', 4), // 4 Star Call Trumpeter
+      ...repeat('rp_g2_bedivere', 3), // 3 Bedivere
+      ...repeat('rp_g3_alfred_early', 4), // 4 Alfred Early
+      ...repeat('rp_g3_alfred_breakride', 4), // 4 King of Knights, Alfred
+    ],
+  };
+}
+
+export function getPalamedesHighGradeDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 10 G2 + 9 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'rp_g0_barcgal', // Barcgal
+    deck: [
+      ...repeat('rp_g0_llew', 4), // 4 Crit
+      ...repeat('rp_g0_epona', 4), // 4 Crit
+      ...repeat('rp_g0_crit', 2), // 2 Flogal (Stand)
+      ...repeat('rp_g0_govannon', 2), // 2 Govannon (Draw)
+      ...repeat('rp_g0_heal', 4), // 4 Heal
+      ...repeat('rp_g1_pg', 4), // 4 Iseult
+      ...repeat('rp_g1_toypugal', 4), // 4 Toypugal
+      ...repeat('rp_g1_vanilla', 4), // 4 Marron
+      ...repeat('rp_g1_lien', 2), // 2 Lien
+      ...repeat('rp_g2_akane', 4), // 4 High Dog Breeder, Akane
+      ...repeat('rp_g2_blaster_blade', 3), // 3 Blaster Blade
+      ...repeat('rp_g2_gordon', 3), // 3 Gordon
+      ...repeat('rp_g3_palamedes', 4), // 4 Palamedes
+      ...repeat('rp_g3_alfred_breakride', 3), // 3 King of Knights, Alfred
+      ...repeat('rp_g3_bors', 2), // 2 Bors
+    ],
+  };
+}
+
+export function getGancelotCritStrikeDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'rp_g0_starter', // Wingal Brave
+    deck: [
+      ...repeat('rp_g0_epona', 4), // 4 Crit
+      ...repeat('rp_g0_stand', 4), // 4 Alabaster Owl (Crit)
+      ...repeat('rp_g0_draw', 4), // 4 Margal (Draw)
+      ...repeat('rp_g0_heal', 4), // 4 Heal
+      ...repeat('rp_g1_pg', 4), // 4 Iseult
+      ...repeat('rp_g1_dream_painter', 4), // 4 Dream Painter
+      ...repeat('rp_g1_pegasus', 3), // 3 Young Pegasus Knight
+      ...repeat('rp_g1_pongal', 3), // 3 Pongal
+      ...repeat('rp_g2_blaster_blade', 4), // 4 Blaster Blade
+      ...repeat('rp_g2_star_call', 4), // 4 Star Call Trumpeter
+      ...repeat('rp_g2_vanilla', 3), // 3 Gallatin
+      ...repeat('rp_g3_gancelot_lb4', 4), // 4 Solitary Knight, Gancelot
+      ...repeat('rp_g3_soul_saver', 4), // 4 Soul Saver Dragon
+    ],
+  };
+}
+
+export function getVortexMegablastDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'kg_g0_starter', // Conroe
+    deck: [
+      ...repeat('kg_g0_rakshasa', 4), // 4 Rakshasa (Crit)
+      ...repeat('kg_g0_crit', 4), // 4 Tahr (Crit)
+      ...repeat('kg_g0_draw', 4), // 4 Gattling Claw (Draw)
+      ...repeat('kg_g0_heal', 4), // 4 Genjo (Heal)
+      ...repeat('kg_g1_pg', 4), // 4 Barri
+      ...repeat('kg_g1_kimnara', 4), // 4 Kimnara
+      ...repeat('kg_g1_vanilla', 4), // 4 Bahr
+      ...repeat('kg_g1_aermo', 2), // 2 Aermo
+      ...repeat('kg_g2_bellicosity', 4), // 4 Bellicosity Dragon
+      ...repeat('kg_g2_berserk', 4), // 4 Berserk Dragon
+      ...repeat('kg_g2_berger', 3), // 3 Berger
+      ...repeat('kg_g3_vortex', 4), // 4 Vortex Dragon
+      ...repeat('kg_g3_executioner', 4), // 4 Dragonic Executioner
+    ],
+  };
+}
+
+export function getOverlordBurningHornDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'kg_g0_starter', // Conroe
+    deck: [
+      ...repeat('kg_g0_crit', 4), // 4 Tahr (Crit)
+      ...repeat('kg_g0_rakshasa', 4), // 4 Rakshasa (Crit)
+      ...repeat('kg_g0_monica', 4), // 4 Monica (Draw)
+      ...repeat('kg_g0_heal', 4), // 4 Genjo (Heal)
+      ...repeat('kg_g1_pg', 4), // 4 Barri
+      ...repeat('kg_g1_raopia', 4), // 4 Raopia
+      ...repeat('kg_g1_heatnail', 3), // 3 Heatnail Salamander
+      ...repeat('kg_g1_gojo', 3), // 3 Gojo
+      ...repeat('kg_g2_burning_horn', 4), // 4 Burning Horn Dragon
+      ...repeat('kg_g2_berserk', 4), // 4 Berserk Dragon
+      ...repeat('kg_g2_vanilla', 3), // 3 Nehalem
+      ...repeat('kg_g3_overlord', 4), // 4 Dragonic Overlord
+      ...repeat('kg_g3_dual_axe', 2), // 2 Dual Axe Archdragon
+      ...repeat('kg_g3_the_end', 2), // 2 Dragonic Overlord the End
+    ],
+  };
+}
+
 export const DECK_PRESETS: DeckPreset[] = [
   {
     id: 'rp_default',
@@ -1973,6 +2086,30 @@ export const DECK_PRESETS: DeckPreset[] = [
     coverCardId: 'rp_g3_soul_saver',
     subtitle: 'Soul Saver Dragon • Superior Ride',
     getDeck: getSoulSaverPaladinDeck,
+  },
+  {
+    id: 'rp_blaster_rush',
+    name: 'Blaster Blade Rush',
+    clan: 'Royal Paladin',
+    coverCardId: 'rp_g3_alfred_early',
+    subtitle: 'Alfred Early • Star Call & Wingal',
+    getDeck: getBlasterBladeRushDeck,
+  },
+  {
+    id: 'rp_palamedes',
+    name: 'Palamedes High-Grade',
+    clan: 'Royal Paladin',
+    coverCardId: 'rp_g3_palamedes',
+    subtitle: 'Palamedes • Toypugal & Akane',
+    getDeck: getPalamedesHighGradeDeck,
+  },
+  {
+    id: 'rp_gancelot',
+    name: 'Gancelot Critical Strike',
+    clan: 'Royal Paladin',
+    coverCardId: 'rp_g3_gancelot_lb4',
+    subtitle: 'Solitary Knight, Gancelot • Soul Combo',
+    getDeck: getGancelotCritStrikeDeck,
   },
   {
     id: 'kg_default',
@@ -1997,5 +2134,21 @@ export const DECK_PRESETS: DeckPreset[] = [
     coverCardId: 'kg_g3_blazing_flare',
     subtitle: 'Blazing Flare Dragon • Dragonic Waterfall',
     getDeck: getBlazingFlareKageroDeck,
+  },
+  {
+    id: 'kg_vortex',
+    name: 'Vortex Megablast',
+    clan: 'Kagero',
+    coverCardId: 'kg_g3_vortex',
+    subtitle: 'Vortex Dragon • Soul & Mass Retire',
+    getDeck: getVortexMegablastDeck,
+  },
+  {
+    id: 'kg_overlord_horn',
+    name: 'Overlord & Burning Horn',
+    clan: 'Kagero',
+    coverCardId: 'kg_g3_overlord',
+    subtitle: 'Dragonic Overlord • Burning Horn & Raopia',
+    getDeck: getOverlordBurningHornDeck,
   },
 ];

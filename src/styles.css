@@ -4989,3 +4989,7 @@ body {
     background: linear-gradient(90deg, transparent, rgba(253, 224, 71, 0.45), transparent);
   }
 }
+
+.db-preset-card {
+  flex-shrink: 0;
+}
