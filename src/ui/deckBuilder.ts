@@ -7,6 +7,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
+import { playMenuClickSound } from './sound.ts';
 
 export interface DeckBuilderOptions {
   p1Deck: DeckConfig;
@@ -116,6 +117,13 @@ export class DeckBuilderOverlay {
     this.vsBot = options.vsBot;
     this.el = document.createElement('div');
     this.el.className = 'deck-builder-overlay';
+    this.el.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      const btn = target?.closest('button');
+      if (btn && !btn.disabled) {
+        playMenuClickSound();
+      }
+    });
     this.render();
   }
 
@@ -235,8 +243,7 @@ export class DeckBuilderOverlay {
     const head = document.createElement('div');
     head.className = 'db-lobby-head';
     head.innerHTML = `
-      <img class="db-lobby-logo" src="icons/vg_logo.png" alt="Cardfight!! Vanguard" />
-      <h1 class="db-lobby-title">Select Decks</h1>
+      <img class="db-lobby-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
     `;
     card.appendChild(head);
 

@@ -29,12 +29,22 @@ import {
   Vanguard3DScene,
   ViewTuning,
 } from '../renderer3d/scene3d.ts';
+import { preloadAllGameAssets } from './assetPreloader.ts';
 import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
 import {
+  playAttackSound,
   playCallSound,
   playCardMoveSound,
   playCardRotateSound,
+  playFinalTurnMusic,
+  playLobbyMusic,
+  playMenuClickSound,
   playTriggerSound,
+  preloadLobbyMusic,
+  returnToNormalBattleMusic,
+  startBattleMusic,
+  stopBattleMusic,
+  stopLobbyMusic,
 } from './sound.ts';
 
 export interface AppOptions {
@@ -95,11 +105,15 @@ export class MinimalVanguardApp {
   private startupScreen = document.querySelector<HTMLButtonElement>('#startup-screen');
   private startupStartedAt = 0;
   private startupReadyTimer: number | null = null;
+  private startupSceneReady = false;
+  private startupAssetsReady = false;
   private p1Deck: DeckConfig = getRoyalPaladinStarterDeck();
   private p2Deck: DeckConfig = getKageroStarterDeck();
   private deckBuilder: DeckBuilderOverlay | null = null;
   private isDeckSetupOpen = false;
   private cameraPan: CameraPanMode = 'CENTER';
+  private finalTurnPlayer: PlayerId | null = null;
+  private finalTurnTurnNumber: number | null = null;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
@@ -152,8 +166,9 @@ export class MinimalVanguardApp {
     if (!options.skipDeckSetup) {
       this.openDeckBuilder(false);
     }
+    this.startAssetPreload();
     if (this.viewMode === '2D') {
-      requestAnimationFrame(() => this.markStartupReady());
+      requestAnimationFrame(() => this.markSceneReady());
     }
   }
 
@@ -179,23 +194,57 @@ export class MinimalVanguardApp {
           this.scene3d = null;
         }
         this.newGame();
+        startBattleMusic();
       },
       onCancel: allowCancel
         ? () => {
             this.closeDeckBuilder();
+            startBattleMusic();
             this.scheduleBotIfNeeded();
           }
         : undefined,
     });
     this.root.appendChild(this.deckBuilder.getElement());
+    const startupDismissed =
+      !this.startupScreen ||
+      !this.startupScreen.isConnected ||
+      this.startupScreen.classList.contains('is-dismissed');
+    if (startupDismissed) {
+      stopBattleMusic();
+      playLobbyMusic();
+    }
   }
 
   private closeDeckBuilder(): void {
     this.isDeckSetupOpen = false;
+    stopLobbyMusic();
     if (this.deckBuilder) {
       this.deckBuilder.getElement().remove();
       this.deckBuilder = null;
     }
+  }
+
+  private startAssetPreload(): void {
+    preloadLobbyMusic();
+    const status = this.startupScreen?.querySelector('#startup-status');
+    void preloadAllGameAssets((loaded, total) => {
+      if (status && total > 0 && !this.startupAssetsReady) {
+        status.textContent = `Loading assets (${loaded} / ${total})`;
+      }
+    }).finally(() => {
+      this.startupAssetsReady = true;
+      this.tryFinishStartup();
+    });
+  }
+
+  private markSceneReady(): void {
+    this.startupSceneReady = true;
+    this.tryFinishStartup();
+  }
+
+  private tryFinishStartup(): void {
+    if (!this.startupSceneReady || !this.startupAssetsReady) return;
+    this.markStartupReady();
   }
 
   private markStartupReady(): void {
@@ -217,7 +266,7 @@ export class MinimalVanguardApp {
       const action = screen.querySelector<HTMLElement>('#startup-action');
       if (!title || !status || !spinner || !action) return;
 
-      title.textContent = 'The arena is ready';
+      title.setAttribute('hidden', '');
       status.setAttribute('hidden', '');
       spinner.hidden = true;
       action.hidden = false;
@@ -234,6 +283,12 @@ export class MinimalVanguardApp {
     screen.disabled = true;
     screen.setAttribute('aria-hidden', 'true');
     screen.classList.add('is-dismissed');
+    playMenuClickSound();
+    if (this.isDeckSetupOpen) {
+      playLobbyMusic();
+    } else {
+      startBattleMusic();
+    }
     window.setTimeout(() => screen.remove(), 400);
   };
 
@@ -274,6 +329,8 @@ export class MinimalVanguardApp {
     this.undoStack = [];
     this.redoStack = [];
     this.cameraPan = 'CENTER';
+    this.finalTurnPlayer = null;
+    this.finalTurnTurnNumber = null;
     this.scene3d?.setCameraPan('CENTER');
     this.clearSelections();
     this.render(true);
@@ -964,6 +1021,9 @@ export class MinimalVanguardApp {
       this.lastError = null;
       this.state = res.state;
       this.clearSelections();
+      if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
+        playAttackSound();
+      }
       const skipOwnAbilityBanner =
         input.type === 'RESPOND_PROMPT' && input.accept === true;
       const hasRideEvent = res.events.some((e) => e.type === 'CARD_RODE');
@@ -1743,9 +1803,7 @@ export class MinimalVanguardApp {
     const selfDmg = document.createElement('div');
     selfDmg.className = `vz-self-plate ${this.state.activePlayer === viewing ? 'is-active' : ''}`;
     selfDmg.innerHTML = `
-      <div class="vz-plate-top">
-        <span class="vz-plate-name">${selfPlayer.name}</span>
-      </div>
+      <div class="vz-dmg-label azure">${selfPlayer.name}</div>
       <div class="vz-dmg-pips">${this.renderDamagePipsHtml(viewing)}</div>
     `;
 
@@ -2353,6 +2411,17 @@ export class MinimalVanguardApp {
       } else {
         guideText = 'Select a card in your hand to Ride onto your Vanguard';
         guideAccent = true;
+      }
+
+      if (this.finalTurnTurnNumber !== this.state.turnNumber) {
+        dock.appendChild(
+          this.makeBtn('Final Turn', 'crimson', () => {
+            this.finalTurnTurnNumber = this.state.turnNumber;
+            this.finalTurnPlayer = viewing;
+            playFinalTurnMusic();
+            this.render(false);
+          })
+        );
       }
 
       dock.appendChild(
@@ -2995,6 +3064,18 @@ export class MinimalVanguardApp {
   }
 
   private render(forceRebuild = false): void {
+    if (
+      this.finalTurnPlayer !== null &&
+      (this.state.activePlayer !== this.finalTurnPlayer ||
+        this.state.turnNumber !== this.finalTurnTurnNumber)
+    ) {
+      this.finalTurnPlayer = null;
+      this.finalTurnTurnNumber = null;
+      if (!this.isDeckSetupOpen && this.state.phase !== 'GAME_OVER') {
+        returnToNormalBattleMusic();
+      }
+    }
+
     const viewing = this.getViewingPlayer();
     const opp = opponentOf(viewing);
 
@@ -3069,7 +3150,7 @@ export class MinimalVanguardApp {
 
     if (this.viewMode === '3D' && this.canvasHost) {
       this.scene3d = new Vanguard3DScene(this.canvasHost, {
-        onReady: () => this.markStartupReady(),
+        onReady: () => this.markSceneReady(),
         onCircleClick: (pid, cid, isTop) => {
           if (!this.isBotTurn()) this.onCircleClick(pid, cid, isTop);
         },

@@ -30,35 +30,21 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: 'MatrixSmallCaps';
-  src: url('/fonts/Matrix Regular Small Caps_0.ttf') format('truetype');
-  font-weight: 400 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
-  --bg: #050812;
-  --glass: rgba(8, 13, 26, 0.86);
-  --glass-strong: rgba(7, 11, 22, 0.95);
-  --border-glow: rgba(56, 189, 248, 0.42);
+  --bg: #060a14;
+  --glass: rgba(10, 16, 30, 0.78);
+  --glass-strong: rgba(10, 16, 30, 0.92);
+  --border-glow: rgba(56, 189, 248, 0.38);
   --gold: #f5b942;
   --gold-bright: #fde047;
   --cyan: #38bdf8;
   --crimson: #ef4444;
   --emerald: #22c55e;
-  --steel: rgba(203, 213, 225, 0.42);
-  --steel-dim: rgba(148, 163, 184, 0.24);
   --text: #f1f5f9;
   --muted: #94a3b8;
-  --font-crest: 'MatrixSmallCaps', 'VeraHumana', serif;
   --font-display: 'VeraHumana', sans-serif;
   --font-ui: 'VeraHumana', sans-serif;
   --font-num: 'VeraHumana', sans-serif;
-  --rune-vc: url('/mat/vc_circle_rune.png');
-  --rune-rg: url('/mat/rg_circle_rune.png');
-  --rune-deck: url('/mat/deck_zone.jpg');
 }
 
 * {
@@ -124,51 +110,27 @@ body {
   border: 0;
   color: var(--text);
   background:
-    radial-gradient(circle at 50% 48%, rgba(36, 14, 30, 0.65) 0%, rgba(7, 13, 28, 0.94) 55%, #03050c 100%),
-    #03050c;
+    radial-gradient(ellipse at 50% 42%, rgba(23, 55, 96, 0.62), transparent 58%),
+    radial-gradient(ellipse at 50% 110%, rgba(7, 17, 35, 0.96), transparent 65%),
+    #050811;
   font: inherit;
   text-align: center;
   cursor: progress;
-  overflow: hidden;
   opacity: 1;
-  transition: opacity 420ms ease, visibility 420ms ease;
+  transition: opacity 380ms ease, visibility 380ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .startup-screen::before {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(245, 185, 66, 0.08), transparent 46%),
-    radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.07), transparent 68%);
+  background-image:
+    linear-gradient(rgba(120, 166, 215, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 166, 215, 0.035) 1px, transparent 1px);
+  background-size: 42px 42px;
   content: '';
+  mask-image: radial-gradient(ellipse at center, black, transparent 76%);
   pointer-events: none;
-}
-
-.startup-rune {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  pointer-events: none;
-}
-
-.startup-rune-outer {
-  width: min(112vmin, 860px);
-  height: min(112vmin, 860px);
-  margin: calc(min(112vmin, 860px) / -2) 0 0 calc(min(112vmin, 860px) / -2);
-  background-image: var(--rune-vc);
-  opacity: 0.28;
-  filter: hue-rotate(192deg) saturate(1.2) brightness(1.05);
-  animation: runeSpinSlow 58s linear infinite;
-}
-
-.startup-screen.is-ready .startup-rune-outer {
-  opacity: 0.36;
-  filter: hue-rotate(36deg) saturate(1.35) brightness(1.25);
-  transition: opacity 0.6s ease, filter 0.6s ease;
 }
 
 .startup-screen:disabled {
@@ -187,150 +149,86 @@ body {
 
 .startup-card {
   position: relative;
-  z-index: 2;
   display: flex;
-  width: min(100%, 440px);
+  width: min(100%, 430px);
   flex-direction: column;
   align-items: center;
-  padding: 24px 20px;
-  border: none;
-  background: transparent;
-  clip-path: none;
-  box-shadow: none;
+  padding: 38px 28px 34px;
+  border: 1px solid rgba(148, 193, 237, 0.2);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(15, 27, 49, 0.9), rgba(7, 13, 26, 0.8));
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.42),
+    inset 0 1px rgba(255, 255, 255, 0.06),
+    0 0 40px rgba(56, 189, 248, 0.08);
   pointer-events: none;
 }
 
-.startup-card::before,
-.startup-card::after {
-  display: none;
-}
-
 .startup-mark {
-  position: relative;
   display: grid;
-  width: min(100%, 360px);
+  width: 76px;
+  height: 76px;
   place-items: center;
-  margin-bottom: 18px;
-}
-
-.startup-mark-rune {
-  display: none;
-}
-
-.startup-logo {
-  position: relative;
-  z-index: 2;
-  display: block;
-  width: min(82vw, 310px);
-  height: auto;
-  filter:
-    drop-shadow(0 0 18px rgba(239, 68, 68, 0.36))
-    drop-shadow(0 8px 22px rgba(0, 0, 0, 0.85));
+  margin-bottom: 24px;
+  border: 1px solid rgba(245, 185, 66, 0.72);
+  border-radius: 50%;
+  color: #ffe09a;
+  background: radial-gradient(circle, rgba(245, 185, 66, 0.19), rgba(245, 185, 66, 0.025) 70%);
+  box-shadow: 0 0 36px rgba(245, 185, 66, 0.17), inset 0 0 22px rgba(245, 185, 66, 0.1);
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 1;
 }
 
 .startup-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  color: #93c5fd;
-  font-family: var(--font-crest);
-  font-size: 13px;
+  margin-bottom: 12px;
+  color: #8bcdf3;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.28em;
-}
-
-.startup-eyebrow::before,
-.startup-eyebrow::after {
-  content: '';
-  width: 24px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(147, 197, 253, 0.85));
-}
-
-.startup-eyebrow::after {
-  background: linear-gradient(270deg, transparent, rgba(147, 197, 253, 0.85));
+  letter-spacing: 0.24em;
 }
 
 .startup-title {
   color: #f8fafc;
-  font-family: var(--font-crest);
-  font-size: clamp(28px, 7.2vw, 38px);
-  letter-spacing: 0.06em;
-  line-height: 1.08;
-  text-shadow: 0 2px 18px rgba(56, 189, 248, 0.35);
+  font-family: var(--font-display);
+  font-size: clamp(27px, 7vw, 36px);
+  letter-spacing: 0.025em;
+  line-height: 1.1;
+  text-shadow: 0 0 24px rgba(125, 211, 252, 0.22);
 }
 
 .startup-status {
-  margin-top: 10px;
-  color: #94a3b8;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin-top: 12px;
+  color: #9eafc5;
+  font-size: 14px;
 }
 
 .startup-spinner {
-  width: 56px;
-  height: 56px;
-  margin-top: 24px;
-  border: none;
-  border-radius: 0;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(1.3) brightness(1.3);
-  animation: startupSpin 2.6s linear infinite;
+  width: 34px;
+  height: 34px;
+  margin-top: 30px;
+  border: 3px solid rgba(125, 211, 252, 0.17);
+  border-top-color: #7dd3fc;
+  border-radius: 50%;
+  animation: startupSpin 850ms linear infinite;
 }
 
 .startup-action {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  margin-top: 24px;
-  padding: 14px 36px;
-  border: none;
-  border-radius: 0;
-  color: #fef3c7;
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
-  box-shadow: 0 0 28px rgba(245, 185, 66, 0.28);
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 800;
+  margin-top: 26px;
+  padding: 13px 22px;
+  border: 1px solid rgba(245, 185, 66, 0.7);
+  border-radius: 999px;
+  color: #ffe5ad;
+  background: linear-gradient(180deg, rgba(245, 185, 66, 0.16), rgba(245, 185, 66, 0.06));
+  box-shadow: 0 0 26px rgba(245, 185, 66, 0.12);
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
-}
-
-.startup-action::after {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  z-index: -2;
-  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center -5px / 9px 9px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center calc(100% + 5px) / 9px 9px no-repeat,
-    radial-gradient(ellipse at 50% 50%, rgba(168, 92, 18, 0.92) 0%, rgba(44, 18, 8, 0.96) 76%, rgba(24, 10, 6, 0.98) 100%);
-  pointer-events: none;
-}
-
-.startup-action::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 140px;
-  height: 140px;
-  margin: -70px 0 0 -70px;
-  background: var(--rune-vc) center / contain no-repeat;
-  filter: hue-rotate(38deg) saturate(1.45) brightness(1.35);
-  opacity: 0.34;
-  pointer-events: none;
-  animation: runeSpinSlow 24s linear infinite;
 }
 
 .startup-screen.is-ready .startup-action {
-  animation: startupPulse 2s ease-in-out infinite;
+  animation: startupPulse 1.8s ease-in-out infinite;
 }
 
 .startup-screen [hidden] {
@@ -342,26 +240,11 @@ body {
 }
 
 @keyframes startupPulse {
-  50% {
-    box-shadow: 0 0 38px rgba(245, 185, 66, 0.52);
-    filter: brightness(1.16);
-  }
-}
-
-@keyframes runeSpinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes runeSpinReverse {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
+  50% { box-shadow: 0 0 32px rgba(245, 185, 66, 0.26); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .startup-spinner,
-  .startup-rune-outer,
-  .startup-mark-rune,
   .startup-screen.is-ready .startup-action {
     animation: none;
   }
@@ -667,7 +550,6 @@ body {
 .util-pill:hover {
   border-color: var(--cyan);
   color: #ffffff;
-  background: rgba(30, 41, 59, 0.9);
 }
 
 .util-pill.active {
@@ -1693,15 +1575,15 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 225%;
+  width: 120%;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%) scale(0.35) rotate(-35deg);
-  background: var(--rune-vc) center / contain no-repeat;
-  filter: hue-rotate(36deg) saturate(1.45) brightness(1.4);
+  transform: translate(-50%, -50%) scale(0.4);
+  border-radius: 50%;
+  border: 3px solid rgba(253, 224, 71, 0.85);
+  box-shadow: 0 0 26px rgba(245, 185, 66, 0.7), inset 0 0 20px rgba(245, 185, 66, 0.5);
   opacity: 0;
   pointer-events: none;
-  z-index: -1;
-  animation: rideRing 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+  animation: rideRing 0.55s ease-out 0.48s both;
 }
 .ride-streak {
   position: absolute;
@@ -1780,9 +1662,8 @@ body {
   100% { filter: brightness(1) saturate(1); }
 }
 @keyframes rideRing {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(-35deg); }
-  35% { opacity: 0.95; }
-  100% { opacity: 0.15; transform: translate(-50%, -50%) scale(1.25) rotate(28deg); }
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
 }
 @keyframes rideStreak {
   from { left: -60%; }
@@ -3654,7 +3535,6 @@ body {
 
 .db-qty-btn:hover:not(:disabled) {
   border-color: var(--cyan);
-  background: rgba(14, 116, 144, 0.4);
 }
 
 .db-qty-btn:disabled {
@@ -4309,7 +4189,6 @@ body {
 }
 
 .cam-side-btn:hover {
-  background: rgba(14, 30, 62, 0.9);
   border-color: rgba(56, 189, 248, 0.75);
   color: #fff;
 }
@@ -4514,7 +4393,6 @@ body {
 }
 
 .db-btn.accent-outline:hover:not(:disabled) {
-  background: rgba(56, 189, 248, 0.28);
   border-color: #38bdf8;
   color: #fff;
 }
@@ -5092,6 +4970,7 @@ body {
   border-radius: 0;
   box-shadow: none;
   padding: 12px 6px;
+  overflow: visible;
 }
 
 .db-vs-divider {
@@ -5128,6 +5007,7 @@ body {
 
 .db-preset-card {
   flex-shrink: 0;
+  overflow: visible;
 }
 
 /* Shadow Paladin Clan Accent */
@@ -5144,618 +5024,1383 @@ body {
 }
 
 /* ==========================================
-   RUNIC VANGUARD UI SYSTEM
-   Replaces generic glass/pill SaaS styling with
-   forged obsidian-metallic frames & magic circles
+   3A HOLOGRAPHIC CHAMFER — OUTLINE-ONLY BUTTONS
    ========================================== */
-
-/* --- Top-Center Phase Track, Guide Banner & Toast --- */
-.phase-track {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(10, 18, 36, 0.94) 0%, rgba(5, 9, 20, 0.96) 100%);
-  border: 1px solid rgba(203, 213, 225, 0.32);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+@keyframes borderStreakTrack {
+  0% {
+    background-position:
+      -56px 0,
+      100% -32px,
+      calc(100% + 56px) 100%,
+      0 calc(100% + 32px);
+  }
+  38% {
+    background-position:
+      calc(100% + 56px) 0,
+      100% -32px,
+      calc(100% + 56px) 100%,
+      0 calc(100% + 32px);
+  }
+  50% {
+    background-position:
+      calc(100% + 56px) 0,
+      100% calc(100% + 32px),
+      calc(100% + 56px) 100%,
+      0 calc(100% + 32px);
+  }
+  88% {
+    background-position:
+      calc(100% + 56px) 0,
+      100% calc(100% + 32px),
+      -56px 100%,
+      0 calc(100% + 32px);
+  }
+  100% {
+    background-position:
+      calc(100% + 56px) 0,
+      100% calc(100% + 32px),
+      -56px 100%,
+      0 -32px;
+  }
 }
 
-.phase-track::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 240px;
-  height: 240px;
-  margin: -120px 0 0 -120px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.16;
-  filter: hue-rotate(35deg) saturate(1.2);
-  pointer-events: none;
+@keyframes sideTabStreak {
+  0% {
+    background-position: 0 -36px;
+  }
+  100% {
+    background-position: 0 calc(100% + 36px);
+  }
 }
 
-.turn-chip {
-  font-family: var(--font-crest);
-  letter-spacing: 0.14em;
-}
-
-.phase-step {
-  font-family: var(--font-crest);
-  letter-spacing: 0.14em;
-  border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-}
-
-.guide-banner {
-  position: relative;
-  overflow: hidden;
-  padding: 9px 30px;
-  border-radius: 0;
-  border: none;
-  background: linear-gradient(180deg, rgba(11, 18, 36, 0.92) 0%, rgba(5, 9, 20, 0.95) 100%);
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(148, 163, 184, 0.45),
-    inset 0 -1.5px 0 rgba(148, 163, 184, 0.35),
-    0 8px 24px rgba(0, 0, 0, 0.65);
-  font-size: 15px;
-  letter-spacing: 0.04em;
-}
-
-.guide-banner::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 220px;
-  height: 220px;
-  margin: -110px 0 0 -110px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.16;
-  filter: hue-rotate(38deg) saturate(1.25);
-  pointer-events: none;
-}
-
-.guide-banner.accent {
-  box-shadow:
-    inset 0 1.5px 0 rgba(253, 224, 71, 0.85),
-    inset 0 -1.5px 0 rgba(245, 158, 11, 0.8),
-    0 0 22px rgba(245, 185, 66, 0.24),
-    0 8px 24px rgba(0, 0, 0, 0.68);
-  color: #fef08a;
-}
-
-.guide-banner.accent::before {
-  background-image: var(--rune-vc);
-  filter: hue-rotate(38deg) saturate(1.35) brightness(1.2);
-  opacity: 0.22;
-}
-
-.toast-error {
-  position: relative;
-  overflow: hidden;
-  border-radius: 0;
-  border: none;
-  padding: 8px 26px;
-  background: linear-gradient(180deg, rgba(127, 29, 29, 0.96) 0%, rgba(69, 10, 10, 0.98) 100%);
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(248, 113, 113, 0.9),
-    inset 0 -1.5px 0 rgba(239, 68, 68, 0.85),
-    0 8px 24px rgba(0, 0, 0, 0.65);
-}
-
-/* --- Clash Status Badge (Angular Combat Readout) --- */
-.clash-status {
-  position: relative;
-  overflow: hidden;
-  border-radius: 0;
-  padding: 7px 22px;
-  font-family: var(--font-crest);
-  letter-spacing: 0.1em;
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
-  background: linear-gradient(180deg, rgba(10, 16, 30, 0.96), rgba(4, 7, 16, 0.98));
-}
-
-.clash-status::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 140px;
-  height: 140px;
-  margin: -70px 0 0 -70px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.22;
-  pointer-events: none;
-}
-
-.clash-status.danger::before {
-  background-image: var(--rune-vc);
-  opacity: 0.28;
-}
-
-/* --- Corner Player Plates (Runic Armor Telemetry) --- */
-.player-plate {
-  overflow: hidden;
-  background: linear-gradient(160deg, rgba(12, 20, 40, 0.94) 0%, rgba(5, 9, 20, 0.96) 100%);
-  border: 1px solid rgba(203, 213, 225, 0.26);
-  border-left: 3px solid var(--cyan);
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-.player-plate::before {
-  content: '';
-  position: absolute;
-  right: -54px;
-  top: 50%;
-  width: 164px;
-  height: 164px;
-  margin-top: -82px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.2;
-  filter: hue-rotate(195deg) saturate(1.25) brightness(1.1);
-  pointer-events: none;
-  animation: runeSpinSlow 46s linear infinite;
-  transition: opacity 0.35s ease, filter 0.35s ease;
-}
-
-.player-plate.opponent::before {
-  filter: hue-rotate(0deg) saturate(1.25) brightness(1.1);
-}
-
-.player-plate.is-active::before {
-  opacity: 0.42;
-  filter: hue-rotate(195deg) saturate(1.45) brightness(1.3);
-}
-
-.player-plate.opponent.is-active::before {
-  opacity: 0.44;
-  filter: hue-rotate(6deg) saturate(1.45) brightness(1.3);
-}
-
-.player-plate > * {
-  position: relative;
-  z-index: 1;
-}
-
-.plate-name {
-  font-family: var(--font-crest);
-  font-size: 18px;
-  letter-spacing: 0.06em;
-}
-
-.dmg-pip {
-  border-radius: 0;
-  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
-  transform: none;
-}
-
-/* --- Top-Right Utility Bar (Runic Hex-Ribbon Tabs) --- */
-.util-pill {
-  position: relative;
-  overflow: hidden;
-  border-radius: 0;
-  border: none;
-  padding: 7px 18px;
-  background: linear-gradient(180deg, rgba(24, 36, 62, 0.62) 0%, rgba(7, 12, 26, 0.86) 100%);
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(203, 213, 225, 0.55),
-    inset 0 -1.5px 0 rgba(148, 163, 184, 0.45);
-  font-family: var(--font-ui);
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.util-pill::before {
-  content: '';
-  position: absolute;
-  inset: -12px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0;
-  filter: hue-rotate(36deg) brightness(1.3);
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.util-pill:hover::before,
-.util-pill.active::before {
-  opacity: 0.26;
-}
-
-.util-pill.active {
-  border-color: rgba(253, 224, 71, 0.85);
-  background: linear-gradient(180deg, rgba(146, 64, 14, 0.42) 0%, rgba(69, 26, 3, 0.65) 100%);
-}
-
-/* --- Action Dock & R3 Full-Bordered Centered Rune-Core Ribbon Blades --- */
+/* Action Dock (.vg-btn) — Outline-only 3A chamfer (including diagonal cuts) */
 .vg-btn {
-  isolation: isolate;
+  --btn-outline: rgba(34, 211, 238, 0.88);
+  position: relative;
   overflow: hidden;
   border: none;
-  font-family: var(--font-ui);
-  font-size: 15px;
-  font-weight: 800;
+  border-radius: 0;
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px),
+    linear-gradient(315deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px);
+  background-repeat: no-repeat;
+  background-size: 12px 12px, 12px 12px;
+  background-position: 0 0, 100% 100%;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   letter-spacing: 0.11em;
-  text-transform: uppercase;
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+  transition: none;
 }
 
-.vg-btn::after {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  z-index: -2;
-  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%);
-  pointer-events: none;
+.vg-btn:hover,
+.vg-btn:active {
+  transform: none;
+  filter: none;
+  background-color: rgba(4, 10, 20, 0.28);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
 }
 
-.vg-btn::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 112px;
-  height: 112px;
-  margin: -56px 0 0 -56px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.34;
-  pointer-events: none;
-  animation: runeSpinSlow 24s linear infinite;
-  transition: opacity 0.2s ease;
-}
-
-.vg-btn:hover::before {
-  opacity: 0.54;
+.vg-btn.gold,
+.vg-btn.cyan,
+.vg-btn.crimson,
+.vg-btn.ghost {
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px),
+    linear-gradient(315deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px);
+  background-repeat: no-repeat;
+  background-size: 12px 12px, 12px 12px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
 }
 
 .vg-btn.gold {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  color: #fef3c7;
-  box-shadow: 0 0 24px rgba(245, 185, 66, 0.32);
-}
-
-.vg-btn.gold::before {
-  filter: hue-rotate(38deg) saturate(1.45) brightness(1.35);
-}
-
-.vg-btn.gold::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center -5px / 9px 9px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center calc(100% + 5px) / 9px 9px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #9a5410 0%, #3a1608 75%, #1d0a04 100%);
+  --btn-outline: #fbbf24;
+  color: #fef08a;
 }
 
 .vg-btn.cyan {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  --btn-outline: #22d3ee;
   color: #e0f2fe;
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);
-}
-
-.vg-btn.cyan::before {
-  filter: hue-rotate(195deg) saturate(1.35) brightness(1.3);
-}
-
-.vg-btn.cyan::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center -5px / 9px 9px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center calc(100% + 5px) / 9px 9px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #0d4a82 0%, #091c40 75%, #050d22 100%);
 }
 
 .vg-btn.crimson {
-  background: linear-gradient(180deg, #fca5a5 0%, #dc2626 100%);
+  --btn-outline: #fb7185;
   color: #ffe4e6;
-  box-shadow: 0 0 22px rgba(239, 68, 68, 0.32);
-}
-
-.vg-btn.crimson::before {
-  filter: hue-rotate(0deg) saturate(1.4) brightness(1.3);
-}
-
-.vg-btn.crimson::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fca5a5'/%3E%3C/svg%3E") center -5px / 9px 9px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fca5a5'/%3E%3C/svg%3E") center calc(100% + 5px) / 9px 9px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #88131d 0%, #380910 75%, #1c0509 100%);
 }
 
 .vg-btn.ghost {
-  background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%);
-  color: #e2e8f0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  --btn-outline: rgba(148, 163, 184, 0.62);
+  color: #cbd5e1;
 }
 
-.vg-btn.ghost::before {
-  background-image: var(--rune-rg);
-  filter: hue-rotate(35deg) saturate(0.7) brightness(1.15);
-  opacity: 0.24;
+.vg-btn.ghost:hover {
+  --btn-outline: rgba(203, 213, 225, 0.9);
+  color: #f8fafc;
 }
 
-.vg-btn.ghost::after {
-  inset: 1.5px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23cbd5e1'/%3E%3C/svg%3E") center -5px / 8px 8px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23cbd5e1'/%3E%3C/svg%3E") center calc(100% + 5px) / 8px 8px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #1e293b 0%, #0d1426 75%, #070b16 100%);
-}
-
-.boost-toggle {
+/* Boost Toggle — Outline-only chamfer */
+.boost-toggle,
+.mobile-portrait .action-dock .boost-toggle {
+  --btn-outline: rgba(34, 211, 238, 0.72);
   border-radius: 0;
-  padding: 8px 20px;
   border: none;
-  background: linear-gradient(180deg, rgba(14, 42, 82, 0.72), rgba(6, 12, 28, 0.9));
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(56, 189, 248, 0.75),
-    inset 0 -1.5px 0 rgba(56, 189, 248, 0.6);
-  font-family: var(--font-ui);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-/* --- 3D Side Camera Pan Tabs --- */
-.cam-side-btn {
-  border-color: rgba(203, 213, 225, 0.3);
-  background: linear-gradient(180deg, rgba(10, 18, 36, 0.88), rgba(4, 8, 18, 0.94));
-}
-
-.cam-side-btn.left {
-  border-radius: 0;
-  clip-path: polygon(0 0, 100% 10px, 100% calc(100% - 10px), 0 100%);
-}
-
-.cam-side-btn.right {
-  border-radius: 0;
-  clip-path: polygon(0 10px, 100% 0, 100% 100%, 0 calc(100% - 10px));
-}
-
-.cam-lbl {
-  font-family: var(--font-crest);
-  letter-spacing: 0.18em;
-}
-
-/* --- Runic Summoning Modals (Picker, Soul Viewer, View Tuner, Field Menu) --- */
-.picker-modal {
-  overflow: hidden;
-  border-radius: 0;
-  border: 1.5px solid rgba(245, 185, 66, 0.72);
-  background: linear-gradient(180deg, rgba(10, 16, 34, 0.96) 0%, rgba(4, 7, 16, 0.98) 100%);
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px),
+    linear-gradient(315deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px);
+  background-repeat: no-repeat;
+  background-size: 10px 10px, 10px 10px;
+  background-position: 0 0, 100% 100%;
+  color: #cffafe;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
   clip-path: polygon(
-    18px 0,
-    calc(100% - 18px) 0,
-    100% 18px,
-    100% calc(100% - 18px),
-    calc(100% - 18px) 100%,
-    18px 100%,
-    0 calc(100% - 18px),
-    0 18px
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
   );
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.88),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 0 36px rgba(245, 185, 66, 0.2);
 }
 
-.picker-modal::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 360px;
-  height: 360px;
-  margin: -180px 0 0 -180px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.14;
-  filter: hue-rotate(38deg) saturate(1.3);
-  pointer-events: none;
-  animation: runeSpinSlow 54s linear infinite;
-}
-
-.picker-modal.is-heal-picker::before {
-  background-image: var(--rune-rg);
-  filter: hue-rotate(0deg) saturate(1.25) brightness(1.15);
-  opacity: 0.2;
-}
-
-.picker-modal.is-soul-viewer::before {
-  background-image: var(--rune-rg);
-  filter: hue-rotate(35deg) saturate(1.25) brightness(1.15);
-  opacity: 0.2;
-}
-
-.picker-modal > * {
-  position: relative;
-  z-index: 1;
-}
-
-.picker-title {
-  font-family: var(--font-crest);
-  letter-spacing: 0.12em;
-}
-
-.picker-card {
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 22, 0.96));
-}
-
-.picker-face-badge {
+/* Top-Right Utility Pills — Outline-only chamfer */
+.util-pill {
+  --btn-outline: rgba(34, 211, 238, 0.45);
+  border: none;
   border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  padding: 2px 10px;
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
+    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 100% 100%;
+  color: #e2e8f0;
+  letter-spacing: 0.09em;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%,
+    0 7px
+  );
 }
 
-.soul-viewer-close {
+.util-pill:hover {
+  --btn-outline: rgba(226, 232, 240, 0.92);
+  background-color: rgba(4, 10, 20, 0.28);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.util-pill.active {
+  --btn-outline: #fde047;
+  background-color: rgba(4, 10, 20, 0.36);
+  background-image:
+    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
+    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 100% 100%;
+  color: #fef08a;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* Phase Track Steps — Outline-only active step */
+.phase-step {
   border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  clip-path: polygon(
+    6px 0,
+    100% 0,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    0 100%,
+    0 6px
+  );
 }
 
+.phase-step.active {
+  --btn-outline: #fbbf24;
+  background-color: transparent;
+  background-image:
+    linear-gradient(135deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px),
+    linear-gradient(315deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px);
+  background-repeat: no-repeat;
+  background-size: 8px 8px, 8px 8px;
+  background-position: 0 0, 100% 100%;
+  color: #fef08a;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* Floating Field Card Action Menu — Outline-only buttons */
 .field-card-menu {
+  --btn-outline: rgba(34, 211, 238, 0.65);
   border-radius: 0;
-  padding: 8px;
-  background: linear-gradient(180deg, rgba(10, 16, 34, 0.96), rgba(4, 7, 16, 0.98));
-  border: 1.5px solid rgba(250, 204, 21, 0.78);
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  border: none;
+  background-color: rgba(4, 10, 20, 0.72);
+  background-image:
+    linear-gradient(135deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px),
+    linear-gradient(315deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px);
+  background-repeat: no-repeat;
+  background-size: 12px 12px, 12px 12px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
 }
 
 .field-menu-btn {
+  --btn-outline: #22d3ee;
   border-radius: 0;
-  font-family: var(--font-ui);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-  padding: 9px 20px;
+  letter-spacing: 0.1em;
+  background-color: rgba(4, 10, 20, 0.35);
+  background-image:
+    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
+    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%,
+    0 7px
+  );
 }
 
-.view-tuner {
+.field-menu-btn.gold,
+.field-menu-btn.cyan {
+  background-color: rgba(4, 10, 20, 0.35);
+  background-image:
+    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
+    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.field-menu-btn.gold {
+  --btn-outline: #fbbf24;
+  color: #fef08a;
+}
+
+.field-menu-btn.cyan {
+  --btn-outline: #22d3ee;
+  color: #e0f2fe;
+}
+
+/* Mobile Portrait Drawer & Menu Controls — Outline-only chamfer */
+.mobile-menu-btn,
+.mobile-drawer-btn,
+.mobile-zone-chip {
+  --btn-outline: rgba(34, 211, 238, 0.55);
+  border: none;
   border-radius: 0;
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-  background: linear-gradient(180deg, rgba(8, 14, 30, 0.95), rgba(4, 7, 16, 0.98));
+  background-color: rgba(4, 10, 20, 0.34);
+  background-image:
+    linear-gradient(135deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px),
+    linear-gradient(315deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px);
+  background-repeat: no-repeat;
+  background-size: 8px 8px, 8px 8px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    6px 0,
+    100% 0,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    0 100%,
+    0 6px
+  );
 }
 
-.tuner-btn {
-  border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+.mobile-menu-btn {
+  --btn-outline: rgba(251, 113, 133, 0.85);
 }
 
-/* --- Ability Cut-In & Trigger Reveal Runic Flare --- */
-.ability-cutin {
-  overflow: visible;
+.mobile-drawer-btn.active {
+  --btn-outline: #22d3ee;
+  background-color: rgba(4, 10, 20, 0.45);
+  color: #7dd3fc;
 }
 
-.ability-cutin-inner::before {
-  content: '';
-  position: absolute;
-  left: -76px;
-  top: 50%;
-  width: 340px;
-  height: 340px;
-  margin-top: -170px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.34;
-  filter: hue-rotate(38deg) saturate(1.4) brightness(1.3);
-  pointer-events: none;
-  z-index: -1;
-  animation: runeSpinSlow 26s linear infinite;
+.mobile-drawer-btn.danger {
+  --btn-outline: #fb7185;
+  background-color: rgba(4, 10, 20, 0.45);
+  color: #fecaca;
 }
 
-.ability-cutin-title {
-  font-family: var(--font-crest);
-  letter-spacing: 0.08em;
+/* Lobby & Deck Builder Buttons (.db-btn) — Uniform Outline-Only Chamfer */
+.db-lobby-player-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
 }
 
-.reveal-banner:not(.ride) {
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(10, 16, 34, 0.96), rgba(4, 7, 16, 0.98));
+.db-lobby-player-actions .db-btn,
+.db-lobby-right-btns .db-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: 38px;
 }
 
-.reveal-banner:not(.ride)::after {
-  content: '';
-  position: absolute;
-  left: -40px;
-  top: 50%;
-  width: 220px;
-  height: 220px;
-  margin-top: -110px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.24;
-  filter: hue-rotate(38deg) saturate(1.4) brightness(1.25);
-  pointer-events: none;
-  z-index: 0;
-  animation: runeSpinSlow 22s linear infinite;
+.db-lobby-player-actions .db-btn {
+  flex: 1 1 136px;
+  min-width: max-content;
+  padding: 9px 16px;
+  font-size: 12px;
 }
 
-.reveal-banner.guard::after {
-  background-image: var(--rune-rg);
-  filter: hue-rotate(35deg) saturate(1.3) brightness(1.25);
-}
-
-.reveal-banner.hit::after {
-  filter: hue-rotate(0deg) saturate(1.4) brightness(1.25);
-}
-
-.reveal-banner:not(.ride) > * {
+.db-btn {
+  --btn-outline: rgba(148, 163, 184, 0.65);
   position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 0;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px),
+    linear-gradient(315deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px);
+  background-repeat: no-repeat;
+  background-size: 10px 10px, 10px 10px;
+  background-position: 0 0, 100% 100%;
+  color: #e2e8f0;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
+  );
+  transition: transform 0.14s ease, filter 0.14s ease, color 0.14s ease;
+}
+
+.db-btn:disabled {
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.db-btn.primary,
+.db-btn.small-primary,
+.db-btn.accent-outline,
+.db-btn.secondary,
+.db-btn.selected-pill {
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px),
+    linear-gradient(315deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px);
+  background-repeat: no-repeat;
+  background-size: 10px 10px, 10px 10px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.db-btn.primary,
+.db-btn.small-primary {
+  --btn-outline: rgba(251, 191, 36, 0.85);
+  color: #fef08a;
+}
+
+.db-btn.accent-outline,
+.db-btn.secondary {
+  --btn-outline: rgba(148, 163, 184, 0.65);
+  color: #e2e8f0;
+}
+
+.db-btn.selected-pill {
+  --btn-outline: rgba(74, 222, 128, 0.82);
+  color: #86efac;
+}
+
+/* Uniform clean hover across all .db-btn variants — keeps full outline intact, no filled tint */
+.db-btn:hover:not(:disabled),
+.db-btn.primary:hover:not(:disabled),
+.db-btn.small-primary:hover:not(:disabled),
+.db-btn.accent-outline:hover:not(:disabled),
+.db-btn.secondary:hover:not(:disabled),
+.db-btn.selected-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background-color: rgba(4, 10, 20, 0.28);
+  filter: brightness(1.22);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* Startup Action CTA — Matching Outline-Only Chamfer (never loses border) */
+.startup-action,
+.startup-screen.is-ready .startup-action {
+  --btn-outline: #fbbf24;
+  position: relative;
+  overflow: hidden;
+  border: none;
+  border-radius: 0;
+  animation: none;
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px),
+    linear-gradient(315deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px);
+  background-repeat: no-repeat;
+  background-size: 10px 10px, 10px 10px;
+  background-position: 0 0, 100% 100%;
+  color: #fef08a;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
+  );
+}
+
+/* Deck Builder Tabs & View Tuner Buttons — Outline-Only Chamfer */
+.db-player-tab,
+.db-mobile-tab,
+.tuner-btn,
+.mobile-hand-toggle {
+  --btn-outline: rgba(148, 163, 184, 0.55);
+  border: none;
+  border-radius: 0;
+  background-color: rgba(4, 10, 20, 0.28);
+  background-image:
+    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
+    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 100% 100%;
+  color: #e2e8f0;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%,
+    0 7px
+  );
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.db-player-tab:hover,
+.db-mobile-tab:hover,
+.tuner-btn:hover,
+.mobile-hand-toggle:hover {
+  transform: translateY(-1px);
+  background-color: rgba(4, 10, 20, 0.28);
+  filter: brightness(1.22);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.db-player-tab.active,
+.db-mobile-tab.active {
+  --btn-outline: rgba(226, 232, 240, 0.92);
+  background-color: rgba(4, 10, 20, 0.28);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.tuner-btn.primary {
+  --btn-outline: rgba(251, 191, 36, 0.85);
+  background-color: rgba(4, 10, 20, 0.28);
+  color: #fef08a;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.tuner-btn.primary:hover {
+  transform: translateY(-1px);
+  background-color: rgba(4, 10, 20, 0.28);
+  filter: brightness(1.22);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* Compact Icon, Quantity, FV & Close Buttons — Outline-Only Micro-Chamfer */
+.db-qty-btn,
+.db-mini-btn,
+.db-fv-btn,
+.db-preview-close,
+.mobile-drawer-close,
+.soul-viewer-close,
+.tuner-close {
+  --btn-outline: rgba(148, 163, 184, 0.58);
+  border: none;
+  border-radius: 0;
+  background-color: rgba(4, 10, 20, 0.32);
+  background-image:
+    linear-gradient(135deg, transparent 3.2px, var(--btn-outline) 3.2px, var(--btn-outline) 4.7px, transparent 4.7px),
+    linear-gradient(315deg, transparent 3.2px, var(--btn-outline) 3.2px, var(--btn-outline) 4.7px, transparent 4.7px);
+  background-repeat: no-repeat;
+  background-size: 7px 7px, 7px 7px;
+  background-position: 0 0, 100% 100%;
+  color: #e2e8f0;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    5px 0,
+    100% 0,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    0 100%,
+    0 5px
+  );
+  transition: transform 0.12s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.db-qty-btn:hover:not(:disabled),
+.db-mini-btn:hover:not(:disabled),
+.db-fv-btn:hover:not(:disabled),
+.db-preview-close:hover,
+.mobile-drawer-close:hover,
+.soul-viewer-close:hover,
+.tuner-close:hover {
+  transform: translateY(-1px);
+  background-color: rgba(4, 10, 20, 0.28);
+  filter: brightness(1.22);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.db-fv-btn.active {
+  --btn-outline: #fbbf24;
+  background-color: rgba(4, 10, 20, 0.38);
+  color: #fef08a;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* ==========================================
+   MOBILE PORTRAIT BATTLE HUD — 3A OUTLINE CHAMFER ADAPTATION
+   ========================================== */
+
+/* Fix .mobile-portrait .action-dock .vg-btn specificity so full 6-edge outline renders */
+.mobile-portrait .action-dock .vg-btn {
+  padding: 9px 18px;
+  background-color: rgba(4, 10, 20, 0.34);
+  background-image:
+    linear-gradient(135deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px),
+    linear-gradient(315deg, transparent 6.8px, var(--btn-outline) 6.8px, var(--btn-outline) 8.6px, transparent 8.6px);
+  background-repeat: no-repeat;
+  background-size: 12px 12px, 12px 12px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.mobile-portrait .action-dock .vg-btn:hover,
+.mobile-portrait .action-dock .vg-btn:active {
+  background-color: rgba(4, 10, 20, 0.34);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+/* Neutral clean top/bottom HUD edge fade */
+.vz-top-hud {
+  background: linear-gradient(180deg, rgba(4, 8, 16, 0.9) 0%, rgba(4, 8, 16, 0.5) 70%, transparent 100%);
+}
+
+.vz-bottom-hud {
+  background: linear-gradient(0deg, rgba(4, 8, 16, 0.94) 0%, rgba(4, 8, 16, 0.55) 72%, transparent 100%);
+}
+
+/* Top & Bottom Counter Ribbons — 3A Outline-Only Chamfer (un-skewed, crisp) */
+.vz-ribbon.crimson,
+.vz-ribbon.azure {
+  --btn-outline: rgba(251, 113, 133, 0.78);
+  transform: none;
+  margin-left: 0;
+  border: none;
+  border-radius: 0;
+  background-color: rgba(4, 10, 20, 0.36);
+  background-image:
+    linear-gradient(135deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px),
+    linear-gradient(315deg, transparent 5.4px, var(--btn-outline) 5.4px, var(--btn-outline) 7.1px, transparent 7.1px);
+  background-repeat: no-repeat;
+  background-size: 10px 10px, 10px 10px;
+  background-position: 0 0, 100% 100%;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.vz-ribbon.azure {
+  --btn-outline: rgba(34, 211, 238, 0.78);
+}
+
+.vz-ribbon.crimson .vz-seg > *,
+.vz-ribbon.azure .vz-seg > * {
+  transform: none;
+}
+
+.vz-ribbon.crimson .vz-seg {
+  border-right: 1px solid rgba(251, 113, 133, 0.32);
+}
+
+.vz-ribbon.azure .vz-seg {
+  border-right: 1px solid rgba(34, 211, 238, 0.32);
+}
+
+.vz-ribbon.azure .vz-seg.interactive {
+  background: transparent;
+}
+
+.vz-ribbon.azure .vz-seg.interactive:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+/* Damage Labels — Clean Name Label (no underline) */
+.vz-dmg-label.crimson,
+.vz-dmg-label.azure {
+  background: transparent;
+  clip-path: none;
+  padding: 0 2px 2px;
+  border-bottom: none;
+  letter-spacing: 0.1em;
+}
+
+.vz-dmg-label.crimson {
+  color: #fda4af;
+}
+
+.vz-dmg-label.azure {
+  color: #7dd3fc;
+}
+
+.vz-self-plate.is-active .vz-dmg-label.azure {
+  color: #fef08a;
+}
+
+/* Stretch opponent & self damage plates + pips to fill remaining row space */
+.vz-opp-plate,
+.vz-self-plate {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.vz-dmg-pips {
+  width: 100%;
+  display: flex;
+  gap: 4px;
+}
+
+/* Damage Pips — Stylish Slanted Energy-Core Cells (Desktop & Mobile Portrait) */
+.damage-pips .dmg-pip,
+.vz-dmg-pips .dmg-pip {
+  --pip-outline: rgba(148, 163, 184, 0.55);
+  position: relative;
+  border: 1.25px solid var(--pip-outline);
+  border-radius: 1.5px;
+  background: rgba(4, 10, 20, 0.45);
+  box-shadow: none;
+  clip-path: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.damage-pips .dmg-pip {
+  transform: skewX(-16deg);
+}
+
+.vz-dmg-pips .dmg-pip {
+  transform: skewX(-24deg);
+  flex: 1 1 0;
+  width: auto;
+  min-width: 10px;
+  height: calc(11px * var(--vz-hud-scale, 1));
+}
+
+.damage-pips .dmg-pip::after,
+.vz-dmg-pips .dmg-pip::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: rgba(148, 163, 184, 0.14);
+  clip-path: none;
+}
+
+.damage-pips .dmg-pip.filled,
+.vz-dmg-pips .dmg-pip.filled {
+  --pip-outline: #fbbf24;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+.damage-pips .dmg-pip.filled::after,
+.vz-dmg-pips .dmg-pip.filled::after {
+  inset: 1.5px;
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #ea580c 100%);
+}
+
+.player-plate.opponent .damage-pips .dmg-pip.filled,
+.vz-opp-plate .vz-dmg-pips .dmg-pip.filled {
+  --pip-outline: #fb7185;
+  background: rgba(244, 63, 94, 0.24);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.55);
+}
+
+.player-plate.opponent .damage-pips .dmg-pip.filled::after,
+.vz-opp-plate .vz-dmg-pips .dmg-pip.filled::after {
+  background: linear-gradient(135deg, #fda4af 0%, #f43f5e 60%, #be123c 100%);
+}
+
+.damage-pips .dmg-pip.used,
+.vz-dmg-pips .dmg-pip.used {
+  --pip-outline: rgba(100, 116, 139, 0.65);
+  background: rgba(15, 23, 42, 0.65);
+  box-shadow: none;
+}
+
+.damage-pips .dmg-pip.used::after,
+.vz-dmg-pips .dmg-pip.used::after {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(148, 163, 184, 0.28) 0 2px,
+    transparent 2px 4px
+  );
+}
+
+/* 3D Side Camera Pan Buttons — Slim Flush-Edge Trapezoid Outline Tabs */
+.cam-side-btn,
+.cam-side-btn.left,
+.cam-side-btn.right {
+  --btn-outline: rgba(148, 163, 184, 0.72);
+  width: 22px;
+  padding: 20px 2px;
+  gap: 3px;
+  border: none;
+  border-radius: 0;
+  background-color: rgba(4, 10, 20, 0.34);
+  background-repeat: no-repeat;
+  background-size: 22px 13px, 22px 13px;
+  background-position: 0 0, 0 100%;
+  color: #e2e8f0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.14s ease, filter 0.14s ease, color 0.14s ease;
+}
+
+.cam-side-btn::before {
+  content: none;
+}
+
+.cam-side-btn.left {
+  left: 0;
+  clip-path: polygon(0 0, 100% 11px, 100% calc(100% - 11px), 0 100%);
+  background-image:
+    linear-gradient(206.565deg, transparent 9.6px, var(--btn-outline) 9.6px, var(--btn-outline) 11.3px, transparent 11.3px),
+    linear-gradient(333.435deg, transparent 9.6px, var(--btn-outline) 9.6px, var(--btn-outline) 11.3px, transparent 11.3px);
+  box-shadow: inset -1.5px 0 0 var(--btn-outline);
+}
+
+.cam-side-btn.right {
+  right: 0;
+  clip-path: polygon(0 11px, 100% 0, 100% 100%, 0 calc(100% - 11px));
+  background-image:
+    linear-gradient(153.435deg, transparent 9.6px, var(--btn-outline) 9.6px, var(--btn-outline) 11.3px, transparent 11.3px),
+    linear-gradient(26.565deg, transparent 9.6px, var(--btn-outline) 9.6px, var(--btn-outline) 11.3px, transparent 11.3px);
+  box-shadow: inset 1.5px 0 0 var(--btn-outline);
+}
+
+.cam-side-btn .cam-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.cam-side-btn .cam-arrow {
+  font-size: 8px;
+  color: inherit;
+}
+
+.cam-side-btn:hover,
+.cam-side-btn:active,
+.cam-side-btn.active {
+  background-color: rgba(4, 10, 20, 0.34);
+  color: #e2e8f0;
+  filter: none;
+}
+
+.cam-side-btn.left:hover,
+.cam-side-btn.left:active,
+.cam-side-btn.left.active {
+  box-shadow: inset -1.5px 0 0 var(--btn-outline);
+}
+
+.cam-side-btn.right:hover,
+.cam-side-btn.right:active,
+.cam-side-btn.right.active {
+  box-shadow: inset 1.5px 0 0 var(--btn-outline);
+}
+
+/* ==========================================
+   UNIFIED MOVING BORDER-STREAK HOVER (NO CLICKED / NO FILL SHIFT)
+   ========================================== */
+.vg-btn,
+.db-btn,
+.util-pill,
+.field-menu-btn,
+.tuner-btn,
+.db-player-tab,
+.db-mobile-tab,
+.mobile-drawer-btn,
+.mobile-menu-btn,
+.mobile-hand-toggle,
+.db-qty-btn,
+.db-mini-btn,
+.db-fv-btn,
+.db-preview-close,
+.mobile-drawer-close,
+.soul-viewer-close,
+.tuner-close {
+  position: relative;
+}
+
+.vg-btn:hover,
+.db-btn:hover:not(:disabled),
+.db-btn.primary:hover:not(:disabled),
+.db-btn.small-primary:hover:not(:disabled),
+.db-btn.accent-outline:hover:not(:disabled),
+.db-btn.secondary:hover:not(:disabled),
+.db-btn.selected-pill:hover:not(:disabled),
+.util-pill:hover,
+.field-menu-btn:hover,
+.tuner-btn:hover,
+.tuner-btn.primary:hover,
+.db-player-tab:hover,
+.db-mobile-tab:hover,
+.mobile-drawer-btn:hover,
+.mobile-menu-btn:hover,
+.mobile-hand-toggle:hover,
+.db-qty-btn:hover:not(:disabled),
+.db-mini-btn:hover:not(:disabled),
+.db-fv-btn:hover:not(:disabled),
+.db-preview-close:hover,
+.mobile-drawer-close:hover,
+.soul-viewer-close:hover,
+.tuner-close:hover {
+  transform: none;
+  filter: none;
+  background-color: rgba(18, 30, 50, 0.84);
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.vg-btn:active,
+.db-btn:active:not(:disabled),
+.util-pill:active,
+.field-menu-btn:active,
+.tuner-btn:active {
+  transform: none;
+  filter: none;
+  box-shadow: inset 0 0 0 1.5px var(--btn-outline);
+}
+
+.cam-side-btn:hover {
+  background-color: rgba(18, 30, 50, 0.84);
+}
+
+/* Fixed-speed luminous streak tracing along the exact 1.5px border (never alters cutoff corners) */
+.vg-btn::after,
+.db-btn::after,
+.util-pill::after,
+.field-menu-btn::after,
+.tuner-btn::after,
+.db-player-tab::after,
+.db-mobile-tab::after,
+.mobile-drawer-btn::after,
+.mobile-menu-btn::after,
+.mobile-hand-toggle::after,
+.startup-screen.is-ready .startup-action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent),
+    linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.95), transparent),
+    linear-gradient(270deg, transparent, rgba(255, 255, 255, 0.95), transparent),
+    linear-gradient(0deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  background-repeat: no-repeat;
+  background-size:
+    56px 1.5px,
+    1.5px 32px,
+    56px 1.5px,
+    1.5px 32px;
+  background-position:
+    -56px 0,
+    100% -32px,
+    calc(100% + 56px) 100%,
+    0 calc(100% + 32px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.vg-btn:hover::after,
+.db-btn:hover:not(:disabled)::after,
+.util-pill:hover:not(:disabled)::after,
+.field-menu-btn:hover::after,
+.tuner-btn:hover::after,
+.db-player-tab:hover::after,
+.db-mobile-tab:hover::after,
+.mobile-drawer-btn:hover:not(:disabled)::after,
+.mobile-menu-btn:hover::after,
+.mobile-hand-toggle:hover::after,
+.startup-screen.is-ready:hover .startup-action::after {
+  opacity: 1;
+  animation: borderStreakTrack 1.8s linear infinite;
+}
+
+/* Fixed-speed vertical border streak on side camera tabs */
+.cam-side-btn::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  width: 1.5px;
+  background-image: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  background-repeat: no-repeat;
+  background-size: 1.5px 36px;
+  background-position: 0 -36px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.cam-side-btn.left::after {
+  right: 0;
+}
+
+.cam-side-btn.right::after {
+  left: 0;
+}
+
+.cam-side-btn:hover::after {
+  opacity: 1;
+  animation: sideTabStreak 1.1s linear infinite;
+}
+
+/* ==========================================
+   MOBILE-FRIENDLY TYPOGRAPHY & BUTTON SIZING
+   ========================================== */
+
+/* Buttons — larger, crisp mobile-friendly labels & touch targets */
+.db-btn,
+.db-lobby-player-actions .db-btn,
+.db-lobby-right-btns .db-btn {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 10px 18px;
+}
+
+.db-btn.small,
+.db-btn.small-primary {
+  font-size: 13.5px;
+  min-height: 38px;
+  padding: 8px 14px;
+}
+
+.db-player-tab,
+.db-mobile-tab {
+  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 14px;
+}
+
+.db-qty-btn,
+.db-mini-btn,
+.db-fv-btn {
+  font-size: 14px;
+}
+
+.util-pill {
+  font-size: 14px;
+}
+
+.phase-step,
+.turn-chip {
+  font-size: 13px;
+}
+
+.vg-btn {
+  font-size: 16px;
+}
+
+.mobile-portrait .action-dock .vg-btn {
+  font-size: 16px;
+  min-height: 46px;
+  padding: 11px 22px;
+}
+
+.mobile-portrait .action-dock .boost-toggle {
+  font-size: 14px;
+  min-height: 44px;
+}
+
+.field-menu-btn,
+.mobile-portrait .field-menu-btn {
+  font-size: 15px;
+  min-height: 44px;
+}
+
+.mobile-drawer-btn {
+  font-size: 15px;
+  min-height: 48px;
+}
+
+.startup-action {
+  font-size: 14px;
+  padding: 14px 24px;
+}
+
+.startup-status {
+  font-size: 15px;
+}
+
+/* Lobby, Preset Picker & Deck Builder Texts */
+.db-eyebrow,
+.db-lobby-clan,
+.db-preset-clan,
+.db-preset-header-title span {
+  font-size: 13px;
+}
+
+.db-lobby-meta,
+.db-lobby-starter,
+.db-preset-meta,
+.db-preset-starter,
+.db-rule-chip,
+.db-filter-select,
+.db-search-input {
+  font-size: 14px;
+}
+
+.db-lobby-deck-name,
+.db-preset-name {
+  font-size: clamp(20px, 5vw, 24px);
+}
+
+.db-card-name,
+.db-row-name {
+  font-size: 14px;
+}
+
+.db-card-meta,
+.db-row-meta,
+.db-preview-desc {
+  font-size: 13.5px;
+}
+
+/* Mobile Portrait HUD Ribbons & Labels — match player name size to opponent name */
+.vz-dmg-label,
+.vz-dmg-label.azure {
+  font-size: clamp(15px, 4.2vw, 18px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+}
+
+.vz-ribbon.crimson .vz-seg,
+.vz-ribbon.azure .vz-seg {
+  font-size: calc(clamp(14.5px, 3.9vw, 16.5px) * var(--vz-hud-scale, 1));
+}
+
+.vz-ribbon.crimson .vz-seg b,
+.vz-ribbon.azure .vz-seg b {
+  font-size: calc(clamp(12px, 3.3vw, 14px) * var(--vz-hud-scale, 1));
+}
+
+/* Side Camera Tabs — slightly wider (26px) for comfortable 11px vertical label */
+.cam-side-btn,
+.cam-side-btn.left,
+.cam-side-btn.right {
+  width: 26px;
+  padding: 15px 3px;
+  background-size: 26px 15px, 26px 15px;
+}
+
+.cam-side-btn.left {
+  clip-path: polygon(0 0, 100% 13px, 100% calc(100% - 13px), 0 100%);
+  background-image:
+    linear-gradient(206.565deg, transparent 11.4px, var(--btn-outline) 11.4px, var(--btn-outline) 13.1px, transparent 13.1px),
+    linear-gradient(333.435deg, transparent 11.4px, var(--btn-outline) 11.4px, var(--btn-outline) 13.1px, transparent 13.1px);
+}
+
+.cam-side-btn.right {
+  clip-path: polygon(0 13px, 100% 0, 100% 100%, 0 calc(100% - 13px));
+  background-image:
+    linear-gradient(153.435deg, transparent 11.4px, var(--btn-outline) 11.4px, var(--btn-outline) 13.1px, transparent 13.1px),
+    linear-gradient(26.565deg, transparent 11.4px, var(--btn-outline) 11.4px, var(--btn-outline) 13.1px, transparent 13.1px);
+}
+
+.cam-side-btn::after {
+  top: 13px;
+  bottom: 13px;
+}
+
+.cam-side-btn .cam-lbl {
+  font-size: 11px;
+}
+
+.cam-side-btn .cam-arrow {
+  font-size: 9.5px;
+}
+
+/* ==========================================
+   LOBBY / PRESET SMALL TEXT SCALE-UP & CLEAN VS CREST
+   ========================================== */
+.db-lobby-role {
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+}
+
+.db-lobby-status {
+  font-size: 12.5px;
+}
+
+.db-lobby-clan {
+  font-size: 14px;
+}
+
+.db-lobby-fv,
+.db-preset-sub {
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+
+.db-preset-clan {
+  font-size: 12.5px;
+}
+
+/* Clean Emblem-Free VS Divider */
+.db-vs-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.db-vs-divider span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 24px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  text-indent: 0.08em;
+  color: #fef08a;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
   z-index: 1;
 }
 
-.reveal-kicker,
-.reveal-title {
-  font-family: var(--font-crest);
+.db-vs-divider span::before,
+.db-vs-divider span::after {
+  content: none;
 }
 
-/* --- Mobile Portrait Card Spotlight Runic Halo --- */
-.mobile-spotlight-stack {
-  position: relative;
+@media (max-width: 760px) {
+  .db-vs-divider {
+    gap: 12px;
+    padding: 2px 0;
+  }
+
+  .db-vs-divider span {
+    width: auto;
+    height: auto;
+    font-size: 22px;
+  }
+
+  .db-vs-divider::before,
+  .db-vs-divider::after {
+    background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.35), transparent);
+  }
 }
 
-.mobile-spotlight-stack::before {
+/* ==========================================
+   VANGUARD LOGO & AMBIENT CIRCLE-RUNE ACCENTS
+   ========================================== */
+@keyframes vgRuneSpinCW {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes vgRuneSpinCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes vgRuneSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Frameless Vanguard Title / Startup Screen with Warm Glowing Circle Rune */
+.startup-screen {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(180, 83, 9, 0.16) 0%, rgba(15, 23, 42, 0.35) 38%, rgba(5, 9, 20, 0.98) 76%),
+    #050914;
+}
+
+.startup-screen::before {
+  display: none;
+}
+
+.startup-screen::after {
   content: '';
   position: absolute;
   left: 50%;
-  top: 24%;
-  width: 320px;
-  height: 320px;
-  margin: -160px 0 0 -160px;
-  background: var(--rune-rg) center / contain no-repeat;
+  top: 49%;
+  width: min(560px, 118vw);
+  height: min(560px, 118vw);
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
   opacity: 0.34;
-  filter: hue-rotate(35deg) saturate(1.35) brightness(1.25);
+  filter: sepia(1) saturate(3.2) hue-rotate(-14deg) brightness(0.88);
   pointer-events: none;
   z-index: 0;
-  animation: runeSpinSlow 30s linear infinite;
+  animation: vgRuneSpinCW 72s linear infinite;
 }
 
-.mobile-spotlight-stack > * {
-  position: relative;
+.startup-card {
   z-index: 1;
-}
-
-.mobile-spotlight-box {
+  width: min(100%, 480px);
+  padding: 20px 18px;
+  border: none;
   border-radius: 0;
-  border: 1.5px solid rgba(56, 189, 248, 0.58);
-  clip-path: polygon(
-    14px 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% calc(100% - 14px),
-    calc(100% - 14px) 100%,
-    14px 100%,
-    0 calc(100% - 14px),
-    0 14px
-  );
-  background: linear-gradient(180deg, rgba(10, 18, 38, 0.96) 0%, rgba(4, 8, 18, 0.99) 100%);
+  background: transparent;
+  box-shadow: none;
 }
 
-/* --- Pre-Game VS Lobby, Preset Picker & Deck Builder --- */
-.deck-builder-overlay {
-  background:
-    radial-gradient(ellipse at 20% 18%, rgba(24, 52, 128, 0.34), transparent 52%),
-    radial-gradient(ellipse at 82% 82%, rgba(140, 22, 26, 0.32), transparent 52%),
-    #040710;
+.startup-logo {
+  display: block;
+  width: min(350px, 84vw);
+  height: auto;
+  margin-bottom: 18px;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 0 22px rgba(220, 38, 38, 0.22))
+    drop-shadow(0 10px 26px rgba(0, 0, 0, 0.85));
+}
+
+.startup-title {
+  color: #f8fafc;
+  font-size: clamp(20px, 5.2vw, 27px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+}
+
+.startup-status {
+  margin-top: 10px;
+  color: #cbd5e1;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+/* Lobby Header Logo */
+.db-lobby-head {
+  padding: 28px 0 6px;
+}
+
+.db-lobby-logo {
+  display: block;
+  height: clamp(68px, 10.5vh, 96px);
+  width: auto;
+  max-width: min(320px, 82vw);
+  margin: 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.78));
+}
+
+/* Lobby & Preset Screens — Ambient Corner Vanguard Runes */
+.deck-builder-overlay.is-lobby,
+.deck-builder-overlay.is-presets {
+  overflow: hidden;
 }
 
 .deck-builder-overlay.is-lobby::before,
 .deck-builder-overlay.is-presets::before {
   content: '';
   position: fixed;
-  left: 50%;
-  top: 50%;
-  width: min(120vmin, 960px);
-  height: min(120vmin, 960px);
-  margin: calc(min(120vmin, 960px) / -2) 0 0 calc(min(120vmin, 960px) / -2);
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.1;
-  filter: hue-rotate(36deg) saturate(1.1);
+  top: -130px;
+  left: -130px;
+  width: min(440px, 85vw);
+  height: min(440px, 85vw);
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
+  opacity: 0.11;
   pointer-events: none;
   z-index: 0;
-  animation: runeSpinReverse 84s linear infinite;
+  animation: vgRuneSpinSlow 72s linear infinite;
+}
+
+.deck-builder-overlay.is-lobby::after,
+.deck-builder-overlay.is-presets::after {
+  content: '';
+  position: fixed;
+  right: -130px;
+  bottom: -130px;
+  width: min(420px, 82vw);
+  height: min(420px, 82vw);
+  background: url('/mat/rg_circle_rune.png') center / contain no-repeat;
+  opacity: 0.1;
+  pointer-events: none;
+  z-index: 0;
+  animation: vgRuneSpinCCW 64s linear infinite;
 }
 
 .deck-builder-overlay.is-lobby > *,
@@ -5764,919 +6409,59 @@ body {
   z-index: 1;
 }
 
-.db-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-crest);
-  font-size: 12px;
-  letter-spacing: 0.24em;
-  color: #93c5fd;
-}
-
-.db-lobby-head .db-eyebrow::before,
-.db-lobby-head .db-eyebrow::after {
-  content: '';
-  width: 28px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(147, 197, 253, 0.8));
-}
-
-.db-lobby-head .db-eyebrow::after {
-  background: linear-gradient(270deg, transparent, rgba(147, 197, 253, 0.8));
-}
-
-.db-lobby-title,
-.db-title,
-.db-preset-header-title strong {
-  font-family: var(--font-crest);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.db-lobby-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.db-lobby-logo {
-  display: block;
-  width: clamp(190px, 34vw, 270px);
-  height: auto;
-  filter:
-    drop-shadow(0 0 16px rgba(239, 68, 68, 0.32))
-    drop-shadow(0 6px 16px rgba(0, 0, 0, 0.8));
-}
-
-.db-lobby-title {
-  font-size: clamp(18px, 2.6vw, 22px);
-  letter-spacing: 0.18em;
-  color: #cbd5e1;
-  text-shadow: 0 2px 14px rgba(56, 189, 248, 0.28);
-}
-
-/* Clan-Tinted Rotating Rune Sigil Behind Each Lobby Player's Ace Card */
-.db-lobby-player {
-  position: relative;
-  overflow: visible;
-}
-
-.db-lobby-player::before {
-  content: '';
-  position: absolute;
-  left: -18px;
-  top: 50%;
-  width: 290px;
-  height: 290px;
-  margin-top: -145px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.34;
-  filter: hue-rotate(195deg) saturate(1.3) brightness(1.2);
-  pointer-events: none;
-  z-index: 0;
-  animation: runeSpinSlow 42s linear infinite;
-}
-
-.db-lobby-player.tone-kagero::before {
-  filter: hue-rotate(0deg) saturate(1.35) brightness(1.2);
-  opacity: 0.38;
-}
-
-.db-lobby-player.tone-sp::before {
-  filter: hue-rotate(272deg) saturate(1.35) brightness(1.25);
-  opacity: 0.38;
-}
-
-.db-lobby-cover-wrap {
-  border-radius: 4px;
-  border: 1.5px solid rgba(226, 232, 240, 0.55);
-}
-
-.db-lobby-deck-name {
-  font-family: var(--font-crest);
-  letter-spacing: 0.04em;
-}
-
-/* Blazing Gold Vanguard Rune VS Crest */
-.db-vs-divider span {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  font-family: var(--font-crest);
-  font-size: 20px;
-  letter-spacing: 0.1em;
-  color: #fef08a;
-  text-shadow:
-    0 0 14px rgba(245, 185, 66, 0.85),
-    0 2px 6px rgba(0, 0, 0, 0.95);
-}
-
+/* Whisper-faint rotating rune halo behind the emblem-free VS text */
 .db-vs-divider span::before {
   content: '';
   position: absolute;
-  inset: -16px;
-  background: var(--rune-vc) center / contain no-repeat;
-  filter: hue-rotate(38deg) saturate(1.45) brightness(1.35);
-  opacity: 0.9;
-  z-index: -1;
-  animation: runeSpinSlow 20s linear infinite;
-}
-
-.db-vs-divider span::after {
-  content: '';
-  position: absolute;
-  width: 40px;
-  height: 40px;
-  background: linear-gradient(145deg, rgba(12, 20, 38, 0.94), rgba(4, 7, 16, 0.98));
-  border: 1.5px solid rgba(253, 224, 71, 0.8);
-  transform: rotate(45deg);
-  z-index: -1;
-  box-shadow: 0 0 18px rgba(245, 185, 66, 0.35);
-}
-
-/* Preset Picker Rune Glow Behind Each Card */
-.db-preset-card {
-  position: relative;
-}
-
-.db-preset-card::before {
-  content: '';
-  position: absolute;
-  left: -14px;
+  left: 50%;
   top: 50%;
-  width: 150px;
-  height: 150px;
-  margin-top: -75px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.24;
-  filter: hue-rotate(35deg) saturate(1.25) brightness(1.15);
+  width: 78px;
+  height: 78px;
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: -1;
+  animation: vgRuneSpinCW 42s linear infinite;
+}
+
+/* Subtle Corner Rune Watermarks on Desktop Player Plates & Mobile Drawer */
+.player-plate {
+  overflow: hidden;
+}
+
+.player-plate::after {
+  content: '';
+  position: absolute;
+  right: -34px;
+  bottom: -34px;
+  width: 96px;
+  height: 96px;
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
+  opacity: 0.09;
   pointer-events: none;
   z-index: 0;
 }
 
-.db-preset-card.tone-kagero::before {
-  background-image: var(--rune-vc);
-  filter: hue-rotate(0deg) saturate(1.3) brightness(1.15);
-  opacity: 0.26;
+.player-plate.opponent::after {
+  background-image: url('/mat/rg_circle_rune.png');
 }
 
-.db-preset-card.tone-sp::before {
-  background-image: var(--rune-vc);
-  filter: hue-rotate(272deg) saturate(1.3) brightness(1.2);
-  opacity: 0.26;
-}
-
-.db-preset-card.is-selected::before {
-  opacity: 0.48;
-  filter: hue-rotate(38deg) saturate(1.45) brightness(1.35);
-  animation: runeSpinSlow 24s linear infinite;
-}
-
-.db-preset-art-wrap {
-  border-radius: 4px;
-}
-
-.db-preset-name {
-  font-family: var(--font-crest);
-  letter-spacing: 0.04em;
-}
-
-/* Deck Builder Panels, Tabs, Filter Chips & Buttons */
-.db-header,
-.db-catalog-pane,
-.db-deck-pane {
-  position: relative;
-  border-radius: 0;
-  border: 1px solid rgba(203, 213, 225, 0.24);
-  background: linear-gradient(180deg, rgba(10, 17, 34, 0.92) 0%, rgba(5, 9, 20, 0.96) 100%);
-  clip-path: polygon(
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px),
-    0 12px
-  );
-}
-
-.db-header::before {
-  content: '';
-  position: absolute;
-  right: -32px;
-  top: 50%;
-  width: 170px;
-  height: 170px;
-  margin-top: -85px;
-  background: var(--rune-rg) center / contain no-repeat;
-  opacity: 0.16;
-  filter: hue-rotate(35deg) saturate(1.2);
-  pointer-events: none;
-}
-
-.db-header > * {
-  position: relative;
-  z-index: 1;
-}
-
-.db-player-tab {
-  border-radius: 0;
-  border: none;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(148, 163, 184, 0.5),
-    inset 0 -1.5px 0 rgba(148, 163, 184, 0.4);
-  font-family: var(--font-ui);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.db-player-tab.active {
-  box-shadow:
-    inset 0 2px 0 rgba(125, 211, 252, 0.9),
-    inset 0 -2px 0 rgba(56, 189, 248, 0.85),
-    0 0 16px rgba(56, 189, 248, 0.3);
-}
-
-.db-tab-badge {
-  border-radius: 0;
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%);
-}
-
-/* R3 Full-Bordered Centered Rune-Core Ribbon Buttons (Lobby, Presets & Deck Builder) */
-.db-btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 0;
-  border: none;
-  padding: 9px 22px;
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
-  background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%);
-  box-shadow: none;
-  color: #f1f5f9;
-  font-family: var(--font-ui);
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-}
-
-.db-btn::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0 50%);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23cbd5e1'/%3E%3C/svg%3E") center -5px / 8px 8px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23cbd5e1'/%3E%3C/svg%3E") center calc(100% + 5px) / 8px 8px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #1e293b 0%, #0d1426 75%, #070b16 100%);
-  pointer-events: none;
-}
-
-.db-btn.small {
-  padding: 7px 18px;
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
-}
-
-.db-btn.small::after {
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
-}
-
-.db-btn::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 84px;
-  height: 84px;
-  margin: -42px 0 0 -42px;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(0.65) brightness(1.15);
-  opacity: 0.24;
-  pointer-events: none;
-  animation: runeSpinSlow 24s linear infinite;
-  transition: opacity 0.2s ease;
-}
-
-.db-btn:hover:not(:disabled) {
-  filter: brightness(1.16);
-}
-
-.db-btn:hover:not(:disabled)::before {
-  opacity: 0.44;
-}
-
-.db-btn.primary {
-  padding: 11px 28px;
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  box-shadow: 0 0 24px rgba(245, 185, 66, 0.28);
-  color: #fef3c7;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-}
-
-.db-btn.primary::before {
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
-  background-image: var(--rune-vc);
-  filter: hue-rotate(38deg) saturate(1.45) brightness(1.35);
-  opacity: 0.34;
-}
-
-.db-btn.primary::after {
-  inset: 2px;
-  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center -5px / 9px 9px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fef08a'/%3E%3C/svg%3E") center calc(100% + 5px) / 9px 9px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #9a5410 0%, #3a1608 75%, #1d0a04 100%);
-}
-
-.db-btn.accent-outline {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
-  color: #e0f2fe;
-}
-
-.db-btn.accent-outline::before {
-  background-image: var(--rune-vc);
-  filter: hue-rotate(195deg) saturate(1.35) brightness(1.3);
-  opacity: 0.32;
-}
-
-.db-btn.accent-outline::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center -5px / 8px 8px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center calc(100% + 5px) / 8px 8px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #0d4a82 0%, #091c40 75%, #050d22 100%);
-}
-
-.db-btn.selected-pill {
-  border-radius: 0;
-  background: linear-gradient(180deg, #86efac 0%, #16a34a 100%);
-  color: #dcfce7;
-}
-
-.db-btn.selected-pill::before {
-  background-image: var(--rune-rg);
-  filter: hue-rotate(0deg) saturate(1.35) brightness(1.3);
-  opacity: 0.36;
-}
-
-.db-btn.selected-pill::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%2386efac'/%3E%3C/svg%3E") center -5px / 8px 8px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%2386efac'/%3E%3C/svg%3E") center calc(100% + 5px) / 8px 8px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #0f5c3e 0%, #062b1f 75%, #031711 100%);
-}
-
-.db-pill {
-  border-radius: 0;
-  border: none;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
-  padding: 6px 14px;
-  box-shadow:
-    inset 0 1px 0 rgba(148, 163, 184, 0.45),
-    inset 0 -1px 0 rgba(148, 163, 184, 0.35);
-  font-family: var(--font-ui);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.db-pill.active {
-  box-shadow:
-    inset 0 1.5px 0 rgba(125, 211, 252, 0.9),
-    inset 0 -1.5px 0 rgba(56, 189, 248, 0.85);
-}
-
-.db-search {
-  border-radius: 0;
-  border-color: rgba(148, 163, 184, 0.32);
-  background: rgba(3, 7, 18, 0.85);
-}
-
-.db-card-tile {
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(14, 22, 42, 0.88), rgba(6, 10, 22, 0.94));
-}
-
-.db-card-art-wrap {
-  border-radius: 2px;
-}
-
-.db-qty-btn {
-  border-radius: 2px;
-}
-
-@media (max-width: 760px) {
-  .db-lobby-card {
-    justify-content: center;
-    gap: 16px;
-    padding: 8px 4px;
-  }
-
-  .db-lobby-head {
-    gap: 4px;
-    margin-bottom: 2px;
-  }
-
-  .db-lobby-logo {
-    width: clamp(205px, 58vw, 265px);
-  }
-
-  .db-lobby-title {
-    font-size: 17px;
-    letter-spacing: 0.2em;
-  }
-
-  .db-lobby-players {
-    flex: 0 0 auto;
-    gap: 8px;
-    overflow: visible;
-  }
-
-  .db-lobby-player {
-    flex: 0 0 auto;
-    padding: 10px 4px;
-  }
-
-  .db-lobby-player::before {
-    width: 210px;
-    height: 210px;
-    margin-top: -105px;
-    left: -14px;
-  }
-
-  .db-lobby-hero {
-    gap: 14px;
-  }
-
-  .db-lobby-cover-wrap {
-    width: min(124px, 34vw);
-  }
-
-  .db-lobby-info {
-    gap: 5px;
-  }
-
-  .db-lobby-role {
-    font-size: 13px;
-  }
-
-  .db-lobby-status {
-    font-size: 13px;
-  }
-
-  .db-lobby-deck-name {
-    font-size: 21px;
-    line-height: 1.15;
-  }
-
-  .db-lobby-clan {
-    font-size: 14.5px;
-  }
-
-  .db-lobby-fv {
-    font-size: 13.5px;
-  }
-
-  .db-lobby-player-actions {
-    flex-direction: row;
-    margin-top: 8px;
-    gap: 8px;
-  }
-
-  .db-lobby-player-actions .db-btn {
-    width: auto;
-    min-height: 42px;
-    padding: 8px 14px;
-    font-size: 13px;
-  }
-
-  .db-lobby-footer {
-    margin-top: 4px;
-    padding-top: 14px;
-  }
-
-  .db-lobby-footer .db-btn {
-    min-height: 44px;
-    padding: 10px 22px;
-    font-size: 14.5px;
-  }
-
-  .db-vs-divider {
-    margin: 2px 0;
-  }
-
-  .db-vs-divider span {
-    width: 60px;
-    height: 60px;
-    font-size: 17px;
-  }
-
-  .db-vs-divider span::before {
-    inset: -12px;
-  }
-
-  .db-vs-divider span::after {
-    width: 34px;
-    height: 34px;
-  }
-}
-
-/* ==========================================
-   MOBILE PORTRAIT ARENA HUD (R3 RUNIC STYLE)
-   ========================================== */
-.vz-top-hud {
-  background: linear-gradient(180deg, rgba(24, 5, 14, 0.96) 0%, rgba(12, 4, 12, 0.72) 74%, transparent 100%);
-}
-
-.vz-bottom-hud {
-  background: linear-gradient(0deg, rgba(4, 10, 26, 0.98) 0%, rgba(6, 15, 36, 0.76) 76%, transparent 100%);
-}
-
-.vz-plate-name {
-  font-family: var(--font-crest);
-  letter-spacing: 0.08em;
-}
-
-.vz-self-plate .vz-plate-name {
-  color: #e0f2fe;
-}
-
-.vz-self-plate.is-active .vz-plate-name {
-  color: #fde047;
-}
-
-/* Damage Labels (Full-Bordered Metallic Pointed Strips) */
-.vz-dmg-label {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: none;
-  font-family: var(--font-ui);
-  letter-spacing: 0.1em;
-}
-
-.vz-dmg-label::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.vz-dmg-label.crimson {
-  background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%);
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%);
-  padding: 2.5px calc(15px * var(--vz-hud-scale, 1)) 2.5px calc(8px * var(--vz-hud-scale, 1));
-}
-
-.vz-dmg-label.crimson::after {
-  background: linear-gradient(90deg, #5c1024 0%, #240610 100%);
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
-}
-
-.vz-dmg-label.azure {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%);
-  padding: 2.5px calc(8px * var(--vz-hud-scale, 1)) 2.5px calc(15px * var(--vz-hud-scale, 1));
-}
-
-.vz-dmg-label.azure::after {
-  background: linear-gradient(270deg, #0c3b6e 0%, #071936 100%);
-  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%);
-}
-
-.vz-self-plate.is-active .vz-dmg-label.azure {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  color: #fef3c7;
-}
-
-.vz-self-plate.is-active .vz-dmg-label.azure::after {
-  background: linear-gradient(270deg, #6b340a 0%, #241005 100%);
-}
-
-/* Crisp Full-Bordered Damage Crystal Pips */
-.vz-dmg-pips {
-  gap: calc(4px * var(--vz-hud-scale, 1));
-  padding: 3px 3px 1px;
-}
-
-.vz-dmg-pips .dmg-pip {
-  width: calc(clamp(14px, 3.8vw, 18px) * var(--vz-hud-scale, 1));
-  height: calc(10px * var(--vz-hud-scale, 1));
-  clip-path: none;
-  transform: skewX(-18deg);
-  border-radius: 1.5px;
-  background: rgba(12, 18, 34, 0.92);
-  border: 1.5px solid rgba(203, 213, 225, 0.55);
-  box-shadow: none;
-}
-
-.vz-opp-plate .vz-dmg-pips .dmg-pip:not(.filled):not(.used) {
-  border-color: rgba(251, 113, 133, 0.72);
-  background: rgba(40, 8, 20, 0.78);
-}
-
-.vz-self-plate .vz-dmg-pips .dmg-pip:not(.filled):not(.used) {
-  border-color: rgba(125, 211, 252, 0.72);
-  background: rgba(8, 22, 48, 0.78);
-}
-
-.vz-dmg-pips .dmg-pip.filled {
-  background: linear-gradient(180deg, #fde047 0%, #f97316 50%, #dc2626 100%);
-  border-color: #fef08a;
-  box-shadow: 0 0 8px rgba(249, 115, 22, 0.75);
-}
-
-.vz-dmg-pips .dmg-pip.used {
-  background: #334155;
-  border-color: #94a3b8;
-}
-
-/* Full-Bordered Pointed Hex Counter Ribbons (Top Crimson & Bottom Azure) */
-.vz-ribbon.crimson,
-.vz-ribbon.azure {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: none;
-  border-radius: 0;
-  transform: none;
-  margin-left: 0;
-  padding: 0 calc(8px * var(--vz-hud-scale, 1));
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-}
-
-.vz-ribbon.crimson {
-  background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%);
-  box-shadow: 0 2px 14px rgba(244, 63, 94, 0.3);
-}
-
-.vz-ribbon.crimson::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fda4af'/%3E%3C/svg%3E") center -5px / 7px 7px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%23fda4af'/%3E%3C/svg%3E") center calc(100% + 5px) / 7px 7px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #5c1024 0%, #240610 75%, #120309 100%);
-  pointer-events: none;
-}
-
-.vz-ribbon.crimson::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.24;
-  pointer-events: none;
-  animation: runeSpinSlow 28s linear infinite;
-}
-
-.vz-ribbon.azure {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  box-shadow: 0 -2px 14px rgba(56, 189, 248, 0.3);
-}
-
-.vz-ribbon.azure::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center -5px / 7px 7px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpolygon points='5,0 10,5 5,10 0,5' fill='%237dd3fc'/%3E%3C/svg%3E") center calc(100% + 5px) / 7px 7px no-repeat,
-    radial-gradient(ellipse at 50% 50%, #0c3b6e 0%, #071936 75%, #040c1e 100%);
-  pointer-events: none;
-}
-
-.vz-ribbon.azure::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(1.3) brightness(1.25);
-  opacity: 0.24;
-  pointer-events: none;
-  animation: runeSpinSlow 28s linear infinite;
-}
-
-.vz-ribbon.crimson .vz-seg > * {
-  transform: none;
-}
-
-.vz-ribbon.crimson .vz-seg,
-.vz-ribbon.azure .vz-seg {
-  padding: 6px calc(clamp(6px, 2vw, 10px) * var(--vz-hud-scale, 1));
-}
-
-.vz-ribbon.crimson .vz-seg {
-  border-right: 1px solid rgba(251, 113, 133, 0.35);
-}
-
-.vz-ribbon.azure .vz-seg {
-  border-right: 1px solid rgba(125, 211, 252, 0.35);
-}
-
-/* Full-Bordered Octagonal Runic Menu Button (Top-Right) */
-.mobile-menu-btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  width: 40px;
-  height: 36px;
-  border: none;
-  border-radius: 0;
-  background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%);
-  clip-path: polygon(
-    8px 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    8px 100%,
-    0 calc(100% - 8px),
-    0 8px
-  );
-  color: #ffe4e6;
-  box-shadow: 0 2px 12px rgba(244, 63, 94, 0.32);
-}
-
-.mobile-menu-btn::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  clip-path: polygon(
-    7px 0,
-    calc(100% - 7px) 0,
-    100% 7px,
-    100% calc(100% - 7px),
-    calc(100% - 7px) 100%,
-    7px 100%,
-    0 calc(100% - 7px),
-    0 7px
-  );
-  background: radial-gradient(circle at 50% 50%, #5c1024 0%, #1c050d 100%);
-  pointer-events: none;
-}
-
-.mobile-menu-btn::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
-  background: var(--rune-vc) center / contain no-repeat;
-  opacity: 0.34;
-  pointer-events: none;
-}
-
-.mobile-menu-btn.active {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  color: #fef3c7;
-}
-
-/* Compact-Height Full-Bordered Side Camera Pan Tabs (DMG / DECK) */
-.cam-side-btn {
-  isolation: isolate;
-  overflow: hidden;
-  border: none;
-  width: 28px;
-  padding: 5px 2px;
-  gap: 2px;
-  opacity: 0.88;
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  color: #e0f2fe;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-}
-
-.cam-side-btn:hover,
-.cam-side-btn.active {
-  opacity: 1;
-}
-
-.cam-side-btn.left {
-  clip-path: polygon(0 0, 100% 5px, 100% calc(100% - 5px), 0 100%);
-}
-
-.cam-side-btn.right {
-  clip-path: polygon(0 5px, 100% 0, 100% 100%, 0 calc(100% - 5px));
-}
-
-.cam-side-btn::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  background: radial-gradient(ellipse at 50% 50%, #0c3566 0%, #06132b 80%, #030814 100%);
-  pointer-events: none;
-}
-
-.cam-side-btn.left::after {
-  left: 0;
-  clip-path: polygon(0 0, 100% 4px, 100% calc(100% - 4px), 0 100%);
-}
-
-.cam-side-btn.right::after {
-  right: 0;
-  clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 calc(100% - 4px));
-}
-
-.cam-side-btn::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(1.25) brightness(1.2);
-  opacity: 0.24;
-  pointer-events: none;
-}
-
-.cam-arrow {
-  font-size: 9px;
-}
-
-.cam-lbl {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-
-.cam-side-btn.active {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  color: #fef3c7;
-}
-
-.cam-side-btn.active::after {
-  background: radial-gradient(ellipse at 50% 50%, #7c3f0e 0%, #2a1006 80%, #140603 100%);
-}
-
-/* Slide-Over Utility Drawer & R3 Buttons */
 .mobile-drawer {
   position: relative;
   overflow: hidden;
-  border-radius: 0;
-  border: 1.5px solid rgba(125, 211, 252, 0.58);
-  background: linear-gradient(180deg, rgba(10, 18, 38, 0.97) 0%, rgba(4, 8, 18, 0.99) 100%);
-  clip-path: polygon(
-    14px 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% calc(100% - 14px),
-    calc(100% - 14px) 100%,
-    14px 100%,
-    0 calc(100% - 14px),
-    0 14px
-  );
 }
 
 .mobile-drawer::before {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 280px;
-  height: 280px;
-  margin: -140px 0 0 -140px;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(1.2);
-  opacity: 0.14;
+  right: -52px;
+  bottom: -52px;
+  width: 170px;
+  height: 170px;
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
+  opacity: 0.09;
   pointer-events: none;
+  z-index: 0;
 }
 
 .mobile-drawer > * {
@@ -6684,91 +6469,78 @@ body {
   z-index: 1;
 }
 
-.mobile-drawer-head {
-  font-family: var(--font-crest);
-  letter-spacing: 0.12em;
+@keyframes startupTextFade {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
-.mobile-drawer-close {
-  border-radius: 0;
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-
-.mobile-drawer-btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
+.startup-action,
+.startup-screen.is-ready .startup-action {
+  margin-top: 24px;
+  padding: 0;
   border: none;
   border-radius: 0;
-  padding: 10px 16px;
-  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0 50%);
-  background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%);
-  color: #f1f5f9;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  clip-path: none;
+  color: #ffffff;
+  font-size: clamp(16px, 4.4vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+  animation: startupTextFade 2.2s ease-in-out infinite;
 }
 
-.mobile-drawer-btn::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  z-index: -2;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-  background: radial-gradient(ellipse at 50% 50%, #1e293b 0%, #0b1224 80%, #060a16 100%);
-  pointer-events: none;
-}
-
-.mobile-drawer-btn::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: 78px;
-  height: 78px;
-  margin: -39px 0 0 -39px;
-  background: var(--rune-rg) center / contain no-repeat;
-  filter: hue-rotate(35deg) saturate(0.75) brightness(1.15);
-  opacity: 0.22;
-  pointer-events: none;
-}
-
-.mobile-drawer-btn.active {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  color: #e0f2fe;
-}
-
-.mobile-drawer-btn.active::after {
-  background: radial-gradient(ellipse at 50% 50%, #0d4a82 0%, #081c3e 80%, #040d20 100%);
-}
-
-.mobile-drawer-btn.danger {
-  background: linear-gradient(180deg, #fca5a5 0%, #dc2626 100%);
-  color: #ffe4e6;
-}
-
-.mobile-drawer-btn.danger::after {
-  background: radial-gradient(ellipse at 50% 50%, #88131d 0%, #34080f 80%, #180408 100%);
+.startup-screen.is-ready .startup-action::after {
+  content: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .startup-action::before,
-  .vg-btn::before,
-  .db-btn::before,
-  .vz-ribbon.crimson::before,
-  .vz-ribbon.azure::before,
-  .player-plate::before,
-  .picker-modal::before,
-  .ability-cutin-inner::before,
-  .reveal-banner:not(.ride)::after,
-  .mobile-spotlight-stack::before,
+  .startup-screen::after,
   .deck-builder-overlay.is-lobby::before,
+  .deck-builder-overlay.is-lobby::after,
   .deck-builder-overlay.is-presets::before,
-  .db-lobby-player::before,
+  .deck-builder-overlay.is-presets::after,
   .db-vs-divider span::before,
-  .db-preset-card.is-selected::before {
+  .startup-screen.is-ready .startup-action {
     animation: none;
   }
+}
+
+/* Light-blue rotating rune burst at click/tap location (0.2s fade) */
+@keyframes clickRuneBurst {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+.click-rune-fx {
+  position: fixed;
+  width: 70px;
+  height: 70px;
+  background: url('/mat/vc_circle_rune.png') center / contain no-repeat;
+  filter:
+    brightness(0)
+    invert(1)
+    sepia(1)
+    hue-rotate(165deg)
+    saturate(3.5)
+    brightness(1.15)
+    drop-shadow(0 0 9px rgba(56, 189, 248, 0.95));
+  pointer-events: none;
+  z-index: 99999;
+  will-change: transform, opacity;
+  animation: clickRuneBurst 0.4s ease-out forwards;
 }
