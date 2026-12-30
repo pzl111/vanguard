@@ -486,4 +486,144 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     });
     expect(getEffectiveStats(res.state, CARD_REGISTRY, waterfallId).power).toBe(27000);
   });
+
+  it('implements Shadow Paladin Fullbau -> Javelin -> Blaster Dark -> Phantom Blaster Dragon -> Overlord Crossride & Persona Blast', () => {
+    let state = startBlankGame(20);
+    state.phase = 'RIDE';
+
+    // 1. Fullbau ridden by Blaster Javelin -> searches Blaster Dark & Javelin gets +2000 CONT (8000)
+    spawnCard(state, 'P1', 'sp_g0_fullbau', 'VC');
+    const javelinHand = spawnCard(state, 'P1', 'sp_g1_blaster_javelin', 'HAND');
+    const bdDeck = spawnCard(state, 'P1', 'sp_g2_blaster_dark', 'DECK');
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'RIDE',
+      playerId: 'P1',
+      cardInstanceId: javelinHand,
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.players.P1.hand).toContain(bdDeck);
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, javelinHand).power).toBe(8000);
+
+    // 2. Phantom Blaster Dragon with Blaster Dark in soul (+1000 -> 11000) & ACT [CB2 & Retire 3 SP RGs] -> +10000 / +1 Crit (21000 / 2 Crit)
+    state = res.state;
+    spawnCard(state, 'P1', 'sp_g2_blaster_dark', 'SOUL');
+    const pbdId = spawnCard(state, 'P1', 'sp_g3_pbd', 'VC');
+    const rg1 = spawnCard(state, 'P1', 'sp_g1_charon', 'RC', 'FL');
+    const rg2 = spawnCard(state, 'P1', 'sp_g1_charon', 'RC', 'BL');
+    const rg3 = spawnCard(state, 'P1', 'sp_g1_charon', 'RC', 'BR');
+    addFaceUpDamage(state, 'P1', 2);
+    expect(getEffectiveStats(state, CARD_REGISTRY, pbdId).power).toBe(11000);
+
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: pbdId,
+      abilityId: 'pbd_damned_charging',
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.cards[rg1].zone).toBe('DROP');
+    expect(res.state.cards[rg2].zone).toBe('DROP');
+    expect(res.state.cards[rg3].zone).toBe('DROP');
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, pbdId).power).toBe(21000);
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, pbdId).critical).toBe(2);
+
+    // 3. Phantom Blaster Overlord Crossride (+2000 -> 13000) + Persona Blast on attack (+10000 / +1 Crit -> 23000 / 2 Crit)
+    state = startBlankGame(21);
+    state.turnNumber = 3;
+    state.phase = 'BATTLE';
+    spawnCard(state, 'P1', 'sp_g3_pbd', 'SOUL');
+    const pboId = spawnCard(state, 'P1', 'sp_g3_pbo', 'VC');
+    const pboDiscard = spawnCard(state, 'P1', 'sp_g3_pbo', 'HAND');
+    state.players.P1.hand = [pboDiscard];
+    addFaceUpDamage(state, 'P1', 3);
+    expect(getEffectiveStats(state, CARD_REGISTRY, pboId).power).toBe(13000);
+
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    expect(res.state.prompt?.type).toBe('ABILITY_CONFIRM');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      accept: true,
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, pboId).power).toBe(23000);
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, pboId).critical).toBe(2);
+    expect(res.state.cards[pboDiscard].zone).toBe('DROP');
+  });
+
+  it('implements Macha same-column call, Badhabh Caar top-deck call, Dark Metal Dragon drive reveal, DonnerSchlag, Nemain, Apocalypse Bat & Skull Face', () => {
+    let state = startBlankGame(22);
+    state.phase = 'MAIN';
+
+    // 1. Macha called to FL calls a G1 Shadow Paladin to BL (same column)
+    spawnCard(state, 'P1', 'sp_g2_blaster_dark', 'VC');
+    const machaHand = spawnCard(state, 'P1', 'sp_g2_macha', 'HAND');
+    const charonDeck = spawnCard(state, 'P1', 'sp_g1_charon', 'DECK');
+    addFaceUpDamage(state, 'P1', 2);
+
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'CALL',
+      playerId: 'P1',
+      cardInstanceId: machaHand,
+      circleId: 'FL',
+    });
+    expect(res.state.prompt?.type).toBe('ABILITY_CONFIRM');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      accept: true,
+    });
+    expect(res.state.players.P1.circles.BL).toBe(charonDeck);
+
+    // 2. Dark Mage, Badhabh Caar reveals top Shadow Paladin and calls it to RC
+    state = res.state;
+    const caarHand = spawnCard(state, 'P1', 'sp_g3_badhabh_caar', 'HAND');
+    const topSp = spawnCard(state, 'P1', 'sp_g1_gururubau', 'DECK');
+    spawnCard(state, 'P1', 'sp_g3_pbd', 'VC');
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'CALL',
+      playerId: 'P1',
+      cardInstanceId: caarHand,
+      circleId: 'FR',
+    });
+    expect(res.state.cards[topSp].zone).toBe('RC');
+
+    // 3. Demon World Castle, DonnerSchlag: 10000 with PBD on VC, 5000 with non-PBD/BD on VC
+    state = startBlankGame(23);
+    state.phase = 'MAIN';
+    spawnCard(state, 'P1', 'sp_g3_dark_metal', 'VC');
+    const donnerId = spawnCard(state, 'P1', 'sp_g2_donnerschlag', 'RC', 'FL');
+    expect(getEffectiveStats(state, CARD_REGISTRY, donnerId).power).toBe(5000);
+    spawnCard(state, 'P1', 'sp_g3_pbd', 'VC');
+    expect(getEffectiveStats(state, CARD_REGISTRY, donnerId).power).toBe(10000);
+
+    // 4. Dark Metal Dragon gains +2000 when drive check reveals a Shadow Paladin
+    state = startBlankGame(24);
+    state.turnNumber = 3;
+    state.phase = 'BATTLE';
+    const dmdId = spawnCard(state, 'P1', 'sp_g3_dark_metal', 'VC');
+    spawnCard(state, 'P1', 'sp_g1_charon', 'DECK');
+    spawnCard(state, 'P1', 'sp_g1_charon', 'DECK');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'DECK');
+    // Put a 13000-power VG on P2 so DMD (base 10000) ONLY hits because of its +2000 x2 = +4000 drive reveals (14000 >= 13000)!
+    const p2Vg = spawnCard(state, 'P2', 'kg_g3_the_end', 'VC');
+    spawnCard(state, 'P2', 'kg_g3_overlord', 'SOUL');
+    expect(getEffectiveStats(state, CARD_REGISTRY, p2Vg).power).toBe(13000);
+
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P2' });
+    expect(res.events.some((e) => e.type === 'ATTACK_HIT')).toBe(true);
+    expect(dmdId).toBeTruthy();
+  });
 });

@@ -330,10 +330,11 @@ export class Vanguard3DScene {
     bloomCanvas.width = 256;
     bloomCanvas.height = 256;
     const bctx = bloomCanvas.getContext('2d')!;
-    const bg = bctx.createRadialGradient(128, 128, 36, 128, 128, 128);
-    bg.addColorStop(0.0, 'rgba(255,255,255,0.25)');
-    bg.addColorStop(0.55, 'rgba(255,255,255,0.85)');
-    bg.addColorStop(0.82, 'rgba(255,255,255,0.45)');
+    const bg = bctx.createRadialGradient(128, 128, 28, 128, 128, 128);
+    bg.addColorStop(0.0, 'rgba(255,255,255,0.2)');
+    bg.addColorStop(0.35, 'rgba(255,255,255,0.65)');
+    bg.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+    bg.addColorStop(0.82, 'rgba(255,255,255,0.06)');
     bg.addColorStop(1.0, 'rgba(255,255,255,0)');
     bctx.fillStyle = bg;
     bctx.fillRect(0, 0, 256, 256);
@@ -427,13 +428,13 @@ export class Vanguard3DScene {
         glowGroup.position.set(pos.x, 0.014, pos.z);
         glowGroup.visible = false;
 
-        // Layer 1: Tight radial aura halo hugging the rune circle
-        const auraGeo = new THREE.PlaneGeometry(exactMatSize * 1.04, exactMatSize * 1.04);
+        // Layer 1: Brightened radial aura halo slightly larger than the rune circle
+        const auraGeo = new THREE.PlaneGeometry(exactMatSize * 1.14, exactMatSize * 1.14);
         const auraMat = new THREE.MeshBasicMaterial({
           map: bloomTex,
           color: isVc ? '#dc2626' : '#10b981',
           transparent: true,
-          opacity: 0.45,
+          opacity: 0.65,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           fog: false,
@@ -2438,12 +2439,11 @@ export class Vanguard3DScene {
       bMat.opacity = sMat.opacity * 0.16;
     }
 
-    // Subtle outward-expanding & fading ripple on active mat-circle highlights
+    // Expanded & brightened pulsing radial aura on active mat-circle highlights
     if (this.activeGlowRings.size > 0) {
-      // Continuous cosine opacity glow with fixed 1.0x rune size (sharp, zero scaling growth)
       const wave = 0.5 - 0.5 * Math.cos(this.elapsedClock * 4.2);
       const runeOpacity = 0.38 + wave * 0.62;
-      const auraOpacity = 0.08 + wave * 0.16;
+      const auraOpacity = 0.26 + wave * 0.34;
       for (const key of this.activeGlowRings) {
         const glowGroup = this.circleRings.get(key);
         if (!glowGroup) continue;

@@ -27,6 +27,11 @@ export function checkCondition(
       if (!vg) return false;
       return getCardDef(registry, vg).name.includes(condition.substring);
     }
+    case 'VG_NAME_NOT_IN': {
+      const vg = getVanguard(state, card.ownerId);
+      if (!vg) return true;
+      return !condition.cardNames.includes(getCardDef(registry, vg).name);
+    }
     case 'VG_CLAN': {
       const vg = getVanguard(state, card.ownerId);
       if (!vg) return false;
@@ -102,6 +107,11 @@ export function checkCondition(
       if (!context.newVanguardId) return false;
       const newVg = state.cards[context.newVanguardId];
       return !!newVg && getCardDef(registry, newVg).clan === condition.clan;
+    }
+    case 'REVEALED_CARD_CLAN': {
+      if (!context.revealedCardId) return false;
+      const rev = state.cards[context.revealedCardId];
+      return !!rev && getCardDef(registry, rev).clan === condition.clan;
     }
     case 'IN_ZONE':
       return card.zone === condition.zone;

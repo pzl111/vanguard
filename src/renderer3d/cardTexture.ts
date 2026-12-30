@@ -29,6 +29,7 @@ export function getHologramCutoutTexture(
 function getClanColor(clan: string): { primary: string; accent: string } {
   if (clan === 'Royal Paladin') return { primary: '#1e3a8a', accent: '#60a5fa' };
   if (clan === 'Kagero') return { primary: '#7f1d1d', accent: '#f97316' };
+  if (clan === 'Shadow Paladin') return { primary: '#3b0764', accent: '#a855f7' };
   return { primary: '#1f2937', accent: '#94a3b8' };
 }
 

@@ -80,18 +80,21 @@ export type TriggerEventName =
   | 'ATTACK_HIT_VG'
   | 'ATTACK_HIT_RG'
   | 'BOOSTED_ATTACK_HIT'
-  | 'BOOSTED_ATTACK_HIT_VG';
+  | 'BOOSTED_ATTACK_HIT_VG'
+  | 'DRIVE_CHECK_REVEALED';
 
 export interface AbilityContext {
   newVanguardId?: string;
   attackedUnitId?: string;
   boostedUnitId?: string;
+  revealedCardId?: string;
 }
 
 export type ConditionDef =
   | { type: 'DAMAGE_AT_LEAST'; count: number } // Limit Break 4 / 5
   | { type: 'SOUL_CONTAINS_NAME'; cardName: string } // Crossride / Soul check
   | { type: 'VG_NAME_CONTAINS'; substring: string }
+  | { type: 'VG_NAME_NOT_IN'; cardNames: string[] }
   | { type: 'VG_CLAN'; clan: string }
   | { type: 'VG_GRADE_EXACT'; grade: number }
   | { type: 'NO_OTHER_SAME_CLAN_UNIT' }
@@ -103,6 +106,7 @@ export type ConditionDef =
   | { type: 'BOOSTED_UNIT_IS_CLAN'; clan: string; isVanguard?: boolean }
   | { type: 'RODE_BY_NAME'; cardName: string }
   | { type: 'RODE_BY_CLAN'; clan: string }
+  | { type: 'REVEALED_CARD_CLAN'; clan: string }
   | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' | 'HAND' }
   | { type: 'IN_PHASE'; phase: Phase }
   | { type: 'IS_STANDING' }
@@ -117,6 +121,7 @@ export type CostDef =
   | { type: 'PUT_RC_NAMES_TO_SOUL'; cardNames: string[] }
   | { type: 'RETURN_SELF_FROM_HAND_TO_DECK' }
   | { type: 'RETIRE_SELF' }
+  | { type: 'RETIRE_ALLY_RGS'; count: number; clan?: string }
   | { type: 'DISCARD_HAND'; count: number; sameClan?: boolean; exactName?: string; grade?: number };
 
 export type EffectDef =
@@ -139,7 +144,7 @@ export type EffectDef =
   | { type: 'DRAW'; count: number }
   | { type: 'SOUL_CHARGE'; count: number }
   | { type: 'COUNTER_CHARGE'; count: number }
-  | { type: 'RETIRE_OPPONENT_RG'; count: number; maxGrade?: number; minGrade?: number }
+  | { type: 'RETIRE_OPPONENT_RG'; count: number; maxGrade?: number; minGrade?: number; all?: boolean }
   | { type: 'STAND_SELF' }
   | { type: 'MOVE_SELF_TO_RC' }
   | {
@@ -150,7 +155,9 @@ export type EffectDef =
       race?: string;
       clan?: string;
       allowTrigger?: boolean;
+      sameColumn?: boolean;
     }
+  | { type: 'REVEAL_TOP_CALL_IF_CLAN'; clan: string }
   | { type: 'SUPERIOR_RIDE_FROM_DECK'; exactName: string }
   | { type: 'CALL_FROM_SOUL'; exactName: string }
   | { type: 'PUT_HAND_TO_SOUL'; clan?: string }
@@ -313,6 +320,7 @@ export interface PendingEffectStep {
   step:
     | 'CONFIRM'
     | 'PAY_DISCARD'
+    | 'PAY_RETIRE_ALLY_RG'
     | 'SELECT_RETIRE_TARGET'
     | 'SELECT_CIRCLE'
     | 'SELECT_HAND_TO_SOUL'

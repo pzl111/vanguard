@@ -267,9 +267,18 @@ function canResolveAbilityEffects(
       });
       if (!hasTarget) return false;
     } else if (eff.type === 'SUPERIOR_CALL_FROM_DECK') {
-      const hasOpenCircle = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some(
-        (c) => !player.circles[c]
-      );
+      const sourceCircle = state.cards[sourceInstanceId]?.circleId;
+      const pairedSameCol: Record<CircleId, RearguardCircleId> = {
+        FL: 'BL',
+        BL: 'FL',
+        VC: 'BC',
+        BC: 'BL',
+        FR: 'BR',
+        BR: 'FR',
+      };
+      const hasOpenCircle = eff.sameColumn
+        ? !!sourceCircle && !player.circles[pairedSameCol[sourceCircle]]
+        : (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c]);
       const hasUnit = player.deck.some((id) => {
         const d = getCardDef(registry, state.cards[id]);
         if (!eff.allowTrigger && d.triggerType) return false;
@@ -281,6 +290,8 @@ function canResolveAbilityEffects(
         return true;
       });
       if (!hasOpenCircle || !hasUnit) return false;
+    } else if (eff.type === 'REVEAL_TOP_CALL_IF_CLAN') {
+      if (player.deck.length === 0) return false;
     } else if (eff.type === 'SUPERIOR_RIDE_FROM_DECK') {
       const hasMatch = player.deck.some(
         (id) => getCardDef(registry, state.cards[id]).name === eff.exactName
@@ -395,6 +406,14 @@ function canPayCosts(
       case 'PUT_SELF_TO_SOUL':
       case 'RETIRE_SELF': {
         if (!sourceCard.circleId) return false;
+        break;
+      }
+      case 'RETIRE_ALLY_RGS': {
+        const eligibleRgs = getRearguardIds(state, playerId).filter((id) => {
+          if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+          return true;
+        });
+        if (eligibleRgs.length < cost.count) return false;
         break;
       }
       case 'PUT_RC_NAMES_TO_SOUL': {
@@ -589,6 +608,27 @@ function continueEffectResolution(
       player.deck.unshift(c.instanceId);
     } else if (cost.type === 'RETIRE_SELF') {
       retireUnit(state, registry, events, pe.sourceInstanceId);
+    } else if (cost.type === 'RETIRE_ALLY_RGS') {
+      const validRgs = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        return true;
+      });
+      if (validRgs.length === cost.count) {
+        for (const id of validRgs) {
+          retireUnit(state, registry, events, id);
+        }
+        continue;
+      }
+      pe.step = 'PAY_RETIRE_ALLY_RG';
+      state.prompt = {
+        type: 'CHOOSE_CARD',
+        playerId: pe.playerId,
+        reason: `Retire ${cost.count} of your${cost.clan ? ` ${cost.clan}` : ''} Rear-guard(s)`,
+        validCardIds: validRgs,
+        min: cost.count,
+        max: cost.count,
+      };
+      return;
     } else if (cost.type === 'DISCARD_HAND') {
       const validIds = player.hand.filter((id) => {
         const def = getCardDef(registry, state.cards[id]);
@@ -808,9 +848,20 @@ function continueEffectResolution(
         return;
       }
     } else if (eff.type === 'SUPERIOR_CALL_FROM_DECK') {
-      const openCircle = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).find(
-        (c) => !player.circles[c]
-      );
+      const sourceCircle = state.cards[pe.sourceInstanceId]?.circleId;
+      const pairedSameCol: Record<CircleId, RearguardCircleId> = {
+        FL: 'BL',
+        BL: 'FL',
+        VC: 'BC',
+        BC: 'BL',
+        FR: 'BR',
+        BR: 'FR',
+      };
+      const openCircle = eff.sameColumn
+        ? sourceCircle && !player.circles[pairedSameCol[sourceCircle]]
+          ? pairedSameCol[sourceCircle]
+          : undefined
+        : (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).find((c) => !player.circles[c]);
       const foundId = player.deck.find((id) => {
         const d = getCardDef(registry, state.cards[id]);
         if (!eff.allowTrigger && d.triggerType) return false;
@@ -838,6 +889,33 @@ function continueEffectResolution(
           cardName: getCardDef(registry, c).name,
         });
         queueAutoAbilities(state, registry, 'UNIT_PLACED', foundId);
+      }
+    } else if (eff.type === 'REVEAL_TOP_CALL_IF_CLAN') {
+      const topId = player.deck[0];
+      if (topId) {
+        const topCard = state.cards[topId];
+        const topDef = getCardDef(registry, topCard);
+        const openCircle = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).find(
+          (c) => !player.circles[c]
+        );
+        if (topDef.clan === eff.clan && openCircle) {
+          player.deck.shift();
+          topCard.zone = 'RC';
+          topCard.circleId = openCircle;
+          topCard.orientation = 'STAND';
+          topCard.faceUp = true;
+          player.circles[openCircle] = topId;
+          emit(state, events, 'UNIT_CALLED', pe.playerId, {
+            cardInstanceId: topId,
+            circleId: openCircle,
+            cardName: topDef.name,
+          });
+          queueAutoAbilities(state, registry, 'UNIT_PLACED', topId);
+        } else {
+          const shuf = shuffleArray(player.deck, state.rngState);
+          state.rngState = shuf.nextState;
+          player.deck = shuf.shuffled;
+        }
       }
     } else if (eff.type === 'SUPERIOR_RIDE_FROM_DECK') {
       const foundId = player.deck.find(
@@ -977,7 +1055,7 @@ function continueEffectResolution(
         return true;
       });
       if (validTargets.length > 0) {
-        if (validTargets.length <= eff.count) {
+        if (eff.all || validTargets.length <= eff.count) {
           for (const id of validTargets) {
             retireUnit(state, registry, events, id);
           }
@@ -1290,6 +1368,9 @@ function advanceGame(
             cardInstanceId: topId,
             cardName: def.name,
             triggerType: def.triggerType ?? null,
+          });
+          queueAutoAbilities(state, registry, 'DRIVE_CHECK_REVEALED', battle.attackerId, {
+            revealedCardId: topId,
           });
 
           if (def.triggerType) {
@@ -1717,6 +1798,10 @@ export function applyInput(
           state.cards[id].zone = 'DROP';
           state.cards[id].faceUp = true;
           player.drop.push(id);
+        }
+      } else if (pe.step === 'PAY_RETIRE_ALLY_RG') {
+        for (const id of chosen) {
+          retireUnit(state, registry, events, id);
         }
       } else if (pe.step === 'SELECT_RETIRE_TARGET') {
         for (const id of chosen) {

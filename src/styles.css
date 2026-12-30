@@ -1524,15 +1524,27 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  height: 11vh;
-  background: #000;
+  height: 24vh;
+  pointer-events: none;
 }
 .ride-bar.top {
   top: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.62) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
   animation: rideBarTop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ride-bar.bot {
   bottom: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.62) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
   animation: rideBarBot 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ride-stage {
@@ -4154,9 +4166,9 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 34px;
-  padding: 12px 4px;
+  gap: 5px;
+  width: 28px;
+  padding: 12px 2px;
   border: 1px solid rgba(56, 189, 248, 0.35);
   background: rgba(8, 15, 32, 0.72);
   backdrop-filter: blur(8px);
@@ -4169,13 +4181,13 @@ body {
 .cam-side-btn.left {
   left: 0;
   border-left: 0;
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 10px 10px 0;
 }
 
 .cam-side-btn.right {
   right: 0;
   border-right: 0;
-  border-radius: 12px 0 0 12px;
+  border-radius: 10px 0 0 10px;
 }
 
 .cam-side-btn:hover {
@@ -4192,15 +4204,21 @@ body {
 }
 
 .cam-arrow {
-  font-size: 13px;
+  font-size: 10px;
   line-height: 1;
 }
 
 .cam-lbl {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   line-height: 1;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.cam-side-btn.left .cam-lbl {
+  transform: rotate(180deg);
 }
 
 /* ==========================================
@@ -4992,4 +5010,17 @@ body {
 
 .db-preset-card {
   flex-shrink: 0;
+}
+
+/* Shadow Paladin Clan Accent */
+.db-lobby-player.tone-sp .db-lobby-clan,
+.db-preset-card.tone-sp .db-preset-clan {
+  color: #c084fc;
+}
+
+.db-lobby-player.tone-sp .db-lobby-cover-wrap,
+.db-preset-card.tone-sp .db-preset-art-wrap {
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(168, 85, 247, 0.36);
 }

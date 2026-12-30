@@ -1729,6 +1729,817 @@ const CARDS: CardDefinition[] = [
       },
     ],
   },
+
+  // ==========================================
+  // SHADOW PALADIN — Complete Season 1 Set (BT04 & BT05, 31 Cards)
+  // ==========================================
+  {
+    id: 'sp_g0_fullbau',
+    name: 'Fullbau',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'fullbau_ride',
+        type: 'AUTO',
+        trigger: 'CARD_RODE_OVER_SELF',
+        zones: ['VC'],
+        conditions: [{ type: 'RODE_BY_NAME', cardName: 'Blaster Javelin' }],
+        description:
+          'AUTO: When "Blaster Javelin" rides this unit, search your deck for up to one "Blaster Dark", put it into your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Blaster Dark' }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g0_zappbau',
+    name: 'Zappbau',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 6000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [],
+  },
+  {
+    id: 'sp_g0_phantom_bringer',
+    name: 'Phantom Bringer Demon',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'phantom_bringer_search',
+        type: 'ACT',
+        zones: ['RC'],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 1 },
+          { type: 'RETIRE_ALLY_RGS', count: 2, clan: 'Shadow Paladin' },
+        ],
+        description:
+          'ACT [RC]: [Counter Blast 1 & Retire 2 Shadow Paladin Rear-guards] Search your deck for up to one "Phantom Blaster Overlord" and add it to your hand.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Phantom Blaster Overlord' }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g0_grim_reaper',
+    name: 'Grim Reaper',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [],
+  },
+  {
+    id: 'sp_g0_death_feather',
+    name: 'Death Feather Eagle',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [],
+  },
+  {
+    id: 'sp_g0_abyss_freezer',
+    name: 'Abyss Freezer',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'DRAW',
+    abilities: [],
+  },
+  {
+    id: 'sp_g0_darkside_trumpeter',
+    name: 'Darkside Trumpeter',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'STAND',
+    abilities: [],
+  },
+  {
+    id: 'sp_g0_abyss_healer',
+    name: 'Abyss Healer',
+    clan: 'Shadow Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'HEAL',
+    abilities: [],
+  },
+  {
+    id: 'sp_g1_charon',
+    name: 'Black Sage, Charon',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [],
+  },
+  {
+    id: 'sp_g1_mac_lir',
+    name: 'Dark Shield, Mac Lir',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    tags: ['SENTINEL'],
+    abilities: [
+      {
+        id: 'mac_lir_pg',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED_ON_GC',
+        zones: ['GC'],
+        optional: true,
+        description: 'Sentinel: [Discard 1 Shadow Paladin] When placed on GC, nullify the attack.',
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'ATTACKED_UNIT',
+            stat: 'CANNOT_HIT',
+            value: true,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_blaster_javelin',
+    name: 'Blaster Javelin',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'javelin_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Fullbau' }],
+        description: 'CONT [VC]: If "Fullbau" is in your Soul, this unit gets +2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 2000 }],
+      },
+      {
+        id: 'javelin_search_pbd',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['RC'],
+        optional: true,
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true, grade: 3 }],
+        description:
+          'AUTO: [Discard 1 Grade 3 Shadow Paladin] When placed on RC, search your deck for up to one "Phantom Blaster Dragon" and add it to your hand.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Phantom Blaster Dragon' }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_gururubau',
+    name: 'Gururubau',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'gururubau_atk_vg',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED_VG',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        description:
+          'AUTO [RC]: When this unit attacks a Vanguard, if you have a Shadow Paladin Vanguard, this unit gets +2000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_doranbau',
+    name: 'Doranbau',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'doranbau_boost_bd',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'BOOSTED_UNIT_EXACT_NAME', cardName: 'Blaster Dark' }],
+        description:
+          'AUTO [RC]: When this unit boosts "Blaster Dark", the boosted unit gets +4000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_arianrhod',
+    name: 'Witch of Nostrum, Arianrhod',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'arianrhod_filter',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'IS_STANDING' }],
+        costs: [{ type: 'REST_SELF' }, { type: 'DISCARD_HAND', count: 1 }],
+        description: 'ACT [VC/RC]: [Rest this unit & Discard 1] Draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_apocalypse_bat',
+    name: 'Apocalypse Bat',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 4000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'apocalypse_bat_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        optional: true,
+        conditions: [{ type: 'BOOSTED_UNIT_NAME_CONTAINS', substring: 'Blaster' }],
+        costs: [{ type: 'SOUL_BLAST', count: 1 }],
+        description:
+          'AUTO [RC]: [Soul Blast 1] When this unit boosts a "Blaster" unit, the boosted unit gets +6000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 6000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g1_nightmare_painter',
+    name: 'Nightmare Painter',
+    clan: 'Shadow Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'nightmare_painter_soul',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        description:
+          'AUTO: When placed on VC or RC, if you have a Shadow Paladin Vanguard, put up to one Shadow Paladin from your hand into your soul.',
+        effects: [{ type: 'PUT_HAND_TO_SOUL', clan: 'Shadow Paladin' }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_blaster_dark',
+    name: 'Blaster Dark',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'bd_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Blaster Javelin' }],
+        description:
+          'CONT [VC]: If "Blaster Javelin" is in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'bd_vc_retire',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC'],
+        optional: true,
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO [VC]: [Counter Blast 2] When placed on VC, retire 1 opponent Rear-guard.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_rugos',
+    name: 'Knight of Darkness, Rugos',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 10000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [],
+  },
+  {
+    id: 'sp_g2_macha',
+    name: 'Darkness Maiden, Macha',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'macha_call',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When placed on VC or RC, if you have a Shadow Paladin Vanguard, search your deck for a Grade 1 or less Shadow Paladin and call it to RC in the same column.',
+        effects: [
+          {
+            type: 'SUPERIOR_CALL_FROM_DECK',
+            maxGrade: 1,
+            clan: 'Shadow Paladin',
+            allowTrigger: true,
+            sameColumn: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_nemain',
+    name: 'Skull Witch, Nemain',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 3000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'nemain_draw2',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 1 },
+          { type: 'DISCARD_HAND', count: 1, sameClan: true },
+        ],
+        description:
+          'AUTO: [Counter Blast 1 & Discard 1 Shadow Paladin] When placed on RC, if you have a Shadow Paladin Vanguard, draw 2 cards.',
+        effects: [{ type: 'DRAW', count: 2 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_cursed_lancer',
+    name: 'Cursed Lancer',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'cursed_lancer_cc',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT_VG',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        description:
+          'AUTO [VC/RC]: When this unit\'s attack hits a Vanguard, if you have a Shadow Paladin Vanguard, Counter Charge 1.',
+        effects: [{ type: 'COUNTER_CHARGE', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_fatalita',
+    name: 'Demon World Castle, Fatalita',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'fatalita_intercept',
+        type: 'AUTO',
+        trigger: 'UNIT_INTERCEPTED',
+        zones: ['GC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        description:
+          'AUTO: When this unit intercepts, if you have a Shadow Paladin Vanguard, this unit gets +5000 Shield until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'SHIELD',
+            value: 5000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_donnerschlag',
+    name: 'Demon World Castle, DonnerSchlag',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 10000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'donnerschlag_penalty',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [
+          {
+            type: 'VG_NAME_NOT_IN',
+            cardNames: ['Phantom Blaster Dragon', 'Blaster Dark'],
+          },
+        ],
+        description:
+          'CONT [VC/RC]: If you do not have "Phantom Blaster Dragon" or "Blaster Dark" on VC, this unit gets -5000 Power.',
+        contModifiers: [{ stat: 'POWER', value: -5000 }],
+      },
+      {
+        id: 'donnerschlag_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC', 'RC'],
+        description:
+          'AUTO [VC/RC]: When this unit attacks, this unit gets +2000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_vaha',
+    name: 'Moonlight Witch, Vaha',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'vaha_hit_draw',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Shadow Paladin' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO [VC/RC]: [Counter Blast 2] When this unit\'s attack hits, if you have a Shadow Paladin Vanguard, draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g2_masquerade',
+    name: 'Knight of Nullity, Masquerade',
+    clan: 'Shadow Paladin',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'masquerade_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_NAME_CONTAINS', substring: 'Blaster' }],
+        description:
+          'AUTO [RC]: When this unit attacks, if you have a "Blaster" Vanguard, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_pbd',
+    name: 'Phantom Blaster Dragon',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'pbd_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Blaster Dark' }],
+        description: 'CONT [VC]: If "Blaster Dark" is in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'pbd_damned_charging',
+        type: 'ACT',
+        zones: ['VC'],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 2 },
+          { type: 'RETIRE_ALLY_RGS', count: 3, clan: 'Shadow Paladin' },
+        ],
+        description:
+          'ACT [VC]: [Counter Blast 2 & Retire 3 Shadow Paladin Rear-guards] This unit gets +10000 Power and +1 Critical until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 10000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_pbo',
+    name: 'Phantom Blaster Overlord',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 11000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    tags: ['CROSSRIDE'],
+    abilities: [
+      {
+        id: 'pbo_non_sp_penalty',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'HAS_NON_CLAN_UNIT', clan: 'Shadow Paladin' }],
+        description:
+          'CONT [VC/RC]: If you have a non-Shadow Paladin Vanguard or Rear-guard, this unit gets -2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: -2000 }],
+      },
+      {
+        id: 'pbo_crossride',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Phantom Blaster Dragon' }],
+        description:
+          'CONT [VC]: If "Phantom Blaster Dragon" is in your Soul, this unit gets +2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 2000 }],
+      },
+      {
+        id: 'pbo_persona_blast',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC'],
+        optional: true,
+        costs: [
+          { type: 'COUNTER_BLAST', count: 3 },
+          { type: 'DISCARD_HAND', count: 1, exactName: 'Phantom Blaster Overlord' },
+        ],
+        description:
+          'AUTO [VC]: [Counter Blast 3 & Discard "Phantom Blaster Overlord"] When this unit attacks, this unit gets +10000 Power and +1 Critical until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 10000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_dark_metal',
+    name: 'Dark Metal Dragon',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'dark_metal_drive',
+        type: 'AUTO',
+        trigger: 'DRIVE_CHECK_REVEALED',
+        zones: ['VC'],
+        conditions: [{ type: 'REVEALED_CARD_CLAN', clan: 'Shadow Paladin' }],
+        description:
+          'AUTO [VC]: When this unit\'s drive check reveals a Shadow Paladin, this unit gets +2000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_badhabh_caar',
+    name: 'Dark Mage, Badhabh Caar',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 9000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'badhabh_caar_top_call',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        description:
+          'AUTO: When placed on VC or RC, reveal the top card of your deck. If it is a Shadow Paladin, call it to RC; otherwise shuffle your deck.',
+        effects: [{ type: 'REVEAL_TOP_CALL_IF_CLAN', clan: 'Shadow Paladin' }],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_gusion',
+    name: 'Silver Spear Demon, Gusion',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'gusion_cb2',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description: 'ACT [VC/RC]: [Counter Blast 2] This unit gets +4000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sp_g3_skull_face',
+    name: 'Knight of Purgatory, Skull Face',
+    clan: 'Shadow Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'skull_face_sc1',
+        type: 'AUTO',
+        trigger: 'MAIN_PHASE_START',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: At the beginning of your Main Phase, Soul Charge 1 and this unit gets +2000 Power until end of turn.',
+        effects: [
+          { type: 'SOUL_CHARGE', count: 1 },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'skull_face_megablast',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT',
+        zones: ['VC', 'RC'],
+        optional: true,
+        costs: [
+          { type: 'SOUL_BLAST', count: 8 },
+          { type: 'COUNTER_BLAST', count: 5 },
+        ],
+        description:
+          'AUTO [VC/RC]: [Soul Blast 8 & Counter Blast 5] When this unit\'s attack hits, retire all of your opponent\'s Rear-guards.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 5, all: true }],
+      },
+    ],
+  },
 ];
 
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
@@ -1823,6 +2634,37 @@ const CARD_RACES: Record<string, string> = {
   kg_g3_amber_eclipse: 'Flame Dragon',
   kg_g3_dual_axe: 'Flame Dragon',
   kg_g3_executioner: 'Flame Dragon',
+  sp_g0_fullbau: 'High Beast',
+  sp_g0_zappbau: 'High Beast',
+  sp_g0_phantom_bringer: 'Demon',
+  sp_g0_grim_reaper: 'Demon',
+  sp_g0_death_feather: 'High Beast',
+  sp_g0_abyss_freezer: 'Angel',
+  sp_g0_darkside_trumpeter: 'Angel',
+  sp_g0_abyss_healer: 'Angel',
+  sp_g1_charon: 'Giant',
+  sp_g1_mac_lir: 'Human',
+  sp_g1_blaster_javelin: 'Human',
+  sp_g1_gururubau: 'High Beast',
+  sp_g1_doranbau: 'High Beast',
+  sp_g1_arianrhod: 'Elf',
+  sp_g1_apocalypse_bat: 'Ghost',
+  sp_g1_nightmare_painter: 'Sylph',
+  sp_g2_blaster_dark: 'Human',
+  sp_g2_rugos: 'Human',
+  sp_g2_macha: 'Human',
+  sp_g2_nemain: 'Elf',
+  sp_g2_cursed_lancer: 'Human',
+  sp_g2_fatalita: 'Golem',
+  sp_g2_donnerschlag: 'Golem',
+  sp_g2_vaha: 'Elf',
+  sp_g2_masquerade: 'Human',
+  sp_g3_pbd: 'Abyss Dragon',
+  sp_g3_pbo: 'Abyss Dragon',
+  sp_g3_dark_metal: 'Abyss Dragon',
+  sp_g3_badhabh_caar: 'Elf',
+  sp_g3_gusion: 'Demon',
+  sp_g3_skull_face: 'Human',
 };
 
 for (const id of Object.keys(CARD_REGISTRY)) {
@@ -2070,6 +2912,94 @@ export function getOverlordBurningHornDeck(): { starter: string; deck: string[] 
   };
 }
 
+export function getPhantomBlasterOverlordDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'sp_g0_fullbau',
+    deck: [
+      ...repeat('sp_g0_grim_reaper', 4), // 4 Crit
+      ...repeat('sp_g0_death_feather', 4), // 4 Crit
+      ...repeat('sp_g0_abyss_freezer', 4), // 4 Draw
+      ...repeat('sp_g0_abyss_healer', 4), // 4 Heal
+      ...repeat('sp_g1_mac_lir', 4), // 4 PG
+      ...repeat('sp_g1_blaster_javelin', 4), // 4 Blaster Javelin
+      ...repeat('sp_g1_charon', 4), // 4 Charon
+      ...repeat('sp_g1_nightmare_painter', 2), // 2 Nightmare Painter
+      ...repeat('sp_g2_blaster_dark', 4), // 4 Blaster Dark
+      ...repeat('sp_g2_masquerade', 4), // 4 Masquerade
+      ...repeat('sp_g2_nemain', 3), // 3 Skull Witch, Nemain
+      ...repeat('sp_g3_pbo', 4), // 4 Phantom Blaster Overlord
+      ...repeat('sp_g3_pbd', 4), // 4 Phantom Blaster Dragon
+    ],
+  };
+}
+
+export function getPhantomBlasterDragonDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'sp_g0_fullbau',
+    deck: [
+      ...repeat('sp_g0_grim_reaper', 4), // 4 Crit
+      ...repeat('sp_g0_death_feather', 4), // 4 Crit
+      ...repeat('sp_g0_abyss_freezer', 4), // 4 Draw
+      ...repeat('sp_g0_abyss_healer', 4), // 4 Heal
+      ...repeat('sp_g1_mac_lir', 4), // 4 PG
+      ...repeat('sp_g1_blaster_javelin', 4), // 4 Blaster Javelin
+      ...repeat('sp_g1_doranbau', 3), // 3 Doranbau
+      ...repeat('sp_g1_apocalypse_bat', 3), // 3 Apocalypse Bat
+      ...repeat('sp_g2_blaster_dark', 4), // 4 Blaster Dark
+      ...repeat('sp_g2_macha', 4), // 4 Darkness Maiden, Macha
+      ...repeat('sp_g2_donnerschlag', 3), // 3 DonnerSchlag
+      ...repeat('sp_g3_pbd', 4), // 4 Phantom Blaster Dragon
+      ...repeat('sp_g3_badhabh_caar', 4), // 4 Badhabh Caar
+    ],
+  };
+}
+
+export function getDarkMetalBeatdownDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'sp_g0_zappbau',
+    deck: [
+      ...repeat('sp_g0_grim_reaper', 4), // 4 Crit
+      ...repeat('sp_g0_darkside_trumpeter', 4), // 4 Stand
+      ...repeat('sp_g0_abyss_freezer', 4), // 4 Draw
+      ...repeat('sp_g0_abyss_healer', 4), // 4 Heal
+      ...repeat('sp_g1_mac_lir', 4), // 4 PG
+      ...repeat('sp_g1_charon', 4), // 4 Charon
+      ...repeat('sp_g1_gururubau', 4), // 4 Gururubau
+      ...repeat('sp_g1_arianrhod', 2), // 2 Arianrhod
+      ...repeat('sp_g2_rugos', 4), // 4 Rugos
+      ...repeat('sp_g2_cursed_lancer', 4), // 4 Cursed Lancer
+      ...repeat('sp_g2_fatalita', 3), // 3 Fatalita
+      ...repeat('sp_g3_dark_metal', 4), // 4 Dark Metal Dragon
+      ...repeat('sp_g3_gusion', 4), // 4 Silver Spear Demon, Gusion
+    ],
+  };
+}
+
+export function getSkullFaceMegablastDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'sp_g0_phantom_bringer',
+    deck: [
+      ...repeat('sp_g0_grim_reaper', 4), // 4 Crit
+      ...repeat('sp_g0_death_feather', 4), // 4 Crit
+      ...repeat('sp_g0_abyss_freezer', 4), // 4 Draw
+      ...repeat('sp_g0_abyss_healer', 4), // 4 Heal
+      ...repeat('sp_g1_mac_lir', 4), // 4 PG
+      ...repeat('sp_g1_nightmare_painter', 4), // 4 Nightmare Painter
+      ...repeat('sp_g1_charon', 4), // 4 Charon
+      ...repeat('sp_g1_arianrhod', 2), // 2 Arianrhod
+      ...repeat('sp_g2_vaha', 4), // 4 Moonlight Witch, Vaha
+      ...repeat('sp_g2_cursed_lancer', 4), // 4 Cursed Lancer
+      ...repeat('sp_g2_nemain', 3), // 3 Nemain
+      ...repeat('sp_g3_skull_face', 4), // 4 Knight of Purgatory, Skull Face
+      ...repeat('sp_g3_pbo', 4), // 4 Phantom Blaster Overlord
+    ],
+  };
+}
+
 export const DECK_PRESETS: DeckPreset[] = [
   {
     id: 'rp_default',
@@ -2150,5 +3080,37 @@ export const DECK_PRESETS: DeckPreset[] = [
     coverCardId: 'kg_g3_overlord',
     subtitle: 'Dragonic Overlord • Burning Horn & Raopia',
     getDeck: getOverlordBurningHornDeck,
+  },
+  {
+    id: 'sp_pbo_crossride',
+    name: 'Phantom Blaster Overlord',
+    clan: 'Shadow Paladin',
+    coverCardId: 'sp_g3_pbo',
+    subtitle: 'Phantom Blaster Overlord • Crossride',
+    getDeck: getPhantomBlasterOverlordDeck,
+  },
+  {
+    id: 'sp_pbd_chain',
+    name: 'Phantom Blaster Dragon',
+    clan: 'Shadow Paladin',
+    coverCardId: 'sp_g3_pbd',
+    subtitle: 'Fullbau Ride Chain • Macha & Badhabh Caar',
+    getDeck: getPhantomBlasterDragonDeck,
+  },
+  {
+    id: 'sp_dark_metal',
+    name: 'Dark Metal Beatdown',
+    clan: 'Shadow Paladin',
+    coverCardId: 'sp_g3_dark_metal',
+    subtitle: 'Dark Metal Dragon • Gururubau & Cursed Lancer',
+    getDeck: getDarkMetalBeatdownDeck,
+  },
+  {
+    id: 'sp_skull_face',
+    name: 'Purgatory Megablast',
+    clan: 'Shadow Paladin',
+    coverCardId: 'sp_g3_skull_face',
+    subtitle: 'Skull Face • Vaha & Phantom Bringer',
+    getDeck: getSkullFaceMegablastDeck,
   },
 ];
