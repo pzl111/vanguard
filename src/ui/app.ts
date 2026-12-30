@@ -1,9 +1,11 @@
 import { chooseBotInput } from '../ai/bot.ts';
+import { DeckConfig } from '../cards/registry.ts';
 import {
   CARD_REGISTRY,
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
+import { DeckBuilderOverlay } from './deckBuilder.ts';
 import { applyInput, canActivateAct, createInitialState } from '../engine/engine.ts';
 import { BEHIND_CIRCLE, getCardDef, opponentOf } from '../engine/state.ts';
 import { getEffectiveStats } from '../engine/stats.ts';
@@ -22,6 +24,7 @@ import {
   TRIGGER_ICON_URLS,
 } from '../renderer3d/cardTexture.ts';
 import {
+  CameraPanMode,
   DEFAULT_VIEW_TUNING,
   Vanguard3DScene,
   ViewTuning,
@@ -38,6 +41,7 @@ export interface AppOptions {
   initialViewMode?: '3D' | '2D';
   initialVsBot?: boolean;
   seed?: number;
+  skipDeckSetup?: boolean;
 }
 
 export class MinimalVanguardApp {
@@ -91,6 +95,11 @@ export class MinimalVanguardApp {
   private startupScreen = document.querySelector<HTMLButtonElement>('#startup-screen');
   private startupStartedAt = 0;
   private startupReadyTimer: number | null = null;
+  private p1Deck: DeckConfig = getRoyalPaladinStarterDeck();
+  private p2Deck: DeckConfig = getKageroStarterDeck();
+  private deckBuilder: DeckBuilderOverlay | null = null;
+  private isDeckSetupOpen = false;
+  private cameraPan: CameraPanMode = 'CENTER';
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
@@ -140,8 +149,52 @@ export class MinimalVanguardApp {
       );
     }
     this.newGame();
+    if (!options.skipDeckSetup) {
+      this.openDeckBuilder(false);
+    }
     if (this.viewMode === '2D') {
       requestAnimationFrame(() => this.markStartupReady());
+    }
+  }
+
+  private openDeckBuilder(allowCancel: boolean): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    this.closeDeckBuilder();
+    this.isDeckSetupOpen = true;
+    this.deckBuilder = new DeckBuilderOverlay({
+      p1Deck: this.p1Deck,
+      p2Deck: this.p2Deck,
+      vsBot: this.vsBot,
+      allowCancel,
+      onStart: ({ p1Deck, p2Deck, vsBot }) => {
+        this.p1Deck = p1Deck;
+        this.p2Deck = p2Deck;
+        this.vsBot = vsBot;
+        this.closeDeckBuilder();
+        if (this.scene3d) {
+          this.scene3d.dispose();
+          this.scene3d = null;
+        }
+        this.newGame();
+      },
+      onCancel: allowCancel
+        ? () => {
+            this.closeDeckBuilder();
+            this.scheduleBotIfNeeded();
+          }
+        : undefined,
+    });
+    this.root.appendChild(this.deckBuilder.getElement());
+  }
+
+  private closeDeckBuilder(): void {
+    this.isDeckSetupOpen = false;
+    if (this.deckBuilder) {
+      this.deckBuilder.getElement().remove();
+      this.deckBuilder = null;
     }
   }
 
@@ -206,25 +259,27 @@ export class MinimalVanguardApp {
       this.promptDelayTimer = null;
     }
     this.isPresentingReveal = false;
-    const rp = getRoyalPaladinStarterDeck();
-    const kg = getKageroStarterDeck();
     const res = createInitialState({
       seed: this.fixedSeed ?? Math.floor(Math.random() * 100000),
       p1Name: 'Aichi',
       p2Name: this.vsBot ? 'Kai' : 'Player 2',
-      p1StarterDefId: rp.starter,
-      p1DeckDefIds: rp.deck,
-      p2StarterDefId: kg.starter,
-      p2DeckDefIds: kg.deck,
+      p1StarterDefId: this.p1Deck.starter,
+      p1DeckDefIds: this.p1Deck.deck,
+      p2StarterDefId: this.p2Deck.starter,
+      p2DeckDefIds: this.p2Deck.deck,
       registry: CARD_REGISTRY,
     });
     this.state = res.state;
     this.lastError = null;
     this.undoStack = [];
     this.redoStack = [];
+    this.cameraPan = 'CENTER';
+    this.scene3d?.setCameraPan('CENTER');
     this.clearSelections();
     this.render(true);
-    this.scheduleBotIfNeeded();
+    if (!this.isDeckSetupOpen) {
+      this.scheduleBotIfNeeded();
+    }
   }
 
   private isBotTurnFor(state: GameState): boolean {
@@ -371,7 +426,7 @@ export class MinimalVanguardApp {
       const cardInst = this.state.cards[cardId];
       const cardDef = cardInst ? getCardDef(CARD_REGISTRY, cardInst) : null;
       const isOppSkill = !!cardInst && cardInst.ownerId !== this.getViewingPlayer();
-      kicker = isOppSkill ? '' : 'SKILL ACTIVATED';
+      kicker = '';
       title = cardDef?.name ?? 'Ability';
       sub = this.formatSkillHtml(String(abilityEv.payload.description ?? ''));
       tone = isOppSkill ? 'trigger skill opp-skill' : 'trigger skill';
@@ -910,8 +965,7 @@ export class MinimalVanguardApp {
       this.state = res.state;
       this.clearSelections();
       const skipOwnAbilityBanner =
-        (input.type === 'RESPOND_PROMPT' && input.accept === true) ||
-        input.type === 'ACTIVATE_ACT';
+        input.type === 'RESPOND_PROMPT' && input.accept === true;
       const hasRideEvent = res.events.some((e) => e.type === 'CARD_RODE');
       if (hasRideEvent) {
         if (this.revealStartTimer !== null) {
@@ -1194,16 +1248,14 @@ export class MinimalVanguardApp {
           return;
         }
 
-        // Clicking your Vanguard: if it has a playable ACT skill, select it (showing Activate + View Soul);
-        // otherwise open Soul viewer directly if there are cards in Soul!
+        // Clicking your Vanguard: select VC so its floating menu shows Activate Skill + Soul (N)
+        // instead of immediately hijacking the click into the full Soul popup!
         if (circleId === 'VC' && unitId) {
           const acts = this.getPlayableActAbilities(viewing, unitId);
-          if (acts.length > 0) {
+          const hasSoul = this.state.players[viewing].soul.length > 0;
+          if (acts.length > 0 || hasSoul) {
             this.selectedFieldCircle = 'VC';
             this.viewingSoulOf = null;
-          } else if (this.state.players[viewing].soul.length > 0) {
-            this.selectedFieldCircle = null;
-            this.viewingSoulOf = this.viewingSoulOf === viewing ? null : viewing;
           } else {
             this.selectedFieldCircle = null;
           }
@@ -1634,6 +1686,11 @@ export class MinimalVanguardApp {
       }
 
       grid.append(
+        makeDrawerBtn('🃏 Edit Decks', () => {
+          this.mobileDrawerOpen = false;
+          this.render();
+          this.openDeckBuilder(true);
+        }),
         makeDrawerBtn(
           '↻ New Game',
           () => {
@@ -2019,6 +2076,13 @@ export class MinimalVanguardApp {
         this.render();
       };
 
+      const decksPill = document.createElement('button');
+      decksPill.className = 'util-pill';
+      decksPill.textContent = '🃏 Decks';
+      decksPill.onclick = () => {
+        this.openDeckBuilder(true);
+      };
+
       const resetPill = document.createElement('button');
       resetPill.className = 'util-pill';
       resetPill.textContent = '↻ New';
@@ -2030,7 +2094,14 @@ export class MinimalVanguardApp {
         this.newGame();
       };
 
-      const utilPills: HTMLButtonElement[] = [undoPill, redoPill, peekPill, tunePill, aiPill];
+      const utilPills: HTMLButtonElement[] = [
+        undoPill,
+        redoPill,
+        peekPill,
+        tunePill,
+        aiPill,
+        decksPill,
+      ];
       if (isFullscreenSupported()) {
         const fsPill = document.createElement('button');
         fsPill.className = `util-pill ${isFullscreen() ? 'active' : ''}`;
@@ -2071,6 +2142,7 @@ export class MinimalVanguardApp {
         <div class="picker-sub">${this.state.winReason ?? ''}</div>
       `;
       modal.appendChild(this.makeBtn('Play Again', 'gold', () => this.newGame()));
+      modal.appendChild(this.makeBtn('Edit Decks', 'cyan', () => this.openDeckBuilder(true)));
       this.hudLayer.appendChild(modal);
     } else if (this.isBotTurn()) {
       guideText = `${this.state.players.P2.name} is making a move…`;
@@ -2300,13 +2372,33 @@ export class MinimalVanguardApp {
         this.selectedFieldCircle === 'BR';
 
       if (this.selectedHandCardId) {
-        guideText = 'Tap a Rear-guard circle to Call (calling over a unit retires it)';
+        const handActs = this.getPlayableActAbilities(viewing, this.selectedHandCardId);
+        if (handActs.length > 0) {
+          const handDef = getCardDef(CARD_REGISTRY, this.state.cards[this.selectedHandCardId]);
+          guideText = `${handDef.name} — Activate hand skill or tap a Rear-guard circle to Call`;
+          for (const ab of handActs) {
+            dock.appendChild(
+              this.makeBtn('Activate Hand Skill', 'gold', () =>
+                this.dispatch({
+                  type: 'ACTIVATE_ACT',
+                  playerId: viewing,
+                  sourceInstanceId: this.selectedHandCardId!,
+                  abilityId: ab.id,
+                })
+              )
+            );
+          }
+        } else {
+          guideText = 'Tap a Rear-guard circle to Call (calling over a unit retires it)';
+        }
         guideAccent = true;
       } else if (this.selectedFieldCircle && selDef) {
         if (selActs.length > 0 && isSideSel) {
           guideText = `${selDef.name} — Activate its skill or tap the paired circle to move/swap`;
         } else if (selActs.length > 0) {
           guideText = `${selDef.name} — ${selActs[0].description}`;
+        } else if (this.selectedFieldCircle === 'VC') {
+          guideText = `${selDef.name} — Tap Soul to view Soul`;
         } else {
           guideText = 'Tap the other circle in this column to move or swap';
         }
@@ -2471,6 +2563,71 @@ export class MinimalVanguardApp {
       }
     }
 
+    // Side camera pan buttons in 3D mode (Left = Damage Zone, Right = Deck & Drop Zone)
+    if (this.viewMode === '3D' && this.state.phase !== 'GAME_OVER') {
+      const setPan = (next: CameraPanMode) => {
+        this.cameraPan = next;
+        this.scene3d?.setCameraPan(next);
+        this.render();
+      };
+
+      const leftBtn = document.createElement('button');
+      leftBtn.type = 'button';
+      leftBtn.className = `cam-side-btn left ${this.cameraPan === 'LEFT' ? 'active' : ''}`;
+      leftBtn.setAttribute(
+        'aria-label',
+        this.cameraPan === 'CENTER' ? 'Pan camera to Damage Zone' : 'Return camera to center'
+      );
+      if (this.cameraPan === 'CENTER') {
+        leftBtn.innerHTML = '<span class="cam-arrow">◀</span><span class="cam-lbl">DMG</span>';
+        leftBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('LEFT');
+        };
+      } else if (this.cameraPan === 'LEFT') {
+        leftBtn.innerHTML = '<span class="cam-arrow">✕</span><span class="cam-lbl">BACK</span>';
+        leftBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('CENTER');
+        };
+      } else {
+        leftBtn.innerHTML = '<span class="cam-arrow">◀</span><span class="cam-lbl">FIELD</span>';
+        leftBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('CENTER');
+        };
+      }
+
+      const rightBtn = document.createElement('button');
+      rightBtn.type = 'button';
+      rightBtn.className = `cam-side-btn right ${this.cameraPan === 'RIGHT' ? 'active' : ''}`;
+      rightBtn.setAttribute(
+        'aria-label',
+        this.cameraPan === 'CENTER' ? 'Pan camera to Deck Zone' : 'Return camera to center'
+      );
+      if (this.cameraPan === 'CENTER') {
+        rightBtn.innerHTML = '<span class="cam-arrow">▶</span><span class="cam-lbl">DECK</span>';
+        rightBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('RIGHT');
+        };
+      } else if (this.cameraPan === 'RIGHT') {
+        rightBtn.innerHTML = '<span class="cam-arrow">✕</span><span class="cam-lbl">BACK</span>';
+        rightBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('CENTER');
+        };
+      } else {
+        rightBtn.innerHTML = '<span class="cam-arrow">▶</span><span class="cam-lbl">FIELD</span>';
+        rightBtn.onclick = (e) => {
+          e.stopPropagation();
+          setPan('CENTER');
+        };
+      }
+
+      this.hudLayer.append(leftBtn, rightBtn);
+    }
+
     if (this.lastError) {
       const err = document.createElement('div');
       err.className = 'toast-error';
@@ -2564,7 +2721,10 @@ export class MinimalVanguardApp {
       const b = this.state.battle;
       let displayPower = stats.power;
       let roleClass = '';
-      let rightMetaHtml = `<span class="unit-crit-box${stats.critical > 1 ? ' is-high' : ''}"><img class="vg-inline-icon vg-sym-gold" src="icons/symbols/critical.png" alt="Critical" />${stats.critical}</span>`;
+      let rightMetaHtml =
+        stats.critical > 1
+          ? `<span class="unit-crit-box is-high"><img class="vg-inline-icon vg-sym-gold" src="icons/symbols/critical.png" alt="Critical" />${stats.critical}</span>`
+          : '';
 
       if (b && unitId === b.attackerId) {
         const boostPwr = b.boosterId
@@ -2970,6 +3130,7 @@ export class MinimalVanguardApp {
         },
         onTriggerBurst: (tType, cardId) => this.showTriggerAlertNow(tType, cardId),
       });
+      this.scene3d.setCameraPan(this.cameraPan);
       this.scene3d.setViewTuning(this.viewTuning);
       this.render(false);
     }

@@ -69,17 +69,42 @@ export type TriggerEventName =
   | 'CARD_RODE_OVER_SELF'
   | 'UNIT_PLACED'
   | 'UNIT_PLACED_ON_GC'
+  | 'UNIT_INTERCEPTED'
+  | 'MAIN_PHASE_START'
+  | 'CARD_PUT_TO_SOUL'
+  | 'OPPONENT_RG_RETIRED'
   | 'ATTACK_DECLARED'
+  | 'ATTACK_DECLARED_VG'
+  | 'BOOST_DECLARED'
   | 'ATTACK_HIT'
   | 'ATTACK_HIT_VG'
-  | 'BOOSTED_ATTACK_HIT';
+  | 'ATTACK_HIT_RG'
+  | 'BOOSTED_ATTACK_HIT'
+  | 'BOOSTED_ATTACK_HIT_VG';
+
+export interface AbilityContext {
+  newVanguardId?: string;
+  attackedUnitId?: string;
+  boostedUnitId?: string;
+}
 
 export type ConditionDef =
   | { type: 'DAMAGE_AT_LEAST'; count: number } // Limit Break 4 / 5
   | { type: 'SOUL_CONTAINS_NAME'; cardName: string } // Crossride / Soul check
   | { type: 'VG_NAME_CONTAINS'; substring: string }
+  | { type: 'VG_CLAN'; clan: string }
+  | { type: 'VG_GRADE_EXACT'; grade: number }
+  | { type: 'NO_OTHER_SAME_CLAN_UNIT' }
+  | { type: 'HAS_NON_CLAN_UNIT'; clan: string }
+  | { type: 'ALLY_GRADE_CLAN_AT_LEAST'; grade: number; clan: string; count: number }
+  | { type: 'OPPONENT_RG_AT_MOST'; count: number }
   | { type: 'BOOSTED_UNIT_NAME_CONTAINS'; substring: string }
-  | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' }
+  | { type: 'BOOSTED_UNIT_EXACT_NAME'; cardName: string }
+  | { type: 'BOOSTED_UNIT_IS_CLAN'; clan: string; isVanguard?: boolean }
+  | { type: 'RODE_BY_NAME'; cardName: string }
+  | { type: 'RODE_BY_CLAN'; clan: string }
+  | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' | 'HAND' }
+  | { type: 'IN_PHASE'; phase: Phase }
   | { type: 'IS_STANDING' }
   | { type: 'ONCE_PER_TURN' }
   | { type: 'IS_YOUR_TURN' };
@@ -89,15 +114,26 @@ export type CostDef =
   | { type: 'SOUL_BLAST'; count: number }
   | { type: 'REST_SELF' }
   | { type: 'PUT_SELF_TO_SOUL' }
+  | { type: 'PUT_RC_NAMES_TO_SOUL'; cardNames: string[] }
+  | { type: 'RETURN_SELF_FROM_HAND_TO_DECK' }
   | { type: 'RETIRE_SELF' }
-  | { type: 'DISCARD_HAND'; count: number; sameClan?: boolean; exactName?: string };
+  | { type: 'DISCARD_HAND'; count: number; sameClan?: boolean; exactName?: string; grade?: number };
 
 export type EffectDef =
   | {
       type: 'ADD_MODIFIER';
-      target: 'SELF' | 'NEW_VANGUARD' | 'ATTACKED_UNIT' | 'VANGUARD';
+      target: 'SELF' | 'NEW_VANGUARD' | 'ATTACKED_UNIT' | 'VANGUARD' | 'BOOSTED_UNIT';
       stat: ModifierStat;
       value: number | boolean;
+      duration: ModifierDuration;
+    }
+  | {
+      type: 'BUFF_ALLY_RGS';
+      maxCount: number;
+      clan?: string;
+      includeVanguard?: boolean;
+      stat: ModifierStat;
+      value: number;
       duration: ModifierDuration;
     }
   | { type: 'DRAW'; count: number }
@@ -106,14 +142,27 @@ export type EffectDef =
   | { type: 'RETIRE_OPPONENT_RG'; count: number; maxGrade?: number; minGrade?: number }
   | { type: 'STAND_SELF' }
   | { type: 'MOVE_SELF_TO_RC' }
-  | { type: 'SUPERIOR_CALL_FROM_DECK'; maxGrade: number }
-  | { type: 'SEARCH_DECK_TO_HAND'; maxGrade?: number; nameContains?: string };
+  | {
+      type: 'SUPERIOR_CALL_FROM_DECK';
+      maxGrade?: number;
+      exactNames?: string[];
+      nameContains?: string;
+      race?: string;
+      clan?: string;
+      allowTrigger?: boolean;
+    }
+  | { type: 'SUPERIOR_RIDE_FROM_DECK'; exactName: string }
+  | { type: 'CALL_FROM_SOUL'; exactName: string }
+  | { type: 'PUT_HAND_TO_SOUL'; clan?: string }
+  | { type: 'SEARCH_DECK_TO_HAND'; maxGrade?: number; nameContains?: string; exactName?: string; clan?: string }
+  | { type: 'GRANT_TEMP_ABILITY'; ability: AbilityDef; duration: ModifierDuration }
+  | { type: 'SCHEDULE_RETURN_SELF_TO_DECK_AT_END' };
 
 export interface AbilityDef {
   id: string;
   type: AbilityType;
   description: string;
-  zones: ('VC' | 'RC' | 'GC')[];
+  zones: ('VC' | 'RC' | 'GC' | 'HAND')[];
   /** Required for AUTO abilities */
   trigger?: TriggerEventName;
   conditions?: ConditionDef[];
@@ -238,10 +287,14 @@ export interface PendingAutoAbility {
   playerId: PlayerId;
   sourceInstanceId: string;
   ability: AbilityDef;
-  context: {
-    newVanguardId?: string;
-    attackedUnitId?: string;
-  };
+  context: AbilityContext;
+}
+
+export interface GrantedAbility {
+  id: string;
+  targetInstanceId: string;
+  ability: AbilityDef;
+  duration: ModifierDuration;
 }
 
 export interface PendingTriggerState {
@@ -256,16 +309,20 @@ export interface PendingEffectStep {
   playerId: PlayerId;
   sourceInstanceId: string;
   ability: AbilityDef;
-  context: {
-    newVanguardId?: string;
-    attackedUnitId?: string;
-  };
-  step: 'CONFIRM' | 'PAY_DISCARD' | 'SELECT_RETIRE_TARGET' | 'SELECT_CIRCLE';
+  context: AbilityContext;
+  step:
+    | 'CONFIRM'
+    | 'PAY_DISCARD'
+    | 'SELECT_RETIRE_TARGET'
+    | 'SELECT_CIRCLE'
+    | 'SELECT_HAND_TO_SOUL'
+    | 'SELECT_BUFF_TARGETS';
   remainingCosts: CostDef[];
   remainingEffects: EffectDef[];
   discardSameClan?: string;
   discardCount?: number;
   retireMaxGrade?: number;
+  buffEffect?: { stat: ModifierStat; value: number; duration: ModifierDuration };
   announced?: boolean;
 }
 
@@ -312,6 +369,8 @@ export interface GameState {
   players: Record<PlayerId, PlayerState>;
   cards: Record<string, CardInstance>;
   modifiers: Modifier[];
+  grantedAbilities: GrantedAbility[];
+  endOfTurnReturnToDeck: string[];
   battle: BattleContext | null;
   pendingAutos: PendingAutoAbility[];
   pendingTrigger: PendingTriggerState | null;

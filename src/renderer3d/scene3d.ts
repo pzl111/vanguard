@@ -43,6 +43,8 @@ export interface Scene3DCallbacks {
   onTriggerBurst?: (triggerType: string, cardInstanceId: string) => void;
 }
 
+export type CameraPanMode = 'CENTER' | 'LEFT' | 'RIGHT';
+
 export interface Scene3DSelection {
   selectedHandCardId: string | null;
   selectedAttackerCircle: CircleId | null;
@@ -194,6 +196,7 @@ export class Vanguard3DScene {
   private baseCamLook = new THREE.Vector3(0, 0, 0.9);
   private currentCamLook = new THREE.Vector3(0, 0, 0.9);
   private focusDamageZone = false;
+  private cameraPan: CameraPanMode = 'CENTER';
   private focusDamageCount = 0;
 
   private hoveredCardId: string | null = null;
@@ -1121,8 +1124,7 @@ export class Vanguard3DScene {
         }
       }
 
-      const hasCritBadge =
-        isFieldUnit && (battleInfo?.role === 'ATTACKER' || stats.critical > 1);
+      const hasCritBadge = isFieldUnit && stats.critical > 1;
       const texKey = `${def.id}:${stats.power}:${stats.critical}:${renderMode}`;
       const badgeKey = `${stats.grade}:${displayPower}:${stats.critical}:${def.basePower}:${battleInfo?.role ?? 'NONE'}:${battleInfo?.addedShield ?? 0}:${battleInfo?.isNullified ? 1 : 0}:${battleInfo?.isGuarded ? 1 : 0}`;
 
@@ -1348,7 +1350,8 @@ export class Vanguard3DScene {
       // Hide 3D hand meshes when portrait 2D hand overlay is active, during Heal Damage focus, or opponent hand is hidden
       const hideThisHandCard =
         inst.zone === 'HAND' &&
-        (((!!selection.hideBottom3DHand || this.focusDamageZone) && inst.ownerId === viewing) ||
+        (((!!selection.hideBottom3DHand || this.focusDamageZone || this.cameraPan !== 'CENTER') &&
+          inst.ownerId === viewing) ||
           (!!selection.hideTop3DHand && inst.ownerId !== viewing));
       entry.mesh.visible = !hideThisHandCard;
 
@@ -2170,6 +2173,10 @@ export class Vanguard3DScene {
     return w / h < 0.85;
   }
 
+  public setCameraPan(mode: CameraPanMode): void {
+    this.cameraPan = mode;
+  }
+
   private applyCameraTransform(): void {
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
@@ -2187,7 +2194,7 @@ export class Vanguard3DScene {
       this.camera.fov = portraitFov;
       this.baseCamPos.set(0, dist * 0.86, dist * 0.48);
       this.baseCamLook.set(0, 0, 1.35);
-      if (!this.focusDamageZone) {
+      if (!this.focusDamageZone && this.cameraPan === 'CENTER') {
         this.camera.position.copy(this.baseCamPos);
         this.currentCamLook.copy(this.baseCamLook);
         this.camera.lookAt(this.currentCamLook);
@@ -2204,7 +2211,7 @@ export class Vanguard3DScene {
     this.camera.fov = t.fov;
     this.baseCamPos.set(0, t.camY, t.camZ);
     this.baseCamLook.set(0, 0, t.lookZ);
-    if (!this.focusDamageZone) {
+    if (!this.focusDamageZone && this.cameraPan === 'CENTER') {
       this.camera.position.copy(this.baseCamPos);
       this.currentCamLook.copy(this.baseCamLook);
       this.camera.lookAt(this.currentCamLook);
@@ -2257,6 +2264,36 @@ export class Vanguard3DScene {
         dmgWorld.x + (isPort ? 0.35 : 0.85),
         dmgWorld.y + (isPort ? 8.6 : 6.4),
         dmgWorld.z + (isPort ? 2.8 : 3.0)
+      );
+    } else if (this.cameraPan === 'LEFT') {
+      // Pan camera to the left side (Damage Zone & Opponent Deck/Drop)
+      this.matGroup.updateMatrixWorld();
+      const isPort = this.isPortraitViewport();
+      const leftWorld = this.matGroup.localToWorld(new THREE.Vector3(-3.65, 0.08, 1.55));
+      desiredCamLook = new THREE.Vector3(
+        leftWorld.x + (isPort ? 0.25 : 0.55),
+        leftWorld.y,
+        leftWorld.z
+      );
+      desiredCamPos = new THREE.Vector3(
+        leftWorld.x + (isPort ? 0.4 : 0.85),
+        leftWorld.y + (isPort ? 8.8 : 6.8),
+        leftWorld.z + (isPort ? 3.1 : 3.3)
+      );
+    } else if (this.cameraPan === 'RIGHT') {
+      // Pan camera to the right side (Deck & Drop Zone & Opponent Damage Zone)
+      this.matGroup.updateMatrixWorld();
+      const isPort = this.isPortraitViewport();
+      const rightWorld = this.matGroup.localToWorld(new THREE.Vector3(3.65, 0.08, 1.75));
+      desiredCamLook = new THREE.Vector3(
+        rightWorld.x - (isPort ? 0.25 : 0.55),
+        rightWorld.y,
+        rightWorld.z
+      );
+      desiredCamPos = new THREE.Vector3(
+        rightWorld.x - (isPort ? 0.4 : 0.85),
+        rightWorld.y + (isPort ? 8.8 : 6.8),
+        rightWorld.z + (isPort ? 3.1 : 3.3)
       );
     }
     if (

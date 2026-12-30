@@ -185,7 +185,7 @@ export function chooseBotInput(
           selectedIds: sorted.slice(0, prompt.min),
         };
       }
-      // Otherwise choosing opponent target (retire): pick highest-power unit
+      // Otherwise choosing field targets (retire opponent RGs or buff ally RGs): pick up to max highest-power units
       const sorted = [...prompt.validCardIds].sort(
         (a, b) =>
           getEffectiveStats(state, registry, b).power -
@@ -194,7 +194,7 @@ export function chooseBotInput(
       return {
         type: 'RESPOND_PROMPT',
         playerId: botId,
-        selectedIds: sorted.slice(0, prompt.min),
+        selectedIds: sorted.slice(0, prompt.max),
       };
     }
 

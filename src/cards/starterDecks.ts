@@ -64,12 +64,15 @@ const CARDS: CardDefinition[] = [
         id: 'margal_soul_buff',
         type: 'ACT',
         zones: ['RC'],
-        description: 'ACT [RC]: [Put this unit into your soul] Your Vanguard gets +3000 Power until end of turn.',
+        description:
+          'ACT [RC]: [Put this unit into your soul] Choose up to one of your Royal Paladins, and it gets +3000 Power until end of turn.',
         costs: [{ type: 'PUT_SELF_TO_SOUL' }],
         effects: [
           {
-            type: 'ADD_MODIFIER',
-            target: 'VANGUARD',
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Royal Paladin',
+            includeVanguard: true,
             stat: 'POWER',
             value: 3000,
             duration: 'UNTIL_END_OF_TURN',
@@ -232,9 +235,10 @@ const CARDS: CardDefinition[] = [
         trigger: 'UNIT_PLACED',
         zones: ['RC'],
         optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Royal Paladin' }],
         costs: [{ type: 'COUNTER_BLAST', count: 2 }],
         description:
-          'AUTO [RC]: [Counter Blast 2] When placed on RC, retire 1 opponent Grade 2 or greater Rear-guard.',
+          'AUTO [RC]: [Counter Blast 2] When placed on RC, if you have a Royal Paladin Vanguard, retire 1 opponent Grade 2 or greater Rear-guard.',
         effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, minGrade: 2 }],
       },
     ],
@@ -341,6 +345,476 @@ const CARDS: CardDefinition[] = [
           },
         ],
       },
+      {
+        id: 'gancelot_hand_search',
+        type: 'ACT',
+        zones: ['HAND'],
+        costs: [{ type: 'RETURN_SELF_FROM_HAND_TO_DECK' }],
+        description:
+          'ACT [Hand]: [Reveal this card and put it on top of your deck] Search your deck for up to one "Blaster Blade", put it into your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Blaster Blade' }],
+      },
+    ],
+  },
+
+  // ==========================================
+  // ROYAL PALADIN — Season 1 Expansion (TD01, BT01–BT05, PR)
+  // ==========================================
+  {
+    id: 'rp_g0_barcgal',
+    name: 'Barcgal',
+    clan: 'Royal Paladin',
+    grade: 0,
+    basePower: 4000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'barcgal_forerunner',
+        type: 'AUTO',
+        trigger: 'CARD_RODE_OVER_SELF',
+        zones: ['VC'],
+        optional: true,
+        conditions: [{ type: 'RODE_BY_CLAN', clan: 'Royal Paladin' }],
+        description:
+          'AUTO: When another Royal Paladin rides this unit, you may call this card to RC.',
+        effects: [{ type: 'MOVE_SELF_TO_RC' }],
+      },
+      {
+        id: 'barcgal_call_dog',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'IS_STANDING' }],
+        costs: [{ type: 'REST_SELF' }],
+        description:
+          'ACT [RC]: [Rest this unit] Search your deck for up to one "Future Knight, Llew" or "Flogal", call it to RC, and shuffle your deck.',
+        effects: [
+          {
+            type: 'SUPERIOR_CALL_FROM_DECK',
+            exactNames: ['Future Knight, Llew', 'Flogal'],
+            allowTrigger: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g0_llew',
+    name: 'Future Knight, Llew',
+    clan: 'Royal Paladin',
+    grade: 0,
+    basePower: 4000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [
+      {
+        id: 'llew_superior_ride',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_GRADE_EXACT', grade: 1 }],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 1 },
+          {
+            type: 'PUT_RC_NAMES_TO_SOUL',
+            cardNames: ['Future Knight, Llew', 'Barcgal', 'Flogal'],
+          },
+        ],
+        description:
+          'ACT [RC]: [Counter Blast 1 & Put a "Future Knight, Llew", "Barcgal", and "Flogal" from your RC into soul] If you have a Grade 1 Vanguard, search your deck for "Blaster Blade" and ride it.',
+        effects: [{ type: 'SUPERIOR_RIDE_FROM_DECK', exactName: 'Blaster Blade' }],
+      },
+    ],
+  },
+  {
+    id: 'rp_g0_epona',
+    name: 'Bringer of Good Luck, Epona',
+    clan: 'Royal Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [],
+  },
+  {
+    id: 'rp_g0_govannon',
+    name: 'Weapons Dealer, Govannon',
+    clan: 'Royal Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'DRAW',
+    abilities: [],
+  },
+  {
+    id: 'rp_g1_wingal',
+    name: 'Wingal',
+    clan: 'Royal Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'wingal_boost_bb',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'BOOSTED_UNIT_EXACT_NAME', cardName: 'Blaster Blade' }],
+        description:
+          'AUTO [RC]: When this unit boosts "Blaster Blade", the boosted unit gets +4000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g1_pongal',
+    name: 'Pongal',
+    clan: 'Royal Paladin',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'pongal_search_ssd',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Royal Paladin' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 1 }, { type: 'PUT_SELF_TO_SOUL' }],
+        description:
+          'ACT [RC]: [Counter Blast 1 & Put this unit into your soul] If you have a Royal Paladin Vanguard, search your deck for up to one "Soul Saver Dragon" and add it to your hand.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Soul Saver Dragon' }],
+      },
+    ],
+  },
+  {
+    id: 'rp_g1_toypugal',
+    name: 'Toypugal',
+    clan: 'Royal Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'toypugal_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['VC', 'RC'],
+        conditions: [
+          { type: 'ALLY_GRADE_CLAN_AT_LEAST', grade: 3, clan: 'Royal Paladin', count: 2 },
+        ],
+        description:
+          'AUTO [VC/RC]: When this unit boosts, if you have two or more Grade 3 Royal Paladins, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g1_pegasus',
+    name: 'Young Pegasus Knight',
+    clan: 'Royal Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'pegasus_soul_buff',
+        type: 'AUTO',
+        trigger: 'CARD_PUT_TO_SOUL',
+        zones: ['RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'IN_PHASE', phase: 'MAIN' },
+          { type: 'VG_CLAN', clan: 'Royal Paladin' },
+        ],
+        description:
+          'AUTO [RC]: During your Main Phase, when a card is put into your soul, if you have a Royal Paladin Vanguard, this unit gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g1_dream_painter',
+    name: 'Dream Painter',
+    clan: 'Royal Paladin',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'dream_painter_soul',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Royal Paladin' }],
+        description:
+          'AUTO: When this unit is placed on VC or RC, if you have a Royal Paladin Vanguard, choose up to one Royal Paladin from your hand and put it into your soul.',
+        effects: [{ type: 'PUT_HAND_TO_SOUL', clan: 'Royal Paladin' }],
+      },
+    ],
+  },
+  {
+    id: 'rp_g2_akane',
+    name: 'High Dog Breeder, Akane',
+    clan: 'Royal Paladin',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'akane_call_beast',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When this unit is placed on VC or RC, search your deck for up to one Royal Paladin High Beast and call it to RC.',
+        effects: [
+          {
+            type: 'SUPERIOR_CALL_FROM_DECK',
+            clan: 'Royal Paladin',
+            race: 'High Beast',
+            allowTrigger: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g2_star_call',
+    name: 'Star Call Trumpeter',
+    clan: 'Royal Paladin',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'star_call_blaster',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Royal Paladin' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When this unit is placed on VC or RC, if you have a Royal Paladin Vanguard, search your deck for up to one Grade 2 or less "Blaster" card and call it to RC.',
+        effects: [
+          {
+            type: 'SUPERIOR_CALL_FROM_DECK',
+            maxGrade: 2,
+            nameContains: 'Blaster',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g2_gordon',
+    name: 'Knight of Truth, Gordon',
+    clan: 'Royal Paladin',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'gordon_intercept',
+        type: 'AUTO',
+        trigger: 'UNIT_INTERCEPTED',
+        zones: ['GC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Royal Paladin' }],
+        description:
+          'AUTO: When this unit intercepts, if you have a Royal Paladin Vanguard, this card gets +5000 Shield until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'SHIELD',
+            value: 5000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g3_soul_saver',
+    name: 'Soul Saver Dragon',
+    clan: 'Royal Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'ssd_atk_vg',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED_VG',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: When this unit attacks a Vanguard, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+      {
+        id: 'ssd_sb5_buff',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC'],
+        optional: true,
+        costs: [{ type: 'SOUL_BLAST', count: 5 }],
+        description:
+          'AUTO: [Soul Blast 5] When this unit is placed on VC, choose up to three of your Royal Paladin Rear-guards, and they get +5000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 3,
+            clan: 'Royal Paladin',
+            stat: 'POWER',
+            value: 5000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g3_alfred_early',
+    name: 'Alfred Early',
+    clan: 'Royal Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'alfred_early_soul_call',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['VC'],
+        optional: true,
+        description:
+          'AUTO: When this unit is placed on VC, choose up to one "Blaster Blade" from your soul and call it to RC.',
+        effects: [{ type: 'CALL_FROM_SOUL', exactName: 'Blaster Blade' }],
+      },
+    ],
+  },
+  {
+    id: 'rp_g3_palamedes',
+    name: 'Swordsman of the Explosive Flames, Palamedes',
+    clan: 'Royal Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'palamedes_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC', 'RC'],
+        conditions: [
+          { type: 'ALLY_GRADE_CLAN_AT_LEAST', grade: 3, clan: 'Royal Paladin', count: 2 },
+        ],
+        description:
+          'AUTO [VC/RC]: When this unit attacks, if you have two or more Grade 3 Royal Paladins, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rp_g3_bors',
+    name: 'Knight of Conviction, Bors',
+    clan: 'Royal Paladin',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'bors_cb1',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC', 'RC'],
+        optional: true,
+        costs: [{ type: 'COUNTER_BLAST', count: 1 }],
+        description:
+          'AUTO [VC/RC]: [Counter Blast 1] When this unit attacks, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
     ],
   },
 
@@ -404,9 +878,10 @@ const CARDS: CardDefinition[] = [
         id: 'gattling_retire_g0',
         type: 'ACT',
         zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
         costs: [{ type: 'COUNTER_BLAST', count: 1 }, { type: 'PUT_SELF_TO_SOUL' }],
         description:
-          'ACT [RC]: [Counter Blast 1 & Put this unit into your soul] Retire 1 opponent Grade 0 Rear-guard.',
+          'ACT [RC]: [Counter Blast 1 & Put this unit into your soul] If you have a Kagero Vanguard, retire 1 opponent Grade 0 Rear-guard.',
         effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, maxGrade: 0 }],
       },
     ],
@@ -547,9 +1022,10 @@ const CARDS: CardDefinition[] = [
         trigger: 'UNIT_PLACED',
         zones: ['VC', 'RC'],
         optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
         costs: [{ type: 'COUNTER_BLAST', count: 2 }],
         description:
-          'AUTO [VC/RC]: [Counter Blast 2] When placed on VC or RC, retire 1 opponent Grade 2 or less Rear-guard.',
+          'AUTO [VC/RC]: [Counter Blast 2] When placed on VC or RC, if you have a Kagero Vanguard, retire 1 opponent Grade 2 or less Rear-guard.',
         effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, maxGrade: 2 }],
       },
     ],
@@ -569,8 +1045,9 @@ const CARDS: CardDefinition[] = [
         type: 'AUTO',
         trigger: 'ATTACK_HIT_VG',
         zones: ['VC', 'RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
         description:
-          'AUTO [VC/RC]: When this unit\'s attack hits a Vanguard, Counter Charge 1 (flip 1 Damage face-up).',
+          'AUTO [VC/RC]: When this unit\'s attack hits a Vanguard, if you have a Kagero Vanguard, Counter Charge 1 (flip 1 Damage face-up).',
         effects: [{ type: 'COUNTER_CHARGE', count: 1 }],
       },
     ],
@@ -586,12 +1063,21 @@ const CARDS: CardDefinition[] = [
     skillIcon: 'TWIN_DRIVE',
     abilities: [
       {
+        id: 'overlord_lone_penalty',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'NO_OTHER_SAME_CLAN_UNIT' }],
+        description:
+          'CONT [VC/RC]: If you do not have another Kagero Vanguard or Rear-guard, this unit gets -2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: -2000 }],
+      },
+      {
         id: 'overlord_power',
         type: 'ACT',
         zones: ['VC', 'RC'],
-        conditions: [{ type: 'ONCE_PER_TURN' }],
         costs: [{ type: 'COUNTER_BLAST', count: 3 }],
-        description: 'ACT [VC/RC]: [Counter Blast 3] +5000 Power until end of turn.',
+        description:
+          'ACT [VC/RC]: [Counter Blast 3] Until end of turn, +5000 Power, gains "AUTO [VC/RC]: When this unit\'s attack hits an opponent\'s Rear-guard, Stand this unit", and loses "Twin Drive!!".',
         effects: [
           {
             type: 'ADD_MODIFIER',
@@ -599,6 +1085,26 @@ const CARDS: CardDefinition[] = [
             stat: 'POWER',
             value: 5000,
             duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'DRIVE_COUNT',
+            value: -1,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+          {
+            type: 'GRANT_TEMP_ABILITY',
+            duration: 'UNTIL_END_OF_TURN',
+            ability: {
+              id: 'overlord_restand_rg',
+              type: 'AUTO',
+              trigger: 'ATTACK_HIT_RG',
+              zones: ['VC', 'RC'],
+              description:
+                'AUTO [VC/RC]: When this unit\'s attack hits an opponent\'s Rear-guard, Stand this unit.',
+              effects: [{ type: 'STAND_SELF' }],
+            },
           },
         ],
       },
@@ -615,6 +1121,15 @@ const CARDS: CardDefinition[] = [
     skillIcon: 'TWIN_DRIVE',
     tags: ['CROSSRIDE'],
     abilities: [
+      {
+        id: 'dote_non_kagero_penalty',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'HAS_NON_CLAN_UNIT', clan: 'Kagero' }],
+        description:
+          'CONT [VC/RC]: If you have a non-Kagero Vanguard or Rear-guard, this unit gets -2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: -2000 }],
+      },
       {
         id: 'dote_crossride',
         type: 'CONT',
@@ -638,6 +1153,579 @@ const CARDS: CardDefinition[] = [
         description:
           'AUTO [VC]: [Counter Blast 2 & Discard "Dragonic Overlord the End"] When this unit\'s attack hits, Stand this unit.',
         effects: [{ type: 'STAND_SELF' }],
+      },
+    ],
+  },
+
+  // ==========================================
+  // KAGERO — Season 1 Expansion (TD02, BT01–BT05, PR)
+  // ==========================================
+  {
+    id: 'kg_g0_amber_dawn',
+    name: 'Amber Dragon, Dawn',
+    clan: 'Kagero',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'amber_dawn_ride',
+        type: 'AUTO',
+        trigger: 'CARD_RODE_OVER_SELF',
+        zones: ['VC'],
+        conditions: [{ type: 'RODE_BY_NAME', cardName: 'Amber Dragon, Daylight' }],
+        description:
+          'AUTO: When "Amber Dragon, Daylight" rides this unit, search your deck for up to one "Amber Dragon, Dusk", put it into your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Amber Dragon, Dusk' }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g0_monica',
+    name: 'Dragon Dancer, Monica',
+    clan: 'Kagero',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'DRAW',
+    abilities: [],
+  },
+  {
+    id: 'kg_g0_rakshasa',
+    name: 'Demonic Dragon Mage, Rakshasa',
+    clan: 'Kagero',
+    grade: 0,
+    basePower: 3000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [
+      {
+        id: 'rakshasa_retire_buff',
+        type: 'AUTO',
+        trigger: 'OPPONENT_RG_RETIRED',
+        zones: ['RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'IN_PHASE', phase: 'MAIN' },
+        ],
+        description:
+          'AUTO [RC]: When your opponent\'s Rear-guard is retired during your Main Phase, this unit gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g1_kimnara',
+    name: 'Demonic Dragon Mage, Kimnara',
+    clan: 'Kagero',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'kimnara_retire_g1',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
+        costs: [{ type: 'COUNTER_BLAST', count: 1 }, { type: 'PUT_SELF_TO_SOUL' }],
+        description:
+          'ACT [RC]: [Counter Blast 1 & Put this unit into your soul] If you have a Kagero Vanguard, retire 1 opponent Grade 1 Rear-guard.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1, minGrade: 1, maxGrade: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g1_heatnail',
+    name: 'Heatnail Salamander',
+    clan: 'Kagero',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'heatnail_boost_hit_vg',
+        type: 'AUTO',
+        trigger: 'BOOSTED_ATTACK_HIT_VG',
+        zones: ['RC'],
+        optional: true,
+        conditions: [{ type: 'BOOSTED_UNIT_IS_CLAN', clan: 'Kagero' }],
+        description:
+          'AUTO [RC]: When an attack hits a Vanguard while this unit boosted a Kagero, you may retire 1 opponent Grade 1 Rear-guard. If you do, return this unit to your deck at the end of turn.',
+        effects: [
+          { type: 'RETIRE_OPPONENT_RG', count: 1, minGrade: 1, maxGrade: 1 },
+          { type: 'SCHEDULE_RETURN_SELF_TO_DECK_AT_END' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g1_amber_daylight',
+    name: 'Amber Dragon, Daylight',
+    clan: 'Kagero',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'amber_daylight_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Amber Dragon, Dawn' }],
+        description:
+          'CONT [VC]: If "Amber Dragon, Dawn" is in your Soul, this unit gets +2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 2000 }],
+      },
+      {
+        id: 'amber_daylight_search',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['RC'],
+        optional: true,
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true, grade: 3 }],
+        description:
+          'AUTO: [Discard 1 Grade 3 Kagero] When placed on RC, search your deck for up to one "Amber Dragon, Eclipse" and add it to your hand.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Amber Dragon, Eclipse' }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g1_iron_tail',
+    name: 'Iron Tail Dragon',
+    clan: 'Kagero',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'iron_tail_cb1',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        costs: [{ type: 'COUNTER_BLAST', count: 1 }],
+        description: 'ACT [VC/RC]: [Counter Blast 1] This unit gets +1000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 1000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g1_raopia',
+    name: 'Lizard Soldier, Raopia',
+    clan: 'Kagero',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'raopia_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [
+          { type: 'BOOSTED_UNIT_IS_CLAN', clan: 'Kagero', isVanguard: true },
+          { type: 'OPPONENT_RG_AT_MOST', count: 2 },
+        ],
+        description:
+          'AUTO [RC]: When this unit boosts a Kagero Vanguard, if your opponent has 2 or less Rear-guards, the boosted unit gets +4000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g2_burning_horn',
+    name: 'Burning Horn Dragon',
+    clan: 'Kagero',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'burning_horn_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_NAME_CONTAINS', substring: 'Overlord' }],
+        description:
+          'AUTO [RC]: When this unit attacks, if you have an "Overlord" Vanguard, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g2_amber_dusk',
+    name: 'Amber Dragon, Dusk',
+    clan: 'Kagero',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'amber_dusk_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Amber Dragon, Daylight' }],
+        description:
+          'CONT [VC]: If "Amber Dragon, Daylight" is in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'amber_dusk_atk_vg',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED_VG',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: When this unit attacks a Vanguard, this unit gets +2000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g2_berger',
+    name: 'Dragon Knight, Berger',
+    clan: 'Kagero',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'berger_intercept',
+        type: 'AUTO',
+        trigger: 'UNIT_INTERCEPTED',
+        zones: ['GC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
+        description:
+          'AUTO: When this unit intercepts, if you have a Kagero Vanguard, this unit gets +5000 Shield until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'SHIELD',
+            value: 5000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g2_blazing_core',
+    name: 'Blazing Core Dragon',
+    clan: 'Kagero',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'blazing_core_ride',
+        type: 'ACT',
+        zones: ['VC'],
+        costs: [
+          { type: 'COUNTER_BLAST', count: 1 },
+          {
+            type: 'PUT_RC_NAMES_TO_SOUL',
+            cardNames: ['Iron Tail Dragon', 'Gattling Claw Dragon'],
+          },
+        ],
+        description:
+          'ACT [VC]: [Counter Blast 1 & Put an "Iron Tail Dragon" and "Gattling Claw Dragon" from your RC into soul] Search your deck for "Blazing Flare Dragon" and ride it.',
+        effects: [{ type: 'SUPERIOR_RIDE_FROM_DECK', exactName: 'Blazing Flare Dragon' }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_waterfall',
+    name: 'Dragonic Waterfall',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'waterfall_atk_vg',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED_VG',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: When this unit attacks a Vanguard, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+      {
+        id: 'waterfall_discard_g3',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC'],
+        optional: true,
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true, grade: 3 }],
+        description:
+          'AUTO [VC]: [Discard 1 Grade 3 Kagero] When this unit attacks, this unit gets +10000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 10000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_blazing_flare',
+    name: 'Blazing Flare Dragon',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'blazing_flare_retire_buff',
+        type: 'AUTO',
+        trigger: 'OPPONENT_RG_RETIRED',
+        zones: ['VC', 'RC'],
+        conditions: [
+          { type: 'IS_YOUR_TURN' },
+          { type: 'IN_PHASE', phase: 'MAIN' },
+        ],
+        description:
+          'AUTO [VC/RC]: During your Main Phase, when an opponent\'s Rear-guard is retired, this unit gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'blazing_flare_sb5',
+        type: 'ACT',
+        zones: ['VC'],
+        costs: [{ type: 'SOUL_BLAST', count: 5 }],
+        description: 'ACT [VC]: [Soul Blast 5] Retire 1 opponent Rear-guard.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_vortex',
+    name: 'Vortex Dragon',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'vortex_sc1',
+        type: 'AUTO',
+        trigger: 'MAIN_PHASE_START',
+        zones: ['VC'],
+        description:
+          'AUTO [VC]: At the beginning of your Main Phase, Soul Charge 1 and this unit gets +2000 Power until end of turn.',
+        effects: [
+          { type: 'SOUL_CHARGE', count: 1 },
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'vortex_megablast',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        costs: [
+          { type: 'SOUL_BLAST', count: 8 },
+          { type: 'COUNTER_BLAST', count: 5 },
+        ],
+        description:
+          'ACT [VC/RC]: [Soul Blast 8 & Counter Blast 5] Retire up to three opponent Rear-guards.',
+        effects: [{ type: 'RETIRE_OPPONENT_RG', count: 3 }],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_amber_eclipse',
+    name: 'Amber Dragon, Eclipse',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'amber_eclipse_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Amber Dragon, Dusk' }],
+        description:
+          'CONT [VC]: If "Amber Dragon, Dusk" is in your Soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'amber_eclipse_cb2',
+        type: 'ACT',
+        zones: ['VC'],
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'ACT [VC]: [Counter Blast 2] Until end of turn, this unit gets "AUTO [VC]: When this unit\'s attack hits a Vanguard, retire up to 2 opponent Rear-guards."',
+        effects: [
+          {
+            type: 'GRANT_TEMP_ABILITY',
+            duration: 'UNTIL_END_OF_TURN',
+            ability: {
+              id: 'amber_eclipse_hit_vg',
+              type: 'AUTO',
+              trigger: 'ATTACK_HIT_VG',
+              zones: ['VC'],
+              description:
+                'AUTO [VC]: When this unit\'s attack hits a Vanguard, retire up to 2 opponent Rear-guards.',
+              effects: [{ type: 'RETIRE_OPPONENT_RG', count: 2 }],
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_dual_axe',
+    name: 'Dual Axe Archdragon',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'dual_axe_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'OPPONENT_RG_AT_MOST', count: 2 }],
+        description:
+          'AUTO [VC/RC]: When this unit attacks, if your opponent has 2 or less Rear-guards, this unit gets +3000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kg_g3_executioner',
+    name: 'Dragonic Executioner',
+    clan: 'Kagero',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'executioner_atk_vg',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED_VG',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Kagero' }],
+        description:
+          'AUTO [VC/RC]: When this unit attacks a Vanguard, if you have a Kagero Vanguard, this unit gets +2000 Power until end of that battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
       },
     ],
   },
@@ -687,20 +1775,54 @@ const CARD_RACES: Record<string, string> = {
   rp_g2_bedivere: 'Human',
   rp_g3_alfred_breakride: 'Human',
   rp_g3_gancelot_lb4: 'Elf',
+  rp_g0_barcgal: 'High Beast',
+  rp_g0_llew: 'Human',
+  rp_g0_epona: 'Sylph',
+  rp_g0_govannon: 'Gnome',
+  rp_g1_wingal: 'High Beast',
+  rp_g1_pongal: 'High Beast',
+  rp_g1_toypugal: 'High Beast',
+  rp_g1_pegasus: 'Human',
+  rp_g1_dream_painter: 'Sylph',
+  rp_g2_akane: 'Human',
+  rp_g2_star_call: 'Angel',
+  rp_g2_gordon: 'Human',
+  rp_g3_soul_saver: 'Cosmo Dragon',
+  rp_g3_alfred_early: 'Human',
+  rp_g3_palamedes: 'Salamander',
+  rp_g3_bors: 'Human',
   kg_g0_starter: 'Dragonman',
   kg_g0_crit: 'Demon',
   kg_g0_draw: 'Flame Dragon',
   kg_g0_stand: 'Dragonman',
   kg_g0_heal: 'Human',
   kg_g1_vanilla: 'Demon',
-  kg_g1_pg: 'Winged Dragon',
-  kg_g1_gojo: 'Human',
+  kg_g1_pg: 'Dragonman',
+  kg_g1_gojo: 'Gillman',
   kg_g1_aermo: 'Salamander',
   kg_g2_vanilla: 'Human',
   kg_g2_berserk: 'Flame Dragon',
   kg_g2_bellicosity: 'Flame Dragon',
   kg_g3_overlord: 'Flame Dragon',
   kg_g3_the_end: 'Flame Dragon',
+  kg_g0_amber_dawn: 'Flame Dragon',
+  kg_g0_monica: 'Human',
+  kg_g0_rakshasa: 'Dragonman',
+  kg_g1_kimnara: 'Dragonman',
+  kg_g1_heatnail: 'Salamander',
+  kg_g1_amber_daylight: 'Flame Dragon',
+  kg_g1_iron_tail: 'Flame Dragon',
+  kg_g1_raopia: 'Dragonman',
+  kg_g2_burning_horn: 'Flame Dragon',
+  kg_g2_amber_dusk: 'Flame Dragon',
+  kg_g2_berger: 'Human',
+  kg_g2_blazing_core: 'Flame Dragon',
+  kg_g3_waterfall: 'Tear Dragon',
+  kg_g3_blazing_flare: 'Flame Dragon',
+  kg_g3_vortex: 'Flame Dragon',
+  kg_g3_amber_eclipse: 'Flame Dragon',
+  kg_g3_dual_axe: 'Flame Dragon',
+  kg_g3_executioner: 'Flame Dragon',
 };
 
 for (const id of Object.keys(CARD_REGISTRY)) {
@@ -758,3 +1880,110 @@ export function getKageroStarterDeck(): { starter: string; deck: string[] } {
     ],
   };
 }
+
+export interface DeckPreset {
+  id: string;
+  name: string;
+  clan: string;
+  getDeck: () => { starter: string; deck: string[] };
+}
+
+export function getSoulSaverPaladinDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'rp_g0_barcgal',
+    deck: [
+      ...repeat('rp_g0_llew', 4), // 4 Crit
+      ...repeat('rp_g0_epona', 4), // 4 Crit
+      ...repeat('rp_g0_crit', 2), // 2 Flogal (Stand)
+      ...repeat('rp_g0_draw', 2), // 2 Margal (Draw)
+      ...repeat('rp_g0_heal', 4), // 4 Heal
+      ...repeat('rp_g1_pg', 4), // 4 Iseult
+      ...repeat('rp_g1_pongal', 4), // 4 Pongal
+      ...repeat('rp_g1_pegasus', 3), // 3 Young Pegasus Knight
+      ...repeat('rp_g1_wingal', 3), // 3 Wingal
+      ...repeat('rp_g2_blaster_blade', 4), // 4 Blaster Blade
+      ...repeat('rp_g2_akane', 4), // 4 High Dog Breeder, Akane
+      ...repeat('rp_g2_gordon', 3), // 3 Knight of Truth, Gordon
+      ...repeat('rp_g3_soul_saver', 4), // 4 Soul Saver Dragon
+      ...repeat('rp_g3_palamedes', 4), // 4 Palamedes
+    ],
+  };
+}
+
+export function getAmberDragonKageroDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'kg_g0_amber_dawn',
+    deck: [
+      ...repeat('kg_g0_crit', 4), // 4 Tahr (Crit)
+      ...repeat('kg_g0_rakshasa', 4), // 4 Rakshasa (Crit)
+      ...repeat('kg_g0_draw', 4), // 4 Gattling Claw (Draw)
+      ...repeat('kg_g0_heal', 4), // 4 Genjo (Heal)
+      ...repeat('kg_g1_pg', 4), // 4 Barri
+      ...repeat('kg_g1_amber_daylight', 4), // 4 Amber Dragon, Daylight
+      ...repeat('kg_g1_heatnail', 3), // 3 Heatnail Salamander
+      ...repeat('kg_g1_raopia', 3), // 3 Lizard Soldier, Raopia
+      ...repeat('kg_g2_amber_dusk', 4), // 4 Amber Dragon, Dusk
+      ...repeat('kg_g2_berserk', 4), // 4 Berserk Dragon
+      ...repeat('kg_g2_berger', 3), // 3 Dragon Knight, Berger
+      ...repeat('kg_g3_amber_eclipse', 4), // 4 Amber Dragon, Eclipse
+      ...repeat('kg_g3_dual_axe', 4), // 4 Dual Axe Archdragon
+    ],
+  };
+}
+
+export function getBlazingFlareKageroDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'kg_g0_starter',
+    deck: [
+      ...repeat('kg_g0_crit', 4), // 4 Tahr (Crit)
+      ...repeat('kg_g0_rakshasa', 4), // 4 Rakshasa (Crit)
+      ...repeat('kg_g0_draw', 4), // 4 Gattling Claw (Draw)
+      ...repeat('kg_g0_heal', 4), // 4 Genjo (Heal)
+      ...repeat('kg_g1_pg', 4), // 4 Barri
+      ...repeat('kg_g1_iron_tail', 4), // 4 Iron Tail Dragon
+      ...repeat('kg_g1_kimnara', 3), // 3 Kimnara
+      ...repeat('kg_g1_gojo', 3), // 3 Gojo
+      ...repeat('kg_g2_blazing_core', 4), // 4 Blazing Core Dragon
+      ...repeat('kg_g2_berserk', 4), // 4 Berserk Dragon
+      ...repeat('kg_g2_burning_horn', 3), // 3 Burning Horn Dragon
+      ...repeat('kg_g3_blazing_flare', 4), // 4 Blazing Flare Dragon
+      ...repeat('kg_g3_waterfall', 4), // 4 Dragonic Waterfall
+    ],
+  };
+}
+
+export const DECK_PRESETS: DeckPreset[] = [
+  {
+    id: 'rp_default',
+    name: 'Default Royal Paladin',
+    clan: 'Royal Paladin',
+    getDeck: getRoyalPaladinStarterDeck,
+  },
+  {
+    id: 'rp_soul_saver',
+    name: 'Barcgal & Soul Saver (RP)',
+    clan: 'Royal Paladin',
+    getDeck: getSoulSaverPaladinDeck,
+  },
+  {
+    id: 'kg_default',
+    name: 'Default Kagero',
+    clan: 'Kagero',
+    getDeck: getKageroStarterDeck,
+  },
+  {
+    id: 'kg_amber',
+    name: 'Amber Dragon Chain (KG)',
+    clan: 'Kagero',
+    getDeck: getAmberDragonKageroDeck,
+  },
+  {
+    id: 'kg_blazing_flare',
+    name: 'Blazing Flare & Waterfall (KG)',
+    clan: 'Kagero',
+    getDeck: getBlazingFlareKageroDeck,
+  },
+];

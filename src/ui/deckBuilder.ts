@@ -1,0 +1,776 @@
+import { DeckConfig, validateDeck } from '../cards/registry.ts';
+import {
+  CARD_REGISTRY,
+  DECK_PRESETS,
+  getKageroStarterDeck,
+  getRoyalPaladinStarterDeck,
+} from '../cards/starterDecks.ts';
+import { CardDefinition, PlayerId } from '../engine/types.ts';
+
+export interface DeckBuilderOptions {
+  p1Deck: DeckConfig;
+  p2Deck: DeckConfig;
+  vsBot: boolean;
+  allowCancel?: boolean;
+  onStart: (result: { p1Deck: DeckConfig; p2Deck: DeckConfig; vsBot: boolean }) => void;
+  onCancel?: () => void;
+}
+
+type ClanFilter = 'ALL' | 'Royal Paladin' | 'Kagero';
+type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
+type MobileTab = 'CATALOG' | 'DECK';
+
+function cloneDeck(d: DeckConfig): DeckConfig {
+  return { starter: d.starter, deck: [...d.deck] };
+}
+
+function getDeckStats(d: DeckConfig) {
+  const all = [d.starter, ...d.deck];
+  let triggers = 0;
+  let heal = 0;
+  let sentinels = 0;
+  const clanCounts: Record<string, number> = {};
+  const nameCounts: Record<string, number> = {};
+
+  for (const id of all) {
+    const def = CARD_REGISTRY[id];
+    if (!def) continue;
+    clanCounts[def.clan] = (clanCounts[def.clan] ?? 0) + 1;
+    nameCounts[def.name] = (nameCounts[def.name] ?? 0) + 1;
+    if (def.triggerType) {
+      triggers++;
+      if (def.triggerType === 'HEAL') heal++;
+    }
+    if (def.tags?.includes('SENTINEL')) sentinels++;
+  }
+
+  const clans = Object.entries(clanCounts).sort((a, b) => b[1] - a[1]);
+  const clanLabel =
+    clans.length === 0 ? 'Empty' : clans.length === 1 ? clans[0][0] : `${clans[0][0]} / Mixed`;
+
+  return {
+    total: all.length,
+    triggers,
+    heal,
+    sentinels,
+    clanLabel,
+    maxCopies: Math.max(0, ...Object.values(nameCounts)),
+  };
+}
+
+export class DeckBuilderOverlay {
+  private el: HTMLElement;
+  private p1Deck: DeckConfig;
+  private p2Deck: DeckConfig;
+  private vsBot: boolean;
+  /** null = minimal match-setup lobby; 'P1' | 'P2' = editing that player's deck */
+  private editingPlayer: PlayerId | null = null;
+  private mobileTab: MobileTab = 'CATALOG';
+  private clanFilter: ClanFilter = 'ALL';
+  private gradeFilter: GradeFilter = 'ALL';
+  private searchQuery = '';
+  private inspectedCardId: string | null = null;
+  private options: DeckBuilderOptions;
+
+  constructor(options: DeckBuilderOptions) {
+    this.options = options;
+    this.p1Deck = cloneDeck(options.p1Deck);
+    this.p2Deck = cloneDeck(options.p2Deck);
+    this.vsBot = options.vsBot;
+    this.el = document.createElement('div');
+    this.el.className = 'deck-builder-overlay';
+    this.render();
+  }
+
+  public getElement(): HTMLElement {
+    return this.el;
+  }
+
+  private getDeck(pid: PlayerId): DeckConfig {
+    return pid === 'P1' ? this.p1Deck : this.p2Deck;
+  }
+
+  private setDeck(pid: PlayerId, deck: DeckConfig): void {
+    if (pid === 'P1') this.p1Deck = deck;
+    else this.p2Deck = deck;
+  }
+
+  private getCardCountInDeck(deck: DeckConfig, defId: string): number {
+    let count = deck.starter === defId ? 1 : 0;
+    for (const id of deck.deck) {
+      if (id === defId) count++;
+    }
+    return count;
+  }
+
+  private getNameCountInDeck(deck: DeckConfig, name: string): number {
+    let count = CARD_REGISTRY[deck.starter]?.name === name ? 1 : 0;
+    for (const id of deck.deck) {
+      if (CARD_REGISTRY[id]?.name === name) count++;
+    }
+    return count;
+  }
+
+  private addCard(pid: PlayerId, defId: string): void {
+    const def = CARD_REGISTRY[defId];
+    if (!def) return;
+    const deck = this.getDeck(pid);
+    if (this.getNameCountInDeck(deck, def.name) >= 4) return;
+    deck.deck.push(defId);
+    this.render();
+  }
+
+  private removeCard(pid: PlayerId, defId: string): void {
+    const deck = this.getDeck(pid);
+    const idx = deck.deck.lastIndexOf(defId);
+    if (idx === -1) return;
+    deck.deck.splice(idx, 1);
+    this.render();
+  }
+
+  private setStarter(pid: PlayerId, defId: string): void {
+    const def = CARD_REGISTRY[defId];
+    if (!def || def.grade !== 0) return;
+    const deck = this.getDeck(pid);
+    if (deck.starter === defId) return;
+    deck.starter = defId;
+    while (this.getNameCountInDeck(deck, def.name) > 4) {
+      const idx = deck.deck.findIndex((id) => CARD_REGISTRY[id]?.name === def.name);
+      if (idx === -1) break;
+      deck.deck.splice(idx, 1);
+    }
+    this.render();
+  }
+
+  private getFilteredCatalog(): CardDefinition[] {
+    const q = this.searchQuery.trim().toLowerCase();
+    return Object.values(CARD_REGISTRY)
+      .filter((def) => {
+        if (this.clanFilter !== 'ALL' && def.clan !== this.clanFilter) return false;
+        if (this.gradeFilter === 'TRIGGER') {
+          if (!def.triggerType) return false;
+        } else if (this.gradeFilter !== 'ALL') {
+          if (def.grade !== Number(this.gradeFilter)) return false;
+        }
+        if (q) {
+          const hay = [
+            def.name,
+            def.clan,
+            def.race ?? '',
+            def.triggerType ?? '',
+            ...def.abilities.map((a) => a.description),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.clan !== b.clan) return a.clan.localeCompare(b.clan);
+        if (a.grade !== b.grade) return b.grade - a.grade;
+        return a.name.localeCompare(b.name);
+      });
+  }
+
+  private render(): void {
+    if (this.editingPlayer === null) {
+      this.renderLobby();
+    } else {
+      this.renderEditor(this.editingPlayer);
+    }
+  }
+
+  /** Minimal initial pre-game screen: Start Game immediately or optionally click Edit Deck */
+  private renderLobby(): void {
+    const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
+    const p2Val = validateDeck(this.p2Deck.starter, this.p2Deck.deck, CARD_REGISTRY);
+    const bothValid = p1Val.valid && p2Val.valid;
+
+    this.el.className = 'deck-builder-overlay is-lobby';
+    this.el.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'db-lobby-card';
+
+    const head = document.createElement('div');
+    head.className = 'db-lobby-head';
+    head.innerHTML = `
+      <div class="db-eyebrow">CARDFIGHT!! VANGUARD • SEASON 1</div>
+      <h1 class="db-lobby-title">Ready to Fight</h1>
+    `;
+    card.appendChild(head);
+
+    const playersRow = document.createElement('div');
+    playersRow.className = 'db-lobby-players';
+
+    const makePlayerBox = (pid: PlayerId, title: string, valid: boolean, errors: string[]) => {
+      const deck = this.getDeck(pid);
+      const stats = getDeckStats(deck);
+      const starterDef = CARD_REGISTRY[deck.starter];
+
+      const box = document.createElement('div');
+      box.className = `db-lobby-player ${valid ? 'is-valid' : 'is-invalid'}`;
+      box.dataset.playerCard = pid;
+
+      const top = document.createElement('div');
+      top.className = 'db-lobby-player-top';
+
+      if (starterDef?.imageUrl) {
+        const thumb = document.createElement('img');
+        thumb.className = 'db-lobby-thumb';
+        thumb.src = starterDef.imageUrl;
+        thumb.alt = starterDef.name;
+        top.appendChild(thumb);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'db-lobby-info';
+      info.innerHTML = `
+        <div class="db-lobby-role">${title}</div>
+        <div class="db-lobby-clan">${stats.clanLabel}</div>
+        <div class="db-lobby-fv">FV: ${starterDef?.name ?? 'None'}</div>
+        <div class="db-lobby-status ${valid ? 'ok' : 'err'}">
+          ${valid ? `✓ Ready (${stats.total}/50)` : `⚠ Invalid (${stats.total}/50)`}
+        </div>
+      `;
+      top.appendChild(info);
+      box.appendChild(top);
+
+      if (!valid && errors.length > 0) {
+        const err = document.createElement('div');
+        err.className = 'db-lobby-err';
+        err.textContent = errors[0];
+        box.appendChild(err);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'db-lobby-player-actions';
+
+      const presetSelect = document.createElement('select');
+      presetSelect.className = 'db-preset-select';
+      presetSelect.setAttribute('aria-label', `${title} Preset`);
+      const ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = 'Switch Preset…';
+      presetSelect.appendChild(ph);
+      for (const preset of DECK_PRESETS) {
+        const opt = document.createElement('option');
+        opt.value = preset.id;
+        opt.textContent = preset.name;
+        presetSelect.appendChild(opt);
+      }
+      presetSelect.onchange = () => {
+        const found = DECK_PRESETS.find((p) => p.id === presetSelect.value);
+        if (found) {
+          this.setDeck(pid, cloneDeck(found.getDeck()));
+          this.render();
+        }
+      };
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'db-btn small';
+      editBtn.dataset.editPlayer = pid;
+      editBtn.textContent = 'Edit Deck';
+      editBtn.onclick = () => {
+        this.editingPlayer = pid;
+        this.mobileTab = 'CATALOG';
+        this.inspectedCardId = null;
+        this.render();
+      };
+
+      actions.append(presetSelect, editBtn);
+      box.appendChild(actions);
+      return box;
+    };
+
+    playersRow.append(
+      makePlayerBox('P1', 'Player 1 (Aichi)', p1Val.valid, p1Val.errors),
+      makePlayerBox(
+        'P2',
+        this.vsBot ? 'Player 2 (Kai • AI)' : 'Player 2 (Human)',
+        p2Val.valid,
+        p2Val.errors
+      )
+    );
+    card.appendChild(playersRow);
+
+    const footer = document.createElement('div');
+    footer.className = 'db-lobby-footer';
+
+    const modeBtn = document.createElement('button');
+    modeBtn.type = 'button';
+    modeBtn.className = 'db-btn secondary';
+    modeBtn.textContent = this.vsBot ? 'vs AI' : '2 Players';
+    modeBtn.onclick = () => {
+      this.vsBot = !this.vsBot;
+      this.render();
+    };
+    footer.appendChild(modeBtn);
+
+    const rightBtns = document.createElement('div');
+    rightBtns.className = 'db-lobby-right-btns';
+
+    if (this.options.allowCancel && this.options.onCancel) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'db-btn secondary';
+      cancelBtn.textContent = 'Back';
+      cancelBtn.onclick = () => this.options.onCancel?.();
+      rightBtns.appendChild(cancelBtn);
+    }
+
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'db-btn primary';
+    startBtn.textContent = 'Start Game';
+    startBtn.disabled = !bothValid;
+    startBtn.onclick = () => {
+      if (!bothValid) return;
+      this.options.onStart({
+        p1Deck: cloneDeck(this.p1Deck),
+        p2Deck: cloneDeck(this.p2Deck),
+        vsBot: this.vsBot,
+      });
+    };
+    rightBtns.appendChild(startBtn);
+
+    footer.appendChild(rightBtns);
+    card.appendChild(footer);
+    this.el.appendChild(card);
+  }
+
+  /** Clean, mobile-first Deck Editor */
+  private renderEditor(pid: PlayerId): void {
+    const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
+    const p2Val = validateDeck(this.p2Deck.starter, this.p2Deck.deck, CARD_REGISTRY);
+    const bothValid = p1Val.valid && p2Val.valid;
+    const currentDeck = this.getDeck(pid);
+    const currentVal = pid === 'P1' ? p1Val : p2Val;
+    const stats = getDeckStats(currentDeck);
+
+    const prevCatalogScroll =
+      this.el.querySelector<HTMLElement>('.db-catalog-grid')?.scrollTop ?? 0;
+    const prevDeckScroll =
+      this.el.querySelector<HTMLElement>('.db-deck-list')?.scrollTop ?? 0;
+    const wasSearchFocused =
+      document.activeElement === this.el.querySelector<HTMLInputElement>('.db-search');
+
+    this.el.className = `deck-builder-overlay is-editor mobile-tab-${this.mobileTab.toLowerCase()}`;
+    this.el.innerHTML = '';
+
+    const shell = document.createElement('div');
+    shell.className = 'db-shell';
+
+    // 1. Single-row compact top bar
+    const header = document.createElement('div');
+    header.className = 'db-header';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'db-btn small';
+    backBtn.textContent = '← Done';
+    backBtn.onclick = () => {
+      this.editingPlayer = null;
+      this.inspectedCardId = null;
+      this.render();
+    };
+
+    const playerSwitch = document.createElement('div');
+    playerSwitch.className = 'db-player-tabs';
+    const makeTab = (id: PlayerId, label: string, val: { valid: boolean }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `db-player-tab ${pid === id ? 'active' : ''} ${val.valid ? 'is-valid' : 'is-invalid'}`;
+      btn.dataset.playerTab = id;
+      btn.textContent = `${label} ${val.valid ? '✓' : '⚠'}`;
+      btn.onclick = () => {
+        this.editingPlayer = id;
+        this.inspectedCardId = null;
+        this.render();
+      };
+      return btn;
+    };
+    playerSwitch.append(makeTab('P1', 'P1', p1Val), makeTab('P2', 'P2', p2Val));
+
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'db-btn primary small-primary';
+    startBtn.textContent = 'Start Game';
+    startBtn.disabled = !bothValid;
+    startBtn.onclick = () => {
+      if (!bothValid) return;
+      this.options.onStart({
+        p1Deck: cloneDeck(this.p1Deck),
+        p2Deck: cloneDeck(this.p2Deck),
+        vsBot: this.vsBot,
+      });
+    };
+
+    header.append(backBtn, playerSwitch, startBtn);
+    shell.appendChild(header);
+
+    // 2. Mobile-only View Switcher (Cards vs My Deck) + Live Rules Chip Strip
+    const mobileNav = document.createElement('div');
+    mobileNav.className = 'db-mobile-tabs';
+
+    const catTabBtn = document.createElement('button');
+    catTabBtn.type = 'button';
+    catTabBtn.className = `db-mobile-tab ${this.mobileTab === 'CATALOG' ? 'active' : ''}`;
+    catTabBtn.dataset.mobileTab = 'CATALOG';
+    catTabBtn.textContent = 'Add Cards';
+    catTabBtn.onclick = () => {
+      this.mobileTab = 'CATALOG';
+      this.render();
+    };
+
+    const deckTabBtn = document.createElement('button');
+    deckTabBtn.type = 'button';
+    deckTabBtn.className = `db-mobile-tab ${this.mobileTab === 'DECK' ? 'active' : ''} ${currentVal.valid ? 'ok' : 'err'}`;
+    deckTabBtn.dataset.mobileTab = 'DECK';
+    deckTabBtn.textContent = `Deck (${stats.total}/50)`;
+    deckTabBtn.onclick = () => {
+      this.mobileTab = 'DECK';
+      this.render();
+    };
+
+    mobileNav.append(catTabBtn, deckTabBtn);
+    shell.appendChild(mobileNav);
+
+    // 3. Body (Desktop: 2 columns | Mobile: active tab gets 100% height)
+    const body = document.createElement('div');
+    body.className = 'db-body';
+
+    // --- LEFT: CARD CATALOG ---
+    const catalogPane = document.createElement('div');
+    catalogPane.className = 'db-catalog-pane';
+
+    // Single-row compact filter bar (dropdowns + search)
+    const toolbar = document.createElement('div');
+    toolbar.className = 'db-toolbar';
+
+    const clanSelect = document.createElement('select');
+    clanSelect.className = 'db-filter-select';
+    clanSelect.setAttribute('aria-label', 'Filter by Clan');
+    for (const [val, lbl] of [
+      ['ALL', 'All Clans'],
+      ['Royal Paladin', 'Royal Paladin'],
+      ['Kagero', 'Kagero'],
+    ] as [ClanFilter, string][]) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = lbl;
+      opt.selected = this.clanFilter === val;
+      clanSelect.appendChild(opt);
+    }
+    clanSelect.onchange = () => {
+      this.clanFilter = clanSelect.value as ClanFilter;
+      this.render();
+    };
+
+    const gradeSelect = document.createElement('select');
+    gradeSelect.className = 'db-filter-select';
+    gradeSelect.setAttribute('aria-label', 'Filter by Grade');
+    for (const [val, lbl] of [
+      ['ALL', 'All Grades'],
+      ['3', 'Grade 3'],
+      ['2', 'Grade 2'],
+      ['1', 'Grade 1'],
+      ['0', 'Grade 0'],
+      ['TRIGGER', 'Triggers'],
+    ] as [GradeFilter, string][]) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = lbl;
+      opt.selected = this.gradeFilter === val;
+      gradeSelect.appendChild(opt);
+    }
+    gradeSelect.onchange = () => {
+      this.gradeFilter = gradeSelect.value as GradeFilter;
+      this.render();
+    };
+
+    const searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    searchInput.className = 'db-search';
+    searchInput.placeholder = 'Search…';
+    searchInput.value = this.searchQuery;
+    searchInput.oninput = () => {
+      this.searchQuery = searchInput.value;
+      this.render();
+    };
+
+    toolbar.append(clanSelect, gradeSelect, searchInput);
+    catalogPane.appendChild(toolbar);
+
+    if (!currentVal.valid) {
+      const errBanner = document.createElement('div');
+      errBanner.className = 'db-error-banner';
+      errBanner.textContent = currentVal.errors[0];
+      catalogPane.appendChild(errBanner);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'db-catalog-grid';
+    for (const def of this.getFilteredCatalog()) {
+      const count = this.getCardCountInDeck(currentDeck, def.id);
+      const nameCount = this.getNameCountInDeck(currentDeck, def.name);
+      const isStarter = currentDeck.starter === def.id;
+
+      const tile = document.createElement('div');
+      tile.className = `db-card-tile ${count > 0 ? 'in-deck' : ''} ${this.inspectedCardId === def.id ? 'inspected' : ''}`;
+      tile.dataset.cardId = def.id;
+      tile.onclick = () => {
+        this.inspectedCardId = this.inspectedCardId === def.id ? null : def.id;
+        this.render();
+      };
+
+      const artWrap = document.createElement('div');
+      artWrap.className = 'db-card-art-wrap';
+      if (def.imageUrl) {
+        const img = document.createElement('img');
+        img.src = def.imageUrl;
+        img.alt = def.name;
+        img.loading = 'lazy';
+        artWrap.appendChild(img);
+      }
+
+      const badges = document.createElement('div');
+      badges.className = 'db-card-badges';
+      badges.innerHTML = `<span class="db-badge">G${def.grade}</span>`;
+      if (def.triggerType) {
+        badges.innerHTML += `<span class="db-badge trig-${def.triggerType.toLowerCase()}">${def.triggerType.slice(0, 4)}</span>`;
+      } else if (def.tags?.includes('SENTINEL')) {
+        badges.innerHTML += `<span class="db-badge sentinel">PG</span>`;
+      }
+      if (isStarter) {
+        badges.innerHTML += `<span class="db-badge fv">FV</span>`;
+      }
+      artWrap.appendChild(badges);
+
+      const meta = document.createElement('div');
+      meta.className = 'db-card-meta';
+      meta.innerHTML = `<div class="db-card-name" title="${def.name}">${def.name}</div>`;
+
+      const controls = document.createElement('div');
+      controls.className = 'db-card-controls';
+
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'db-qty-btn';
+      minusBtn.textContent = '−';
+      minusBtn.setAttribute('aria-label', `Remove ${def.name}`);
+      minusBtn.disabled = currentDeck.deck.filter((id) => id === def.id).length === 0;
+      minusBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.removeCard(pid, def.id);
+      };
+
+      const qtySpan = document.createElement('span');
+      qtySpan.className = 'db-qty-val';
+      qtySpan.textContent = `${count}`;
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'db-qty-btn';
+      plusBtn.textContent = '+';
+      plusBtn.setAttribute('aria-label', `Add ${def.name}`);
+      plusBtn.disabled = nameCount >= 4;
+      plusBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.addCard(pid, def.id);
+      };
+
+      controls.append(minusBtn, qtySpan, plusBtn);
+
+      if (def.grade === 0) {
+        const fvBtn = document.createElement('button');
+        fvBtn.type = 'button';
+        fvBtn.className = `db-fv-btn ${isStarter ? 'active' : ''}`;
+        fvBtn.textContent = isStarter ? '★' : 'FV';
+        fvBtn.title = 'Set as Starting Vanguard';
+        fvBtn.disabled = isStarter;
+        fvBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.setStarter(pid, def.id);
+        };
+        controls.appendChild(fvBtn);
+      }
+
+      tile.append(artWrap, meta, controls);
+      grid.appendChild(tile);
+    }
+    catalogPane.appendChild(grid);
+
+    // On-demand Skill Drawer (only appears when user taps a card)
+    const inspected = this.inspectedCardId ? CARD_REGISTRY[this.inspectedCardId] : null;
+    if (inspected) {
+      const preview = document.createElement('div');
+      preview.className = 'db-card-preview';
+      const skillsHtml =
+        inspected.abilities.length > 0
+          ? inspected.abilities
+              .map((ab) => `<div class="db-preview-skill">${ab.description}</div>`)
+              .join('')
+          : `<div class="db-preview-skill muted">${inspected.triggerType ? `${inspected.triggerType} Trigger` : 'Normal Unit'}</div>`;
+      preview.innerHTML = `
+        <div class="db-preview-head">
+          <strong>${inspected.name}</strong>
+          <span>G${inspected.grade} • ${inspected.basePower} Pwr</span>
+        </div>
+        ${skillsHtml}
+      `;
+      const closePrev = document.createElement('button');
+      closePrev.type = 'button';
+      closePrev.className = 'db-preview-close';
+      closePrev.textContent = '✕';
+      closePrev.setAttribute('aria-label', 'Close card details');
+      closePrev.onclick = () => {
+        this.inspectedCardId = null;
+        this.render();
+      };
+      preview.appendChild(closePrev);
+      catalogPane.appendChild(preview);
+    }
+
+    // --- RIGHT: DECK LIST ---
+    const deckPane = document.createElement('div');
+    deckPane.className = 'db-deck-pane';
+
+    const deckTop = document.createElement('div');
+    deckTop.className = 'db-deck-top';
+
+    const rulesStrip = document.createElement('div');
+    rulesStrip.className = 'db-rules-strip';
+    const items = [
+      { ok: stats.total === 50, text: `${stats.total}/50` },
+      { ok: stats.triggers === 16, text: `Trig ${stats.triggers}/16` },
+      { ok: stats.heal <= 4, text: `Heal ${stats.heal}/4` },
+      { ok: stats.sentinels <= 4, text: `PG ${stats.sentinels}/4` },
+    ];
+    rulesStrip.innerHTML = items
+      .map((r) => `<span class="db-rule-chip ${r.ok ? 'ok' : 'err'}">${r.text}</span>`)
+      .join('');
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'db-btn small';
+    resetBtn.textContent = 'Reset';
+    resetBtn.onclick = () => {
+      this.setDeck(
+        pid,
+        cloneDeck(pid === 'P1' ? getRoyalPaladinStarterDeck() : getKageroStarterDeck())
+      );
+      this.render();
+    };
+
+    deckTop.append(rulesStrip, resetBtn);
+    deckPane.appendChild(deckTop);
+
+    if (!currentVal.valid) {
+      const errBanner = document.createElement('div');
+      errBanner.className = 'db-error-banner';
+      errBanner.textContent = currentVal.errors.join(' ');
+      deckPane.appendChild(errBanner);
+    }
+
+    const deckList = document.createElement('div');
+    deckList.className = 'db-deck-list';
+
+    const starterDef = CARD_REGISTRY[currentDeck.starter];
+    if (starterDef) {
+      const fvRow = document.createElement('div');
+      fvRow.className = 'db-deck-row is-starter';
+      fvRow.innerHTML = `
+        <span class="db-row-grade">FV</span>
+        <span class="db-row-name">${starterDef.name}</span>
+      `;
+      deckList.appendChild(fvRow);
+    }
+
+    const grouped = new Map<number, Map<string, number>>();
+    for (const id of currentDeck.deck) {
+      const d = CARD_REGISTRY[id];
+      if (!d) continue;
+      if (!grouped.has(d.grade)) grouped.set(d.grade, new Map());
+      const m = grouped.get(d.grade)!;
+      m.set(id, (m.get(id) ?? 0) + 1);
+    }
+
+    for (const g of [3, 2, 1, 0]) {
+      const map = grouped.get(g);
+      if (!map || map.size === 0) continue;
+      const secCount = [...map.values()].reduce((a, b) => a + b, 0);
+      const sec = document.createElement('div');
+      sec.className = 'db-list-section';
+      sec.textContent = `Grade ${g} (${secCount})`;
+      deckList.appendChild(sec);
+
+      for (const [id, count] of [...map.entries()].sort((a, b) =>
+        CARD_REGISTRY[a[0]].name.localeCompare(CARD_REGISTRY[b[0]].name)
+      )) {
+        const def = CARD_REGISTRY[id];
+        const row = document.createElement('div');
+        row.className = 'db-deck-row';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'db-row-name';
+        nameEl.textContent = def.name;
+        if (def.triggerType) {
+          const tSpan = document.createElement('span');
+          tSpan.className = `db-row-trig trig-${def.triggerType.toLowerCase()}`;
+          tSpan.textContent = def.triggerType.slice(0, 1);
+          nameEl.appendChild(tSpan);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'db-row-actions';
+
+        const minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'db-mini-btn';
+        minus.textContent = '−';
+        minus.onclick = (e) => {
+          e.stopPropagation();
+          this.removeCard(pid, id);
+        };
+
+        const qty = document.createElement('span');
+        qty.className = 'db-row-qty';
+        qty.textContent = `×${count}`;
+
+        const plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'db-mini-btn';
+        plus.textContent = '+';
+        plus.disabled = this.getNameCountInDeck(currentDeck, def.name) >= 4;
+        plus.onclick = (e) => {
+          e.stopPropagation();
+          this.addCard(pid, id);
+        };
+
+        actions.append(minus, qty, plus);
+        row.append(nameEl, actions);
+        deckList.appendChild(row);
+      }
+    }
+
+    deckPane.appendChild(deckList);
+    body.append(catalogPane, deckPane);
+    shell.appendChild(body);
+    this.el.appendChild(shell);
+
+    const newGrid = this.el.querySelector<HTMLElement>('.db-catalog-grid');
+    if (newGrid) newGrid.scrollTop = prevCatalogScroll;
+    const newList = this.el.querySelector<HTMLElement>('.db-deck-list');
+    if (newList) newList.scrollTop = prevDeckScroll;
+    if (wasSearchFocused) {
+      const s = this.el.querySelector<HTMLInputElement>('.db-search');
+      if (s) {
+        s.focus();
+        s.setSelectionRange(s.value.length, s.value.length);
+      }
+    }
+  }
+}

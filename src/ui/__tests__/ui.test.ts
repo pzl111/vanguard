@@ -30,6 +30,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       initialViewMode: '2D',
       initialVsBot: false,
       seed: 42,
+      skipDeckSetup: true,
     });
 
     expect(screen.disabled).toBe(true);
@@ -68,6 +69,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       initialViewMode: '2D',
       initialVsBot: false,
       seed: 42,
+      skipDeckSetup: true,
     });
 
     // Zero debug / redundant clutter & never uses "mulligan"
@@ -182,6 +184,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       initialViewMode: '2D',
       initialVsBot: false,
       seed: 42,
+      skipDeckSetup: true,
     }) as any;
 
     const state = app.state;
@@ -262,6 +265,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       initialViewMode: '2D',
       initialVsBot: false,
       seed: 42,
+      skipDeckSetup: true,
     });
 
     // Complete P1 & P2 Redraw -> P1 RIDE phase
@@ -287,5 +291,76 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(redoBtn.disabled).toBe(false);
     redoBtn.click();
     expect(findButton(root, 'End Turn')).toBeTruthy();
+  });
+
+  it('opens minimal pre-game screen on load (Start Game immediately or click Edit Deck), enforces deck rules, and starts with edited decks', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+    }) as any;
+
+    // Minimal pre-game lobby is shown initially (no full card catalog yet!)
+    expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
+    expect(root.querySelector('.db-catalog-grid')).toBeNull();
+    const startBtn = () => findButton(root, 'Start Game')!;
+    expect(startBtn()).toBeTruthy();
+    expect(startBtn().disabled).toBe(false);
+
+    // Click "Edit Deck" for Player 1 to open the on-demand editor
+    const editP1Btn = root.querySelector<HTMLButtonElement>('button[data-edit-player="P1"]')!;
+    expect(editP1Btn).toBeTruthy();
+    editP1Btn.click();
+    expect(root.querySelector('.deck-builder-overlay.is-editor')).toBeTruthy();
+
+    // Removing a card from P1 makes the deck 49/50 -> Start Game is disabled and error banner shows
+    const removeAlfredBtn = root.querySelector<HTMLButtonElement>(
+      '.db-card-tile[data-card-id="rp_g3_alfred_breakride"] button[aria-label^="Remove"]'
+    )!;
+    expect(removeAlfredBtn).toBeTruthy();
+    removeAlfredBtn.click();
+    expect(startBtn().disabled).toBe(true);
+    expect(root.querySelector('.db-error-banner')?.textContent).toContain('50 cards');
+
+    // Add Soul Saver Dragon to replace it -> back to 50/50 and valid!
+    const addSsdBtn = root.querySelector<HTMLButtonElement>(
+      '.db-card-tile[data-card-id="rp_g3_soul_saver"] button[aria-label^="Add"]'
+    )!;
+    addSsdBtn.click();
+    expect(startBtn().disabled).toBe(false);
+
+    // Set Barcgal as Player 1's Starting Vanguard
+    const barcgalFvBtn = root.querySelector<HTMLButtonElement>(
+      '.db-card-tile[data-card-id="rp_g0_barcgal"] .db-fv-btn'
+    )!;
+    barcgalFvBtn.click();
+    expect(startBtn().disabled).toBe(false);
+
+    // Click Done to return to minimal lobby, then switch Player 2 preset to Amber Dragon Chain
+    findButton(root, 'Done')!.click();
+    expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
+    const p2Preset = root.querySelector<HTMLSelectElement>(
+      '.db-lobby-player[data-player-card="P2"] .db-preset-select'
+    )!;
+    p2Preset.value = 'kg_amber';
+    p2Preset.dispatchEvent(new Event('change'));
+    expect(startBtn().disabled).toBe(false);
+
+    // Click Start Game -> closes Deck Builder & starts match with Barcgal (P1) and Amber Dragon, Dawn (P2)!
+    startBtn().click();
+    expect(root.querySelector('.deck-builder-overlay')).toBeNull();
+    const p1Vg = app.state.cards[app.state.players.P1.circles.VC!];
+    const p2Vg = app.state.cards[app.state.players.P2.circles.VC!];
+    expect(p1Vg.cardDefId).toBe('rp_g0_barcgal');
+    expect(p2Vg.cardDefId).toBe('kg_g0_amber_dawn');
+    expect(
+      Object.values(app.state.cards).some(
+        (c: any) => c.ownerId === 'P1' && c.cardDefId === 'rp_g3_soul_saver'
+      )
+    ).toBe(true);
+    root.remove();
   });
 });

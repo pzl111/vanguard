@@ -3,6 +3,7 @@ import { chooseBotInput } from '../../ai/bot.ts';
 import { validateDeck } from '../../cards/registry.ts';
 import {
   CARD_REGISTRY,
+  DECK_PRESETS,
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../../cards/starterDecks.ts';
@@ -50,11 +51,32 @@ describe('Deck Validation', () => {
     });
   });
 
-  it('rejects decks with wrong trigger count or card count', () => {
+  it('rejects decks with wrong trigger count, card count, or > 4 Sentinels', () => {
     const rp = getRoyalPaladinStarterDeck();
     const res = validateDeck(rp.starter, rp.deck.slice(1), CARD_REGISTRY);
     expect(res.valid).toBe(false);
     expect(res.errors.length).toBeGreaterThan(0);
+
+    // 5 Sentinels (4 Iseult + 1 Barri) must be rejected
+    const fiveSentinelDeck = [...rp.deck];
+    const replaceIdx = fiveSentinelDeck.findIndex((id) => id === 'rp_g1_vanilla');
+    fiveSentinelDeck[replaceIdx] = 'kg_g1_pg';
+    const sentinelRes = validateDeck(rp.starter, fiveSentinelDeck, CARD_REGISTRY);
+    expect(sentinelRes.valid).toBe(false);
+    expect(sentinelRes.errors.some((e) => e.includes('Sentinel'))).toBe(true);
+  });
+
+  it('validates all Season 1 preset decks as legal 50-card decks', () => {
+    for (const preset of DECK_PRESETS) {
+      const { starter, deck } = preset.getDeck();
+      expect(
+        validateDeck(starter, deck, CARD_REGISTRY),
+        `Preset ${preset.name} should be valid`
+      ).toEqual({
+        valid: true,
+        errors: [],
+      });
+    }
   });
 });
 

@@ -788,7 +788,7 @@ export function getPowerBadgeTexture(
   const isGuarded = !!battleInfo?.isGuarded;
   const isBuffed = effectivePower > def.basePower;
 
-  const hasCritHex = role === 'ATTACKER' || effectiveCritical > 1;
+  const hasCritHex = effectiveCritical > 1;
   const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}:${role}:${addedShield}:${isGuarded ? 1 : 0}`;
   const existing = powerBadgeCache.get(key);
   if (existing) return existing;

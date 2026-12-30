@@ -1,5 +1,10 @@
 import { CardDefinition } from '../engine/types.ts';
 
+export interface DeckConfig {
+  starter: string;
+  deck: string[];
+}
+
 export interface DeckValidationResult {
   valid: boolean;
   errors: string[];
@@ -26,6 +31,7 @@ export function validateDeck(
 
   let triggerCount = 0;
   let healCount = 0;
+  let sentinelCount = 0;
   const nameCounts: Record<string, number> = {};
 
   for (const id of allIds) {
@@ -39,6 +45,9 @@ export function validateDeck(
       triggerCount++;
       if (def.triggerType === 'HEAL') healCount++;
     }
+    if (def.tags?.includes('SENTINEL')) {
+      sentinelCount++;
+    }
   }
 
   if (triggerCount !== 16) {
@@ -46,6 +55,9 @@ export function validateDeck(
   }
   if (healCount > 4) {
     errors.push(`Deck can contain at most 4 Heal triggers; found ${healCount}.`);
+  }
+  if (sentinelCount > 4) {
+    errors.push(`Deck can contain at most 4 Sentinel units; found ${sentinelCount}.`);
   }
 
   for (const [name, count] of Object.entries(nameCounts)) {

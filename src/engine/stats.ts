@@ -1,16 +1,18 @@
-import { getCardDef, getRearguardIds, getVanguard } from './state.ts';
-import { CardDefinition, ConditionDef, GameState } from './types.ts';
+import { getCardDef, getFieldUnitIds, getRearguardIds, getVanguard, opponentOf } from './state.ts';
+import { AbilityContext, CardDefinition, ConditionDef, GameState } from './types.ts';
 
 export function checkCondition(
   state: GameState,
   registry: Record<string, CardDefinition>,
   sourceInstanceId: string,
   abilityId: string,
-  condition: ConditionDef
+  condition: ConditionDef,
+  context: AbilityContext = {}
 ): boolean {
   const card = state.cards[sourceInstanceId];
   if (!card) return false;
   const owner = state.players[card.ownerId];
+  const sourceDef = getCardDef(registry, card);
 
   switch (condition.type) {
     case 'DAMAGE_AT_LEAST':
@@ -25,13 +27,86 @@ export function checkCondition(
       if (!vg) return false;
       return getCardDef(registry, vg).name.includes(condition.substring);
     }
+    case 'VG_CLAN': {
+      const vg = getVanguard(state, card.ownerId);
+      if (!vg) return false;
+      return getCardDef(registry, vg).clan === condition.clan;
+    }
+    case 'VG_GRADE_EXACT': {
+      const vg = getVanguard(state, card.ownerId);
+      if (!vg) return false;
+      return getCardDef(registry, vg).grade === condition.grade;
+    }
+    case 'NO_OTHER_SAME_CLAN_UNIT': {
+      const otherSameClan = getFieldUnitIds(state, card.ownerId).some((id) => {
+        if (id === sourceInstanceId) return false;
+        return getCardDef(registry, state.cards[id]).clan === sourceDef.clan;
+      });
+      return !otherSameClan;
+    }
+    case 'HAS_NON_CLAN_UNIT': {
+      return getFieldUnitIds(state, card.ownerId).some(
+        (id) => getCardDef(registry, state.cards[id]).clan !== condition.clan
+      );
+    }
+    case 'ALLY_GRADE_CLAN_AT_LEAST': {
+      const matching = getFieldUnitIds(state, card.ownerId).filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return d.grade === condition.grade && d.clan === condition.clan;
+      }).length;
+      return matching >= condition.count;
+    }
+    case 'OPPONENT_RG_AT_MOST': {
+      const oppRgs = getRearguardIds(state, opponentOf(card.ownerId)).length;
+      return oppRgs <= condition.count;
+    }
     case 'BOOSTED_UNIT_NAME_CONTAINS': {
-      if (!state.battle || state.battle.boosterId !== sourceInstanceId) return false;
-      const atk = state.cards[state.battle.attackerId];
+      const boostedId =
+        context.boostedUnitId ??
+        (state.battle && state.battle.boosterId === sourceInstanceId
+          ? state.battle.attackerId
+          : undefined);
+      if (!boostedId) return false;
+      const atk = state.cards[boostedId];
       return !!atk && getCardDef(registry, atk).name.includes(condition.substring);
+    }
+    case 'BOOSTED_UNIT_EXACT_NAME': {
+      const boostedId =
+        context.boostedUnitId ??
+        (state.battle && state.battle.boosterId === sourceInstanceId
+          ? state.battle.attackerId
+          : undefined);
+      if (!boostedId) return false;
+      const atk = state.cards[boostedId];
+      return !!atk && getCardDef(registry, atk).name === condition.cardName;
+    }
+    case 'BOOSTED_UNIT_IS_CLAN': {
+      const boostedId =
+        context.boostedUnitId ??
+        (state.battle && state.battle.boosterId === sourceInstanceId
+          ? state.battle.attackerId
+          : undefined);
+      if (!boostedId) return false;
+      const atk = state.cards[boostedId];
+      if (!atk) return false;
+      if (getCardDef(registry, atk).clan !== condition.clan) return false;
+      if (condition.isVanguard && atk.zone !== 'VC') return false;
+      return true;
+    }
+    case 'RODE_BY_NAME': {
+      if (!context.newVanguardId) return false;
+      const newVg = state.cards[context.newVanguardId];
+      return !!newVg && getCardDef(registry, newVg).name === condition.cardName;
+    }
+    case 'RODE_BY_CLAN': {
+      if (!context.newVanguardId) return false;
+      const newVg = state.cards[context.newVanguardId];
+      return !!newVg && getCardDef(registry, newVg).clan === condition.clan;
     }
     case 'IN_ZONE':
       return card.zone === condition.zone;
+    case 'IN_PHASE':
+      return state.phase === condition.phase;
     case 'IS_STANDING':
       return card.orientation === 'STAND';
     case 'ONCE_PER_TURN':
@@ -46,11 +121,12 @@ export function checkAllConditions(
   registry: Record<string, CardDefinition>,
   sourceInstanceId: string,
   abilityId: string,
-  conditions?: ConditionDef[]
+  conditions?: ConditionDef[],
+  context: AbilityContext = {}
 ): boolean {
   if (!conditions || conditions.length === 0) return true;
   return conditions.every((c) =>
-    checkCondition(state, registry, sourceInstanceId, abilityId, c)
+    checkCondition(state, registry, sourceInstanceId, abilityId, c, context)
   );
 }
 
@@ -86,7 +162,7 @@ export function getEffectiveStats(
   // 1. Evaluate active CONT abilities on this card
   for (const ab of def.abilities) {
     if (ab.type !== 'CONT' || !ab.contModifiers) continue;
-    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC')) continue;
+    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND')) continue;
     if (!checkAllConditions(state, registry, instanceId, ab.id, ab.conditions)) continue;
 
     for (const mod of ab.contModifiers) {
