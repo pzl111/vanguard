@@ -371,7 +371,7 @@ export class MinimalVanguardApp {
       const cardInst = this.state.cards[cardId];
       const cardDef = cardInst ? getCardDef(CARD_REGISTRY, cardInst) : null;
       const isOppSkill = !!cardInst && cardInst.ownerId !== this.getViewingPlayer();
-      kicker = isOppSkill ? 'OPPONENT SKILL ACTIVATED' : 'SKILL ACTIVATED';
+      kicker = isOppSkill ? '' : 'SKILL ACTIVATED';
       title = cardDef?.name ?? 'Ability';
       sub = this.formatSkillHtml(String(abilityEv.payload.description ?? ''));
       tone = isOppSkill ? 'trigger skill opp-skill' : 'trigger skill';
@@ -462,7 +462,7 @@ export class MinimalVanguardApp {
     this.revealEl.className = `reveal-banner ${tone}`;
     this.revealEl.innerHTML = `
       <div class="reveal-text">
-        <div class="reveal-kicker">${kicker}</div>
+        ${kicker ? `<div class="reveal-kicker">${kicker}</div>` : ''}
         <div class="reveal-title">${title}</div>
         <div class="reveal-sub">${sub}</div>
       </div>
@@ -482,11 +482,19 @@ export class MinimalVanguardApp {
     return Math.max(1200, duration + 100);
   }
 
-  private showTriggerAlertNow(triggerType: string, cardInstanceId: string): void {
+  private showTriggerAlertNow(triggerType: string, _cardInstanceId: string): void {
     playTriggerSound();
     this.flashTriggerScreenGlow(triggerType);
+    // In 3D mode, let the Vanguard ZERO-style 3D Trigger Icon + cross-flare burst shine with no reveal box
+    if (this.viewMode === '3D') {
+      this.revealEl?.classList.add('hidden');
+      return;
+    }
     if (!this.revealEl) return;
-    const cardObj = cardInstanceId && this.state.cards[cardInstanceId] ? this.state.cards[cardInstanceId] : null;
+    const cardObj =
+      _cardInstanceId && this.state.cards[_cardInstanceId]
+        ? this.state.cards[_cardInstanceId]
+        : null;
     const cardDef = cardObj ? getCardDef(CARD_REGISTRY, cardObj) : null;
     const cardStats = cardObj
       ? getEffectiveStats(this.state, CARD_REGISTRY, cardObj.instanceId)
@@ -793,7 +801,23 @@ export class MinimalVanguardApp {
         this.state = res.state;
         collectedEvents.push(...res.events);
       }
-      // If a Sentinel or on-GC ability opened a prompt, stop immediately so the player resolves it
+      // Auto-activate Sentinel / Perfect Guard skill without prompting "Activate skill?"
+      if (
+        this.state.prompt?.type === 'ABILITY_CONFIRM' &&
+        this.state.prompt.playerId === playerId &&
+        getCardDef(CARD_REGISTRY, this.state.cards[cId]).tags?.includes('SENTINEL')
+      ) {
+        const autoRes = applyInput(this.state, CARD_REGISTRY, {
+          type: 'RESPOND_PROMPT',
+          playerId,
+          accept: true,
+        });
+        if (!autoRes.error) {
+          this.state = autoRes.state;
+          collectedEvents.push(...autoRes.events);
+        }
+      }
+      // If a Sentinel discard or other on-GC ability opened a prompt, stop so the player resolves it
       if (this.state.prompt?.type !== 'GUARD_ACTION') break;
     }
     if (this.state.prompt?.type === 'GUARD_ACTION') {
@@ -982,8 +1006,8 @@ export class MinimalVanguardApp {
         const waitMs =
           deckRevealCount > 0
             ? this.viewMode === '3D'
-              ? (hasTriggerEv ? 1850 : 1300) +
-                (deckRevealCount - 1) * (hasTriggerEv ? 1650 : 1150)
+              ? (hasTriggerEv ? 2350 : 1300) +
+                (deckRevealCount - 1) * (hasTriggerEv ? 2150 : 1150)
               : hasTriggerEv
                 ? 1950
                 : 1350
@@ -1015,6 +1039,32 @@ export class MinimalVanguardApp {
       }
     }
     this.render();
+    // If Perfect Guard just resolved (cannotHit is active), auto-finish Guard Step
+    // so the player isn't prompted to select more guard cards from hand
+    if (
+      !res.error &&
+      this.state.prompt?.type === 'GUARD_ACTION' &&
+      this.state.battle &&
+      !this.isBotTurn() &&
+      getEffectiveStats(this.state, CARD_REGISTRY, this.state.battle.targetId).cannotHit
+    ) {
+      const guardPid = this.state.prompt.playerId;
+      if (this.scene3d) {
+        this.isCommittingGuard = true;
+        window.setTimeout(() => {
+          this.isCommittingGuard = false;
+          if (
+            this.state.prompt?.type === 'GUARD_ACTION' &&
+            this.state.prompt.playerId === guardPid
+          ) {
+            this.dispatch({ type: 'PASS_GUARD', playerId: guardPid });
+          }
+        }, 480);
+      } else {
+        this.dispatch({ type: 'PASS_GUARD', playerId: guardPid });
+      }
+      return;
+    }
     this.scheduleBotIfNeeded(nextBotDelay);
   }
 
@@ -1287,6 +1337,12 @@ export class MinimalVanguardApp {
       this.render();
     } else if (prompt?.type === 'GUARD_ACTION') {
       if (this.isCommittingGuard) return;
+      if (
+        this.state.battle &&
+        getEffectiveStats(this.state, CARD_REGISTRY, this.state.battle.targetId).cannotHit
+      ) {
+        return;
+      }
       if (this.guardSelection.has(cId)) {
         this.guardSelection.delete(cId);
       } else {
@@ -1380,15 +1436,6 @@ export class MinimalVanguardApp {
       const tile = document.createElement('div');
       tile.className = 'picker-card';
 
-      if (showDamageFaceState) {
-        const isFaceUp = card.faceUp;
-        tile.classList.add(isFaceUp ? 'is-face-up' : 'is-face-down');
-        const badge = document.createElement('div');
-        badge.className = `picker-face-badge ${isFaceUp ? 'face-up' : 'face-down'}`;
-        badge.textContent = isFaceUp ? 'FACE-UP' : 'FLIPPED';
-        tile.appendChild(badge);
-      }
-
       const thumb = document.createElement('div');
       thumb.className = 'picker-card-thumb';
       thumb.appendChild(createCardFaceCanvas(def, stats.power, stats.critical));
@@ -1401,19 +1448,24 @@ export class MinimalVanguardApp {
       }
       tile.appendChild(thumb);
 
-      const label = document.createElement('div');
-      label.className = 'picker-card-label';
-      label.textContent = def.name;
-      tile.appendChild(label);
-
-      const meta = document.createElement('div');
-      meta.className = 'picker-card-meta';
       if (showDamageFaceState) {
-        meta.textContent = card.faceUp ? 'Not Flipped' : 'Face-Down (CB Used)';
+        const isFaceUp = card.faceUp;
+        tile.classList.add(isFaceUp ? 'is-face-up' : 'is-face-down');
+        const badge = document.createElement('div');
+        badge.className = `picker-face-badge ${isFaceUp ? 'face-up' : 'face-down'}`;
+        badge.textContent = isFaceUp ? 'FACE-UP' : 'FLIPPED';
+        tile.appendChild(badge);
       } else {
+        const label = document.createElement('div');
+        label.className = 'picker-card-label';
+        label.textContent = def.name;
+        tile.appendChild(label);
+
+        const meta = document.createElement('div');
+        meta.className = 'picker-card-meta';
         meta.innerHTML = `<img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${stats.power}`;
+        tile.appendChild(meta);
       }
-      tile.appendChild(meta);
 
       tile.onmouseenter = () => this.updateInspector(cId);
       tile.onmouseleave = () => this.updateInspector(null);
@@ -1643,7 +1695,36 @@ export class MinimalVanguardApp {
     bottomHud.append(selfRibbon, selfDmg);
     this.hudLayer.appendChild(bottomHud);
 
-    // 4. Frameless 2D Vanguard Hand Overlay (exact card face canvas, zero 3D clipping, auto-overlap with side padding)
+    // Shrink BOTH stats ribbon and damage indicator together ONLY when the screen is too narrow
+    const fitHudRow = (row: HTMLElement) => {
+      row.style.setProperty('--vz-hud-scale', '1');
+      const avail = row.clientWidth - 24;
+      if (avail <= 0) return;
+      const children = [...row.children] as HTMLElement[];
+      const needed =
+        children.reduce((sum, el) => sum + Math.max(el.scrollWidth, el.offsetWidth), 0) +
+        Math.max(0, children.length - 1) * 8 +
+        8;
+      if (needed > avail) {
+        const ratio = Math.max(0.58, (avail / needed) * 0.96);
+        row.style.setProperty('--vz-hud-scale', ratio.toFixed(3));
+      }
+    };
+    requestAnimationFrame(() => {
+      fitHudRow(bottomHud);
+      const topHud = this.hudLayer?.querySelector<HTMLElement>('.vz-top-hud');
+      if (topHud) fitHudRow(topHud);
+    });
+
+    // 4. Frameless 2D Vanguard Hand Overlay (hidden once 3D Heal Damage camera focus activates)
+    const is3DHealFocus =
+      this.viewMode === '3D' &&
+      !this.isPresentingReveal &&
+      this.state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
+      this.state.prompt.triggerType === 'HEAL' &&
+      this.state.prompt.playerId === viewing;
+    if (is3DHealFocus) return;
+
     const handWrap = document.createElement('div');
     handWrap.className = 'vz-hand-2d';
 
@@ -2033,33 +2114,6 @@ export class MinimalVanguardApp {
         const isNullified = tgtStats.cannotHit || stagedHasPG;
         const isSafe = isNullified || totalDef > totalAtk;
 
-        const needMore = Math.max(5000, Math.ceil((totalAtk - totalDef + 1) / 5000) * 5000);
-        const isTie = !isNullified && totalDef === totalAtk;
-
-        let statusClass = 'danger';
-        let statusText = isTie ? `Tie (Hits) · Need +${needMore}` : `Need +${needMore}`;
-        if (isNullified) {
-          statusClass = 'safe';
-          statusText = 'Perfect Guard';
-        } else if (totalDef > totalAtk) {
-          const surplus = totalDef - totalAtk;
-          const triggersToPass = Math.ceil(surplus / 5000);
-          statusClass = triggersToPass === 1 ? 'warn' : 'safe';
-          statusText =
-            triggersToPass === 1
-              ? `1-to-Pass (+${surplus})`
-              : triggersToPass === 2
-                ? `2-to-Pass (+${surplus})`
-                : `No Pass (+${surplus})`;
-        }
-
-        const clash = document.createElement('div');
-        clash.className = 'clash-meter';
-        clash.innerHTML = `
-          <span class="clash-status ${statusClass}">${statusText}</span>
-        `;
-        topCenter.appendChild(clash);
-
         const defender = this.state.players[prompt.playerId];
         const defVgId = defender.circles.VC;
         const defVgGrade = defVgId
@@ -2101,7 +2155,7 @@ export class MinimalVanguardApp {
           );
         } else {
           guideText = canAddMore
-            ? `Guard is short (need +${needMore} more) — select another guard, or choose No Guard`
+            ? 'Guard is short — select another guard, or choose No Guard'
             : 'Guard is not enough to block — clear selection and No Guard';
           guideAccent = true;
           dock.appendChild(
@@ -2134,17 +2188,20 @@ export class MinimalVanguardApp {
             : 'CRITICAL Trigger — Choose a unit to get +1 Critical';
         guideAccent = true;
       } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType === 'HEAL') {
-        // Show visual Heal Damage picker clearly distinguishing Face-Up vs Flipped (Face-Down) cards
-        const modal = document.createElement('div');
-        modal.className = 'picker-modal';
-        modal.innerHTML = `
-          <div class="picker-title">Heal Trigger — Choose Damage to Heal</div>
-          <div class="picker-sub">Select a card in your Damage Zone (Flipped = Face-Down)</div>
-        `;
-        modal.appendChild(
-          this.renderVisualCardPicker(prompt.playerId, prompt.validTargetIds, true)
-        );
-        this.hudLayer.appendChild(modal);
+        if (this.viewMode === '3D') {
+          // 3D camera pans directly to your Damage Zone so you can tap a card to heal on the mat
+          guideText = 'HEAL Trigger — Tap a card in your Damage Zone to heal';
+          guideAccent = true;
+        } else {
+          // 2D fallback: compact frameless Heal Damage strip
+          const modal = document.createElement('div');
+          modal.className = 'picker-modal is-heal-picker';
+          modal.innerHTML = `<div class="picker-title">Heal 1 Damage</div>`;
+          modal.appendChild(
+            this.renderVisualCardPicker(prompt.playerId, prompt.validTargetIds, true)
+          );
+          this.hudLayer.appendChild(modal);
+        }
       } else if (prompt.type === 'CHOOSE_CIRCLE') {
         guideText = prompt.reason;
         guideAccent = true;
@@ -2406,10 +2463,17 @@ export class MinimalVanguardApp {
           phaseText = 'SETUP';
         }
 
-        const gcLabel = document.createElement('div');
-        gcLabel.className = `vz-gc-phase ${phaseTone}`;
-        gcLabel.textContent = phaseText;
-        this.hudLayer.appendChild(gcLabel);
+        const is3DHealPrompt =
+          this.viewMode === '3D' &&
+          prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
+          prompt.triggerType === 'HEAL' &&
+          prompt.playerId === viewing;
+        if (!is3DHealPrompt) {
+          const gcLabel = document.createElement('div');
+          gcLabel.className = `vz-gc-phase ${phaseTone}`;
+          gcLabel.textContent = phaseText;
+          this.hudLayer.appendChild(gcLabel);
+        }
       }
     }
 
@@ -2539,7 +2603,7 @@ export class MinimalVanguardApp {
         ${thumbHtml}
         <div class="unit-name">${card.faceUp ? def.name : 'Face-Down'}</div>
         <div class="unit-meta">
-          <span class="unit-pow-box"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${b && unitId === b.targetId && stats.cannotHit ? 'NULL' : displayPower}</span>
+          <span class="unit-pow-box"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" />${displayPower}</span>
           ${rightMetaHtml}
         </div>
       `;
@@ -2789,6 +2853,7 @@ export class MinimalVanguardApp {
           revealOpponentHand: this.revealOpponentHand,
           hideBottom3DHand: this.isMobilePortrait(),
           hideTop3DHand: this.isMobilePortrait() && !this.revealOpponentHand,
+          suppressDamageFocus: this.isPresentingReveal,
         },
         this.vsBot ? 'P1' : null
       );
@@ -2851,6 +2916,20 @@ export class MinimalVanguardApp {
               type: 'REMOVE_GUARD',
               playerId: this.state.prompt.playerId,
               cardInstanceId: cId,
+            });
+          }
+        },
+        onDamageCardClick: (cId) => {
+          if (
+            !this.isBotTurn() &&
+            this.state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
+            this.state.prompt.triggerType === 'HEAL' &&
+            this.state.prompt.validTargetIds.includes(cId)
+          ) {
+            this.dispatch({
+              type: 'RESPOND_PROMPT',
+              playerId: this.state.prompt.playerId,
+              selectedIds: [cId],
             });
           }
         },

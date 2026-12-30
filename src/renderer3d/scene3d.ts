@@ -32,6 +32,7 @@ export interface Scene3DCallbacks {
   onCircleClick: (playerId: PlayerId, circleId: CircleId, isTop: boolean) => void;
   onHandCardClick: (cardInstanceId: string) => void;
   onGuardCardClick?: (cardInstanceId: string) => void;
+  onDamageCardClick?: (cardInstanceId: string) => void;
   onEmptyClick?: () => void;
   onCardHover?: (cardInstanceId: string | null) => void;
   onCardLongPress?: (cardInstanceId: string) => void;
@@ -55,6 +56,7 @@ export interface Scene3DSelection {
   revealOpponentHand?: boolean;
   hideBottom3DHand?: boolean;
   hideTop3DHand?: boolean;
+  suppressDamageFocus?: boolean;
 }
 
 interface Waypoint {
@@ -72,6 +74,7 @@ interface CardMeshEntry {
   showBadges: boolean;
   isRested: boolean;
   isTopOwner: boolean;
+  hasCritBadge: boolean;
   lastBadgeKey: string;
   startPos: THREE.Vector3;
   targetPos: THREE.Vector3;
@@ -183,6 +186,11 @@ export class Vanguard3DScene {
   private revealOrder: string[] = [];
   private fixedPerspective: PlayerId | null = null;
   private elapsedClock = 0;
+  private baseCamPos = new THREE.Vector3(0, 6.3, 6.2);
+  private baseCamLook = new THREE.Vector3(0, 0, 0.9);
+  private currentCamLook = new THREE.Vector3(0, 0, 0.9);
+  private focusDamageZone = false;
+  private focusDamageCount = 0;
 
   private hoveredCardId: string | null = null;
   private isHandZoneHovered = false;
@@ -478,47 +486,116 @@ export class Vanguard3DScene {
           ? '#00ff66'
           : triggerType === 'STAND'
             ? '#00d4ff'
-            : '#ff2a2a';
+            : '#ff3b1f';
 
     const group = new THREE.Group();
     // Anchor directly over the card's top-right printed Trigger icon in the card's rotated local space
     const cornerOffset = new THREE.Vector3(
-      0.328 * CARD_WIDTH * 1.25,
-      0.08,
-      -0.401 * CARD_HEIGHT * 1.25
+      0.328 * CARD_WIDTH * 1.62,
+      0.12,
+      -0.401 * CARD_HEIGHT * 1.62
     ).applyEuler(spotRot);
     group.position.copy(spotPos).add(cornerOffset);
-    group.rotation.copy(spotRot);
     group.visible = delay <= 0;
     group.userData = { isTriggerBurst: true, triggerType, cardInstanceId };
 
-    // Double-layered vivid flash halo behind the trigger icon for unmistakable color pop
-    for (const [size, yOff] of [
-      [3.4, 0.01],
-      [2.2, 0.02],
-    ] as const) {
-      const haloGeo = new THREE.PlaneGeometry(size, size);
-      const haloMat = new THREE.MeshBasicMaterial({
+    // 1. Vanguard ZERO-style 360° Starburst Light Beams (primary cross + 45° diagonals + fine rays)
+    const raySpecs: { angle: number; bw: number; bh: number; op: number; isCore: boolean; spin?: boolean }[] = [
+      // Primary vertical & horizontal cross beams
+      { angle: 0, bw: 1.35, bh: 22, op: 0.9, isCore: false },
+      { angle: Math.PI / 2, bw: 1.35, bh: 22, op: 0.9, isCore: false },
+      { angle: 0, bw: 0.58, bh: 22, op: 1.0, isCore: false },
+      { angle: Math.PI / 2, bw: 0.58, bh: 22, op: 1.0, isCore: false },
+      { angle: 0, bw: 0.22, bh: 22, op: 1.0, isCore: true },
+      { angle: Math.PI / 2, bw: 0.22, bh: 22, op: 1.0, isCore: true },
+      // Bold 45° & 135° diagonal rays
+      { angle: Math.PI / 4, bw: 0.95, bh: 20, op: 0.85, isCore: false },
+      { angle: (3 * Math.PI) / 4, bw: 0.95, bh: 20, op: 0.85, isCore: false },
+      { angle: Math.PI / 4, bw: 0.4, bh: 20, op: 0.95, isCore: false },
+      { angle: (3 * Math.PI) / 4, bw: 0.4, bh: 20, op: 0.95, isCore: false },
+      { angle: Math.PI / 4, bw: 0.16, bh: 20, op: 0.95, isCore: true },
+      { angle: (3 * Math.PI) / 4, bw: 0.16, bh: 20, op: 0.95, isCore: true },
+      // Secondary 22.5° / 67.5° / 112.5° / 157.5° shimmer rays filling all directions
+      { angle: Math.PI / 8, bw: 0.44, bh: 17, op: 0.72, isCore: false, spin: true },
+      { angle: (3 * Math.PI) / 8, bw: 0.44, bh: 17, op: 0.72, isCore: false, spin: true },
+      { angle: (5 * Math.PI) / 8, bw: 0.44, bh: 17, op: 0.72, isCore: false, spin: true },
+      { angle: (7 * Math.PI) / 8, bw: 0.44, bh: 17, op: 0.72, isCore: false, spin: true },
+      { angle: Math.PI / 8, bw: 0.12, bh: 15, op: 0.8, isCore: true, spin: true },
+      { angle: (3 * Math.PI) / 8, bw: 0.12, bh: 15, op: 0.8, isCore: true, spin: true },
+      { angle: (5 * Math.PI) / 8, bw: 0.12, bh: 15, op: 0.8, isCore: true, spin: true },
+      { angle: (7 * Math.PI) / 8, bw: 0.12, bh: 15, op: 0.8, isCore: true, spin: true },
+    ];
+    for (const ray of raySpecs) {
+      const beamMat = new THREE.SpriteMaterial({
         map: this.bloomTex,
-        color,
+        color: ray.isCore ? '#ffffff' : color,
         transparent: true,
-        opacity: 1,
+        opacity: ray.op,
+        rotation: ray.angle,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: false,
         fog: false,
       });
-      const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.rotation.x = -Math.PI / 2;
-      halo.position.y = yOff;
+      const beam = new THREE.Sprite(beamMat);
+      beam.scale.set(ray.bw, ray.bh, 1);
+      beam.renderOrder = 29;
+      beam.userData = { isFlare: true, baseOp: ray.op, spin: !!ray.spin };
+      group.add(beam);
+    }
+
+    // 2. Double-layered vivid radial bloom halo behind the trigger icon
+    for (const [size, op, isInner] of [
+      [3.0, 0.88, false],
+      [1.75, 0.92, true],
+    ] as const) {
+      const haloMat = new THREE.SpriteMaterial({
+        map: this.bloomTex,
+        color: isInner ? '#fff7cc' : color,
+        transparent: true,
+        opacity: op,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.scale.set(size, size, 1);
       halo.renderOrder = 30;
-      halo.userData = { isAura: true };
+      halo.userData = { isAura: true, baseOp: op };
       group.add(halo);
     }
 
-    // Official 3D Trigger Icon overlay (larger & punchier)
-    const iconGeo = new THREE.PlaneGeometry(1.95, 1.55);
-    const iconMat = new THREE.MeshBasicMaterial({
+    // 3. Flying golden/trigger spark shards radiating outward from the icon
+    const shardCount = 10;
+    for (let i = 0; i < shardCount; i++) {
+      const angle = (Math.PI * 2 * i) / shardCount + (i % 2) * 0.18;
+      const speed = 1.9 + (i % 3) * 0.65;
+      const shardGeo = new THREE.PlaneGeometry(0.24, 0.42);
+      const shardMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? '#fef08a' : color,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const shard = new THREE.Mesh(shardGeo, shardMat);
+      shard.rotation.z = angle;
+      shard.renderOrder = 30;
+      shard.userData = {
+        isShard: true,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed * 0.55,
+        vz: Math.sin(angle) * speed * 0.85,
+      };
+      group.add(shard);
+    }
+
+    // 4. Huge, 100% upright camera-facing 3D Trigger Icon sprite preserving exact natural aspect ratio
+    const iconMat = new THREE.SpriteMaterial({
       map: iconTex,
       transparent: true,
       opacity: 1,
@@ -526,14 +603,22 @@ export class Vanguard3DScene {
       depthTest: false,
       fog: false,
     });
-    const iconMesh = new THREE.Mesh(iconGeo, iconMat);
-    iconMesh.rotation.x = -Math.PI / 2;
-    iconMesh.position.y = 0.04;
-    iconMesh.renderOrder = 31;
-    group.add(iconMesh);
+    const iconSprite = new THREE.Sprite(iconMat);
+    const img = iconTex.image as HTMLImageElement | undefined;
+    const natAspect =
+      img && img.naturalWidth > 0 && img.naturalHeight > 0
+        ? img.naturalWidth / img.naturalHeight
+        : img && img.width > 0 && img.height > 0
+          ? img.width / img.height
+          : 1;
+    const iconH = 1.42;
+    iconSprite.scale.set(iconH * natAspect, iconH, 1);
+    iconSprite.renderOrder = 32;
+    iconSprite.userData = { isTriggerIcon: true };
+    group.add(iconSprite);
 
     this.matGroup.add(group);
-    this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.72, delay });
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: 1.55, delay });
   }
 
   private spawnCircleBurst(
@@ -603,6 +688,19 @@ export class Vanguard3DScene {
     this.pulseRings.push({ mesh, age: 0, maxAge });
   }
 
+  private getOppRevealEuler(): THREE.Euler {
+    // Spin -120 deg in-plane (Trigger icon at bottom-right) then tilt +36 deg around world X directly toward the player
+    const qSpin = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      -(2 * Math.PI) / 3
+    );
+    const qTilt = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0),
+      Math.PI * 0.2
+    );
+    return new THREE.Euler().setFromQuaternion(qTilt.multiply(qSpin), 'XYZ');
+  }
+
   public syncState(
     state: GameState,
     registry: Record<string, CardDefinition>,
@@ -618,6 +716,14 @@ export class Vanguard3DScene {
       fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
     const opp: PlayerId = opponentOf(viewing);
 
+    const isHealDamagePrompt =
+      !selection.suppressDamageFocus &&
+      state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
+      state.prompt.triggerType === 'HEAL' &&
+      state.prompt.playerId === viewing;
+    this.focusDamageZone = isHealDamagePrompt;
+    this.focusDamageCount = state.players[viewing].damage.length;
+
     // Update circle pad highlights
     this.updateCircleHighlights(state, viewing, opp, selection);
 
@@ -627,44 +733,48 @@ export class Vanguard3DScene {
     const placePlayer = (pid: PlayerId, isTop: boolean) => {
       const p = state.players[pid];
 
-      // Deck
+      // Deck (always oriented facing the player)
       p.deck.forEach((id, i) => {
         const pos = getDeckPosition(p.deck.length - 1 - i, isTop);
         desired.set(id, {
           position: pos,
-          rotation: { x: 0, y: isTop ? Math.PI : 0, z: Math.PI }, // face down
+          rotation: { x: 0, y: 0, z: Math.PI }, // face down
         });
       });
 
-      // Drop
+      // Drop (always oriented facing the player)
       p.drop.forEach((id, i) => {
         const pos = getDropPosition(i, isTop);
         desired.set(id, {
           position: pos,
-          rotation: { x: 0, y: isTop ? Math.PI : 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0 },
         });
       });
 
-      // Soul (stacked right underneath VC, rotating sideways together when VC attacks/rests!)
+      // Soul (stacked right underneath VC, facing the player & rotating sideways when VC rests)
       const vcPos = getCirclePosition('VC', isTop);
       const vcCard = p.circles.VC ? state.cards[p.circles.VC] : null;
       const vcRestRot = vcCard && vcCard.orientation === 'REST' ? -Math.PI / 2 : 0;
-      const baseYRot = isTop ? Math.PI : 0;
       p.soul.forEach((id, i) => {
         desired.set(id, {
           position: {
-            x: vcPos.x + (vcRestRot !== 0 ? (isTop ? 0.05 : -0.05) : 0),
+            x: vcPos.x + (vcRestRot !== 0 ? -0.05 : 0),
             y: 0.015 + i * 0.01,
-            z: vcPos.z + (vcRestRot === 0 ? (isTop ? -0.06 : 0.06) : 0),
+            z: vcPos.z + (vcRestRot === 0 ? 0.06 : 0),
           },
-          rotation: { x: 0, y: baseYRot + vcRestRot, z: 0 },
+          rotation: { x: 0, y: vcRestRot, z: 0 },
         });
       });
 
       // Damage Zone (horizontal cards facing outward; face-down if Counter Blasted)
+      // During Heal Trigger selection, spread viewing player's damage cards cleanly so every card is easy to tap
       p.damage.forEach((id, i) => {
         const card = state.cards[id];
-        const pos = getDamagePosition(i, isTop);
+        const basePos = getDamagePosition(i, isTop);
+        const pos =
+          !isTop && isHealDamagePrompt
+            ? { x: basePos.x, y: 0.05 + i * 0.018, z: 0.72 + i * 0.72 }
+            : basePos;
         desired.set(id, {
           position: pos,
           rotation: {
@@ -677,33 +787,20 @@ export class Vanguard3DScene {
 
       // Field Circles (VC & RCs)
       const prompt = state.prompt;
-      const activeTargetIds =
-        prompt?.type === 'TRIGGER_POWER_TARGET' ||
-        (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
-          ? prompt.validTargetIds
-          : prompt?.type === 'CHOOSE_CARD'
-            ? prompt.validCardIds
-            : [];
       for (const c of ALL_CIRCLES) {
         const id = p.circles[c];
         if (!id) continue;
         const card = state.cards[id];
         const pos = getCirclePosition(c, isTop);
         const soulLift = c === 'VC' ? p.soul.length * 0.014 : 0;
-        const targetLift =
-          activeTargetIds.includes(id)
-            ? 0.14
-            : !isTop && selection.selectedMoveCircle === c
-              ? 0.12
-              : 0;
-        const baseYRot = isTop ? Math.PI : 0;
+        const targetLift = !isTop && selection.selectedMoveCircle === c ? 0.12 : 0;
         const restRot = card.orientation === 'REST' ? -Math.PI / 2 : 0;
         const fieldScale = this.isPortraitViewport() ? 1.08 : 1.1;
         desired.set(id, {
           position: { x: pos.x, y: pos.y + soulLift + targetLift + 0.03, z: pos.z },
           rotation: {
             x: 0,
-            y: baseYRot + restRot,
+            y: restRot,
             z: card.faceUp ? 0 : Math.PI,
           },
           scale: fieldScale,
@@ -878,16 +975,19 @@ export class Vanguard3DScene {
     for (const [id, inst] of Object.entries(state.cards)) {
       if (inst.zone !== 'TRIGGER') continue;
       const isOppCard = inst.ownerId !== viewing;
+      const oppRevealEuler = isOppCard ? this.getOppRevealEuler() : null;
       desired.set(id, {
         position: isPortraitNow
           ? isOppCard
-            ? { x: -0.9, y: 1.55, z: -0.5 }
-            : { x: 0.9, y: 1.55, z: 0.9 }
+            ? { x: -0.75, y: 2.35, z: -0.3 }
+            : { x: 0.75, y: 2.35, z: 1.0 }
           : isOppCard
-            ? { x: -2.25, y: 1.35, z: -0.85 }
-            : { x: 2.25, y: 1.35, z: 2.25 },
-        rotation: { x: Math.PI * 0.14, y: Math.PI / 3, z: 0 },
-        scale: 1.25,
+            ? { x: -2.0, y: 2.15, z: -0.55 }
+            : { x: 2.0, y: 2.15, z: 2.15 },
+        rotation: oppRevealEuler
+          ? { x: oppRevealEuler.x, y: oppRevealEuler.y, z: oppRevealEuler.z }
+          : { x: Math.PI * 0.14, y: Math.PI / 3, z: 0 },
+        scale: 1.62,
       });
     }
 
@@ -938,7 +1038,9 @@ export class Vanguard3DScene {
       const isBuriedUnderCard =
         inst.zone === 'SOUL' ||
         (inst.zone === 'DROP' && ownerState.drop[ownerState.drop.length - 1] !== id) ||
-        (inst.zone === 'DAMAGE' && ownerState.damage[ownerState.damage.length - 1] !== id);
+        (inst.zone === 'DAMAGE' &&
+          !(isHealDamagePrompt && inst.ownerId === viewing) &&
+          ownerState.damage[ownerState.damage.length - 1] !== id);
       const isMyGuardStep =
         state.prompt?.type === 'GUARD_ACTION' &&
         state.prompt.playerId === inst.ownerId &&
@@ -971,6 +1073,8 @@ export class Vanguard3DScene {
         }
       }
 
+      const hasCritBadge =
+        isFieldUnit && (battleInfo?.role === 'ATTACKER' || stats.critical > 1);
       const texKey = `${def.id}:${stats.power}:${stats.critical}:${renderMode}`;
       const badgeKey = `${stats.grade}:${displayPower}:${stats.critical}:${def.basePower}:${battleInfo?.role ?? 'NONE'}:${battleInfo?.addedShield ?? 0}:${battleInfo?.isNullified ? 1 : 0}:${battleInfo?.isGuarded ? 1 : 0}`;
 
@@ -1062,6 +1166,7 @@ export class Vanguard3DScene {
           showBadges: isFieldUnit,
           isRested: isRestedUnit,
           isTopOwner,
+          hasCritBadge,
           lastBadgeKey: badgeKey,
           startPos: startPos.clone(),
           targetPos: startPos.clone(),
@@ -1112,6 +1217,7 @@ export class Vanguard3DScene {
         entry.showBadges = isFieldUnit;
         entry.isRested = isRestedUnit;
         entry.isTopOwner = isTopOwner;
+        entry.hasCritBadge = hasCritBadge;
       }
 
       entry.powerSprite.visible = entry.showBadges;
@@ -1144,10 +1250,10 @@ export class Vanguard3DScene {
         frontMat.opacity = 1;
       }
 
-      // Hide 3D hand meshes when portrait 2D hand overlay is active or opponent hand is hidden in stats
+      // Hide 3D hand meshes when portrait 2D hand overlay is active, during Heal Damage focus, or opponent hand is hidden
       const hideThisHandCard =
         inst.zone === 'HAND' &&
-        ((!!selection.hideBottom3DHand && inst.ownerId === viewing) ||
+        (((!!selection.hideBottom3DHand || this.focusDamageZone) && inst.ownerId === viewing) ||
           (!!selection.hideTop3DHand && inst.ownerId !== viewing));
       entry.mesh.visible = !hideThisHandCard;
 
@@ -1284,23 +1390,26 @@ export class Vanguard3DScene {
           ((!!selection.hideBottom3DHand && inst.ownerId === viewing) ||
             (!!selection.hideTop3DHand && inst.ownerId !== viewing));
 
-        // Keep reveal spotlight cleanly elevated & centered inside the viewport (especially on portrait mobile!)
+        // Keep reveal spotlight prominently elevated & closer to the camera so Trigger cards pop
         this.matGroup.updateMatrixWorld(true);
         const matSpotPos = portraitSpot
           ? isOppCard
-            ? new THREE.Vector3(-0.9, 1.55, -0.5)
-            : new THREE.Vector3(0.9, 1.55, 0.9)
+            ? new THREE.Vector3(-0.75, 2.35, -0.3)
+            : new THREE.Vector3(0.75, 2.35, 1.0)
           : isOppCard
-            ? new THREE.Vector3(-2.25, 1.35, -0.85)
-            : new THREE.Vector3(2.25, 1.35, 2.25);
+            ? new THREE.Vector3(-2.0, 2.15, -0.55)
+            : new THREE.Vector3(2.0, 2.15, 2.15);
         entry.mesh.visible = true;
         entry.hideAfterAnim = hideWhenDone;
         const isSceneParent = entry.mesh.parent === this.scene;
         const spotPos = isSceneParent
           ? this.matGroup.localToWorld(matSpotPos.clone())
           : matSpotPos.clone();
-        // Closer to camera, tilted slightly toward you (+25 deg X) with the 60 deg anticlockwise turn (+PI/3 Y)
-        const baseSpotRot = new THREE.Euler(Math.PI * 0.14, Math.PI / 3, 0);
+        // Player reveal: tilted toward camera (+25 deg X) with +60 deg Y turn.
+        // Opponent reveal: -120 deg in-plane spin (Trigger icon at bottom-right) then +36 deg world-X tilt toward you.
+        const baseSpotRot = isOppCard
+          ? this.getOppRevealEuler()
+          : new THREE.Euler(Math.PI * 0.14, Math.PI / 3, 0);
         const spotRot = isSceneParent
           ? new THREE.Euler(
               baseSpotRot.x + this.matGroup.rotation.x,
@@ -1310,14 +1419,14 @@ export class Vanguard3DScene {
           : baseSpotRot;
 
         const flipDur = 0.5;
-        const holdDur = hasTrigger ? 0.8 : 0.3;
+        const holdDur = hasTrigger ? 1.3 : 0.3;
 
         entry.startPos.copy(entry.mesh.position);
         entry.startRot.copy(entry.mesh.rotation);
         entry.startScale = entry.mesh.scale.x;
         entry.targetPos.copy(spotPos);
         entry.targetRot.copy(spotRot);
-        entry.targetScale = 1.25;
+        entry.targetScale = 1.62;
         entry.startDelay = cumulativeDelay;
         entry.animElapsed = 0;
         entry.animDuration = flipDur;
@@ -1327,7 +1436,7 @@ export class Vanguard3DScene {
           {
             pos: spotPos.clone(),
             rot: spotRot.clone(),
-            scale: 1.25,
+            scale: 1.62,
             duration: holdDur,
             arcHeight: 0,
           },
@@ -1495,21 +1604,6 @@ export class Vanguard3DScene {
     const tgtOwner = state.cards[state.battle.targetId]?.ownerId;
     if (!atkOwner || !tgtOwner) return;
 
-    const atkStats = getEffectiveStats(state, this.latestRegistry, state.battle.attackerId);
-    const boostPwr = state.battle.boosterId
-      ? getEffectiveStats(state, this.latestRegistry, state.battle.boosterId).power
-      : 0;
-    const tgtStats = getEffectiveStats(state, this.latestRegistry, state.battle.targetId);
-    const shieldSum =
-      state.battle.guardIds.reduce(
-        (sum, gid) => sum + getEffectiveStats(state, this.latestRegistry, gid).shield,
-        0
-      ) + (this.latestSelection.stagedShield ?? 0);
-    const isGuarded =
-      tgtStats.cannotHit ||
-      !!this.latestSelection.stagedHasPG ||
-      tgtStats.power + shieldSum > atkStats.power + boostPwr;
-
     const start = getCirclePosition(state.battle.attackerCircle, atkOwner !== viewing);
     const end = getCirclePosition(state.battle.targetCircle, tgtOwner !== viewing);
     const p1 = new THREE.Vector3(start.x, 0.36, start.z);
@@ -1522,12 +1616,12 @@ export class Vanguard3DScene {
 
     const group = new THREE.Group();
 
-    // 1. Sleek glowing translucent shaft along the arc (emerald when guarded, crimson/amber when hitting)
+    // 1. Sleek glowing translucent shaft along the arc (constant golden/amber color)
     const shaftGeo = new THREE.TubeGeometry(curve, 32, 0.045, 8, false);
     const shaftMat = new THREE.MeshBasicMaterial({
-      color: isGuarded ? '#10b981' : '#ef4444',
+      color: '#f59e0b',
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -1537,7 +1631,7 @@ export class Vanguard3DScene {
     // 2. Bold glowing 3D arrowhead right at the target end of the arc
     const tipGeo = new THREE.ConeGeometry(0.24, 0.56, 4);
     const tipMat = new THREE.MeshBasicMaterial({
-      color: isGuarded ? '#6ee7b7' : '#fde047',
+      color: '#fde047',
       transparent: true,
       opacity: 0.95,
       blending: THREE.AdditiveBlending,
@@ -1557,13 +1651,7 @@ export class Vanguard3DScene {
     for (let i = 0; i < pulseCount; i++) {
       const pGeo = new THREE.ConeGeometry(0.16, 0.38, 4);
       const pMat = new THREE.MeshBasicMaterial({
-        color: isGuarded
-          ? i % 2 === 0
-            ? '#6ee7b7'
-            : '#34d399'
-          : i % 2 === 0
-            ? '#fef08a'
-            : '#f97316',
+        color: i % 2 === 0 ? '#fef08a' : '#fb923c',
         transparent: true,
         opacity: 0.9,
         blending: THREE.AdditiveBlending,
@@ -1930,6 +2018,10 @@ export class Vanguard3DScene {
           this.callbacks.onGuardCardClick?.(id);
           return;
         }
+        if (inst.zone === 'DAMAGE' && inst.ownerId === viewing) {
+          this.callbacks.onDamageCardClick?.(id);
+          return;
+        }
         if ((inst.zone === 'VC' || inst.zone === 'RC') && inst.circleId) {
           this.callbacks.onCircleClick(inst.ownerId, inst.circleId, inst.ownerId === opp);
           return;
@@ -1997,8 +2089,13 @@ export class Vanguard3DScene {
       const dist = Math.min(16.5, Math.max(9.6, targetHalfW / tanHalfH));
 
       this.camera.fov = portraitFov;
-      this.camera.position.set(0, dist * 0.86, dist * 0.48);
-      this.camera.lookAt(0, 0, 1.35);
+      this.baseCamPos.set(0, dist * 0.86, dist * 0.48);
+      this.baseCamLook.set(0, 0, 1.35);
+      if (!this.focusDamageZone) {
+        this.camera.position.copy(this.baseCamPos);
+        this.currentCamLook.copy(this.baseCamLook);
+        this.camera.lookAt(this.currentCamLook);
+      }
       this.camera.updateProjectionMatrix();
 
       this.matGroup.position.set(0, 0.35, -0.55);
@@ -2009,8 +2106,13 @@ export class Vanguard3DScene {
 
     const t = this.viewTuning;
     this.camera.fov = t.fov;
-    this.camera.position.set(0, t.camY, t.camZ);
-    this.camera.lookAt(0, 0, t.lookZ);
+    this.baseCamPos.set(0, t.camY, t.camZ);
+    this.baseCamLook.set(0, 0, t.lookZ);
+    if (!this.focusDamageZone) {
+      this.camera.position.copy(this.baseCamPos);
+      this.currentCamLook.copy(this.baseCamLook);
+      this.camera.lookAt(this.currentCamLook);
+    }
     this.camera.updateProjectionMatrix();
 
     this.matGroup.position.set(0, t.matOffsetY, t.matOffsetZ);
@@ -2040,6 +2142,35 @@ export class Vanguard3DScene {
     const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
     this.elapsedClock += dt;
+
+    // Smooth camera pan to Damage Zone during Heal Trigger selection (and back when done)
+    const camLerp = 1 - Math.exp(-dt * 8.5);
+    let desiredCamPos = this.baseCamPos;
+    let desiredCamLook = this.baseCamLook;
+    if (this.focusDamageZone) {
+      this.matGroup.updateMatrixWorld();
+      const midZ = 0.72 + (Math.max(1, this.focusDamageCount) - 1) * 0.36;
+      const dmgWorld = this.matGroup.localToWorld(new THREE.Vector3(-3.85, 0.08, midZ));
+      const isPort = this.isPortraitViewport();
+      desiredCamLook = new THREE.Vector3(
+        dmgWorld.x + (isPort ? 0.2 : 0.45),
+        dmgWorld.y,
+        dmgWorld.z
+      );
+      desiredCamPos = new THREE.Vector3(
+        dmgWorld.x + (isPort ? 0.35 : 0.85),
+        dmgWorld.y + (isPort ? 8.6 : 6.4),
+        dmgWorld.z + (isPort ? 2.8 : 3.0)
+      );
+    }
+    if (
+      this.camera.position.distanceToSquared(desiredCamPos) > 0.0001 ||
+      this.currentCamLook.distanceToSquared(desiredCamLook) > 0.0001
+    ) {
+      this.camera.position.lerp(desiredCamPos, camLerp);
+      this.currentCamLook.lerp(desiredCamLook, camLerp);
+      this.camera.lookAt(this.currentCamLook);
+    }
 
     // Smooth cubic ease-in-out + parabolic arc + multi-stage waypoint queue for every card
     for (const entry of this.cardEntries.values()) {
@@ -2106,10 +2237,15 @@ export class Vanguard3DScene {
 
         if (entry.isRested) {
           // Rotated card footprint: CARD_HEIGHT wide (X) x CARD_WIDTH tall (Z)
-          // Power plate centered along the bottom edge; Grade hex locked to the bottom-left corner
+          // Power plate centered along the bottom edge; Grade hex on the left.
+          // When Critical badge is active, lift Grade hex above the Critical box so the two
+          // stack cleanly on the left and stay vertically centered with the Power box.
           const leftEdgeX = (entry.isTopOwner ? 0.4 : 0.38) * CARD_HEIGHT * s;
           pwrAnchor.set(p.x, p.y + 0.02, p.z + CARD_WIDTH * 0.4 * s);
-          grdAnchor.set(p.x - leftEdgeX, p.y + 0.02, p.z + CARD_WIDTH * 0.37 * s);
+          const grdZ = entry.hasCritBadge
+            ? p.z + CARD_WIDTH * 0.25 * s
+            : p.z + CARD_WIDTH * 0.37 * s;
+          grdAnchor.set(p.x - leftEdgeX, p.y + 0.02, grdZ);
         } else {
           // Standing card footprint: CARD_WIDTH wide (X) x CARD_HEIGHT tall (Z)
           // Account for slight vertical asymmetry of the drawn concave frame (y=48..672 on 746px canvas)
@@ -2129,15 +2265,19 @@ export class Vanguard3DScene {
 
         // Scale Grade & Power badges directly to the card's 3D scale so every unit on the field
         // has the exact same crisp badge-to-card proportion on both desktop and portrait mobile.
-        // When the Critical stretched-hex badge is attached to the right, shift the sprite right
-        // by half the extra width so the main Power plate stays dead-center on the card.
+        // When the Critical stretched-hex badge is nested at the bottom-left of the Power plate,
+        // shift left & forward so the main Power plate stays dead-center on the card while
+        // Grade (top-left) + Critical (bottom-left) stay vertically centered with the Power box.
         const pwrW = CARD_WIDTH * 0.94 * s;
         const baseH = pwrW * (116 / 396);
         const texImg = entry.powerSprite.material.map?.image as HTMLCanvasElement | undefined;
         const widthRatio = texImg && texImg.width > 0 ? texImg.width / 396 : 1;
         const heightRatio = texImg && texImg.height > 0 ? texImg.height / 116 : 1;
         if (widthRatio > 1.01) {
-          entry.powerSprite.position.x += ((widthRatio - 1) * pwrW) / 2;
+          entry.powerSprite.position.x -= ((widthRatio - 1) * pwrW) / 2;
+        }
+        if (heightRatio > 1.01) {
+          entry.powerSprite.position.z += ((heightRatio - 1) * baseH) / 2;
         }
         entry.powerSprite.scale.set(pwrW * widthRatio, baseH * heightRatio, 1);
 
@@ -2223,16 +2363,41 @@ export class Vanguard3DScene {
       r.age += dt;
       const t = Math.min(1, r.age / r.maxAge);
       if (r.mesh.userData.isTriggerBurst) {
-        // Flash in brightly, then zoom out & fade cleanly before the card glides to Damage/Hand
-        const flashPhase = t < 0.16;
-        const p = flashPhase ? t / 0.16 : (t - 0.16) / 0.84;
-        const scale = flashPhase ? 0.72 + p * 0.42 : 1.14 + (1 - Math.pow(1 - p, 2.4)) * 1.15;
-        const alpha = flashPhase ? p : Math.pow(1 - p, 1.35);
-        r.mesh.scale.set(scale, scale, scale);
+        // Steady, non-bouncing Trigger Icon with crisp fade-in, clear hold, and smooth fade-out
+        const popIn = t < 0.1;
+        const hold = t >= 0.1 && t < 0.72;
+        const fadeOutP = Math.max(0, (t - 0.72) / 0.28);
+        const iconAlpha = popIn ? t / 0.1 : hold ? 1 : Math.pow(1 - fadeOutP, 1.4);
+        const flareAlpha = popIn
+          ? t / 0.1
+          : hold
+            ? 1 - ((t - 0.1) / 0.62) * 0.25
+            : Math.pow(1 - fadeOutP, 1.35) * 0.75;
+
+        r.mesh.scale.set(1, 1, 1);
         r.mesh.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
+          if (obj instanceof THREE.Sprite) {
+            const m = obj.material as THREE.SpriteMaterial;
+            if (obj.userData.isFlare) {
+              m.opacity = flareAlpha * (obj.userData.baseOp ?? 0.9) * 0.58;
+              if (obj.userData.spin) {
+                m.rotation += dt * 0.28;
+              }
+            } else if (obj.userData.isAura) {
+              m.opacity = flareAlpha * (obj.userData.baseOp ?? 0.9) * 0.55;
+            } else {
+              m.opacity = iconAlpha;
+            }
+          } else if (obj instanceof THREE.Mesh && obj.userData.isShard) {
             const m = obj.material as THREE.MeshBasicMaterial;
-            m.opacity = obj.userData.isAura ? alpha * 0.9 : alpha;
+            const d = t * 1.15;
+            obj.position.set(
+              (obj.userData.vx as number) * d,
+              (obj.userData.vy as number) * d,
+              (obj.userData.vz as number) * d
+            );
+            obj.rotation.x += dt * 5;
+            m.opacity = Math.pow(1 - t, 1.2);
           }
         });
       } else if (r.mesh.userData.isCircleBurst) {

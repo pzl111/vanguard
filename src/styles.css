@@ -1210,6 +1210,56 @@ body {
   color: #fcd34d;
 }
 
+/* Compact, Frameless Heal Damage Strip */
+.picker-modal.is-heal-picker {
+  padding: 12px 16px;
+  gap: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78), 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.picker-modal.is-heal-picker .picker-title {
+  font-size: 15px;
+  color: #6ee7b7;
+  letter-spacing: 0.1em;
+}
+
+.picker-modal.is-heal-picker .card-picker-row {
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.picker-modal.is-heal-picker .picker-card {
+  width: 96px;
+  padding: 2px;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.picker-modal.is-heal-picker .picker-card:hover {
+  transform: translateY(-6px) scale(1.04);
+  box-shadow: none;
+  filter: drop-shadow(0 0 12px rgba(52, 211, 153, 0.65));
+}
+
+.picker-modal.is-heal-picker .picker-card-thumb {
+  height: 136px;
+}
+
+.picker-modal.is-heal-picker .picker-back-stamp {
+  width: 32px !important;
+  height: 46px !important;
+  right: 4px;
+  bottom: 4px;
+}
+
+.picker-modal.is-heal-picker .picker-face-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+}
+
 .modal-actions {
   display: flex;
   gap: 12px;
@@ -1992,13 +2042,14 @@ body {
 }
 
 .vz-dmg-label {
-  font-size: clamp(11.5px, 3.1vw, 13px);
+  font-size: calc(clamp(11.5px, 3.1vw, 13px) * var(--vz-hud-scale, 1));
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 2px 14px 2px 8px;
+  padding: 2px calc(14px * var(--vz-hud-scale, 1)) 2px calc(8px * var(--vz-hud-scale, 1));
   border-bottom: 2px solid;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .vz-dmg-label.crimson {
@@ -2012,20 +2063,20 @@ body {
   color: #e0f2fe;
   background: linear-gradient(270deg, rgba(3, 105, 161, 0.88), rgba(3, 105, 161, 0.15));
   border-bottom-color: #38bdf8;
-  padding: 1px 6px 1px 12px;
+  padding: 1px calc(6px * var(--vz-hud-scale, 1)) 1px calc(12px * var(--vz-hud-scale, 1));
   clip-path: polygon(8% 0, 100% 0, 100% 100%, 0 100%);
   text-align: right;
 }
 
 .vz-dmg-pips {
   display: flex;
-  gap: 4px;
+  gap: calc(3px * var(--vz-hud-scale, 1));
   padding: 2px 2px;
 }
 
 .vz-dmg-pips .dmg-pip {
-  width: clamp(18px, 5vw, 24px);
-  height: 9px;
+  width: calc(clamp(14px, 3.8vw, 18px) * var(--vz-hud-scale, 1));
+  height: calc(9px * var(--vz-hud-scale, 1));
   transform: skewX(-24deg);
   border-radius: 1.5px;
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -2056,6 +2107,8 @@ body {
   align-items: stretch;
   overflow: hidden;
   border-radius: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .vz-ribbon.crimson {
@@ -2068,11 +2121,13 @@ body {
 .vz-ribbon.crimson .vz-seg {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 7px clamp(8px, 2.5vw, 12px);
-  font-size: clamp(13.5px, 3.6vw, 15.5px);
+  gap: calc(4px * var(--vz-hud-scale, 1));
+  padding: 7px calc(clamp(8px, 2.5vw, 12px) * var(--vz-hud-scale, 1));
+  font-size: calc(clamp(13.5px, 3.6vw, 15.5px) * var(--vz-hud-scale, 1));
   font-weight: 800;
   color: #fff1f2;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-right: 1px solid rgba(244, 63, 94, 0.55);
 }
 
@@ -2086,7 +2141,7 @@ body {
 
 .vz-ribbon.crimson .vz-seg b {
   color: #fda4af;
-  font-size: clamp(11px, 3vw, 13px);
+  font-size: calc(clamp(11px, 3vw, 13px) * var(--vz-hud-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -2101,11 +2156,13 @@ body {
 .vz-ribbon.azure .vz-seg {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px clamp(8px, 2.4vw, 12px);
-  font-size: clamp(13.5px, 3.6vw, 15.5px);
+  gap: calc(4px * var(--vz-hud-scale, 1));
+  padding: 7px calc(clamp(8px, 2.4vw, 12px) * var(--vz-hud-scale, 1));
+  font-size: calc(clamp(13.5px, 3.6vw, 15.5px) * var(--vz-hud-scale, 1));
   font-weight: 800;
   color: #f0f9ff;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-right: 1px solid rgba(56, 189, 248, 0.5);
   background: transparent;
   border-top: none;
@@ -2119,7 +2176,7 @@ body {
 
 .vz-ribbon.azure .vz-seg b {
   color: #7dd3fc;
-  font-size: clamp(11px, 3vw, 13px);
+  font-size: calc(clamp(11px, 3vw, 13px) * var(--vz-hud-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -2158,7 +2215,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .vz-self-plate.is-active .vz-dmg-label.azure {
@@ -2820,6 +2878,21 @@ body {
   max-height: 75dvh;
   overflow-y: auto;
   padding: 14px 12px;
+}
+
+.mobile-portrait .picker-modal.is-heal-picker {
+  top: 44%;
+  width: auto;
+  max-width: calc(100vw - 20px);
+  padding: 10px 12px;
+}
+
+.mobile-portrait .picker-modal.is-heal-picker .picker-card {
+  width: 78px;
+}
+
+.mobile-portrait .picker-modal.is-heal-picker .picker-card-thumb {
+  height: 112px;
 }
 
 /* Activate Skill Prompt & Activated Skills — Non-blocking Full-Width Bottom Bar (keeps entire 3D field visible) */

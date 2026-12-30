@@ -120,8 +120,8 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     bottomField.querySelector<HTMLElement>('.circle.vc')!.click();
     topField.querySelector<HTMLElement>('.circle.vc')!.click();
 
-    // 4. GUARD STEP (P1): Battle Clash Meter + No Guard -> Confirm Guard -> Click Guardian to Return
-    expect(root.querySelector('.clash-meter')).toBeTruthy();
+    // 4. GUARD STEP (P1): Staged Hand Guard Selection -> Confirm Guard -> Deselect
+    expect(root.querySelector('.clash-meter')).toBeNull();
     expect(findButton(root, 'No Guard')).toBeTruthy();
 
     const p1HandCards = [

@@ -785,24 +785,23 @@ export function getPowerBadgeTexture(
 ): THREE.CanvasTexture {
   const role = battleInfo?.role ?? 'NONE';
   const addedShield = battleInfo?.addedShield ?? 0;
-  const isNullified = !!battleInfo?.isNullified;
   const isGuarded = !!battleInfo?.isGuarded;
   const isBuffed = effectivePower > def.basePower;
 
   const hasCritHex = role === 'ATTACKER' || effectiveCritical > 1;
-  const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}:${role}:${addedShield}:${isNullified ? 1 : 0}:${isGuarded ? 1 : 0}`;
+  const key = `${effectivePower}:${effectiveCritical}:${isBuffed ? 1 : 0}:${role}:${addedShield}:${isGuarded ? 1 : 0}`;
   const existing = powerBadgeCache.get(key);
   if (existing) return existing;
 
   const baseBarW = 396;
   const baseBarH = 116;
-  // Critical stretched-hex (< ★1 >) attaches cleanly to the RIGHT of the Power plate
-  // so it never collides with the Grade hexagon on the left.
-  const boxW = 158;
-  const boxH = 88;
-  const boxX = baseBarW - 22;
-  const cw = hasCritHex ? boxX + boxW + 8 : baseBarW;
-  const ch = baseBarH;
+  // Critical stretched-hex (< ★1 >) nests at the bottom-left of the Power plate so that
+  // Grade hex (top-left) + Critical hex (bottom-left) stack cleanly with zero overlap and
+  // stay vertically centered with the Power box.
+  const leftPad = hasCritHex ? 110 : 0;
+  const bottomPad = hasCritHex ? 48 : 0;
+  const cw = baseBarW + leftPad;
+  const ch = baseBarH + bottomPad;
   const canvas = document.createElement('canvas');
   canvas.width = cw;
   canvas.height = ch;
@@ -820,7 +819,7 @@ export function getPowerBadgeTexture(
     if (!ctx) return;
     ctx.clearRect(0, 0, cw, ch);
 
-    const barX = 14;
+    const barX = leftPad + 14;
     const barY = 10;
     const barW = baseBarW - 28;
     const barH = 96;
@@ -849,30 +848,30 @@ export function getPowerBadgeTexture(
     ctx.stroke();
     ctx.restore();
 
-    // 2. Power Value Text (original gold/cyan styling; PG shows NULL)
+    // 2. Power Value Text (always show numeric power — never "NULL" on PG)
     ctx.save();
-    const pwrCenterX = baseBarW / 2;
+    const pwrCenterX = leftPad + baseBarW / 2 + (hasCritHex ? 10 : 0);
     const pwrCenterY = barY + barH / 2 + 3;
     ctx.translate(pwrCenterX, pwrCenterY);
     ctx.transform(1, 0, -0.17, 1, 0, 0);
-    const pwrText = isNullified ? 'NULL' : `${effectivePower}`;
+    const pwrText = `${effectivePower}`;
     ctx.font = '700 80px "VeraHumana", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#020617';
     ctx.strokeText(pwrText, 0, 0);
-    ctx.fillStyle = isNullified
-      ? '#6ee7b7'
-      : isBuffed || (role === 'DEFENDER' && addedShield > 0)
-        ? '#38bdf8'
-        : '#facc15';
+    ctx.fillStyle =
+      isBuffed || (role === 'DEFENDER' && addedShield > 0) ? '#38bdf8' : '#facc15';
     ctx.fillText(pwrText, 0, 0);
     ctx.restore();
 
-    // 3. Vanguard ZERO-style Stretched Horizontal Hexagon Critical Badge (< ★1 >) on the RIGHT
+    // 3. Vanguard ZERO-style Stretched Horizontal Hexagon Critical Badge (< ★1 >) at bottom-left
     if (hasCritHex) {
-      const boxY = Math.round((ch - boxH) / 2);
+      const boxW = 162;
+      const boxH = 78;
+      const boxX = 12;
+      const boxY = 74;
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
@@ -891,7 +890,6 @@ export function getPowerBadgeTexture(
       ctx.lineWidth = 10;
       ctx.stroke();
 
-      // Crisp metallic silver-white bevel rim (matching Vanguard ZERO)
       const rimGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
       rimGrad.addColorStop(0.0, '#f8fafc');
       rimGrad.addColorStop(0.45, '#94a3b8');
@@ -900,24 +898,24 @@ export function getPowerBadgeTexture(
       ctx.lineWidth = 5;
       ctx.stroke();
 
-      // Tightly paired golden Critical star + bold white numeral with minimal gap
+      // Tightly paired golden Critical star + bold white numeral
       const critImg = imageCache.get(CRIT_SYMBOL_URL);
       const cx = boxX + boxW / 2;
       const cy = boxY + boxH / 2;
       if (critImg) {
-        const cSize = 52;
+        const cSize = 46;
         ctx.filter =
           'brightness(0.85) sepia(1) saturate(6) hue-rotate(8deg) brightness(1.22)';
-        ctx.drawImage(critImg, cx - 50, cy - cSize / 2, cSize, cSize);
+        ctx.drawImage(critImg, cx - 44, cy - cSize / 2, cSize, cSize);
         ctx.filter = 'none';
       }
 
-      ctx.font = '700 68px "VeraHumana", sans-serif';
+      ctx.font = '700 62px "VeraHumana", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 6;
       ctx.strokeStyle = '#020617';
-      const numX = critImg ? cx + 24 : cx;
+      const numX = critImg ? cx + 22 : cx;
       ctx.strokeText(`${effectiveCritical}`, numX, cy + 3);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(`${effectiveCritical}`, numX, cy + 3);
