@@ -1,5 +1,6 @@
 import { CARD_REGISTRY } from '../cards/starterDecks.ts';
 import { GRADE_HEX_ICON_URLS, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
+import { CLAN_ICON_URLS } from './deckBuilder.ts';
 
 const STATIC_IMAGE_URLS = [
   'icons/vg_logo.png',
@@ -60,6 +61,9 @@ function collectImageUrls(): string[] {
     if (url) urls.add(url);
   }
   for (const url of Object.values(TRIGGER_ICON_URLS)) {
+    if (url) urls.add(url);
+  }
+  for (const url of Object.values(CLAN_ICON_URLS)) {
     if (url) urls.add(url);
   }
   for (const def of Object.values(CARD_REGISTRY)) {

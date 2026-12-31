@@ -23,8 +23,68 @@ type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
 type MobileTab = 'CATALOG' | 'DECK';
 type ViewState =
   | { kind: 'LOBBY' }
-  | { kind: 'PRESETS'; playerId: PlayerId }
+  | { kind: 'PRESETS'; playerId: PlayerId; selectedClan?: string }
   | { kind: 'EDITOR'; playerId: PlayerId };
+
+export const CLAN_ICON_URLS: Record<string, string> = {
+  'Royal Paladin': 'icons/clans/Icon_RoyalPaladin.webp',
+  'Oracle Think Tank': 'icons/clans/Icon_OracleThinkTank.webp',
+  'Angel Feather': 'icons/clans/Icon_AngelFeather.webp',
+  'Shadow Paladin': 'icons/clans/Icon_ShadowPaladin.webp',
+  'Gold Paladin': 'icons/clans/Icon_GoldPaladin.webp',
+  Genesis: 'icons/clans/Icon_Genesis.webp',
+  Kagero: 'icons/clans/Icon_Kagero.webp',
+  Nubatama: 'icons/clans/Icon_Nubatama.webp',
+  Tachikaze: 'icons/clans/Icon_Tachikaze.webp',
+  Murakumo: 'icons/clans/Icon_Murakumo.webp',
+  Narukami: 'icons/clans/Icon_Narukami.webp',
+  'Nova Grappler': 'icons/clans/Icon_NovaGrappler.webp',
+  'Dimension Police': 'icons/clans/Icon_DimensionPolice.webp',
+  'Link Joker': 'icons/clans/Icon_LinkJoker.webp',
+  'Spike Brothers': 'icons/clans/Icon_SpikeBrothers.webp',
+  'Dark Irregulars': 'icons/clans/Icon_DarkIrregulars.webp',
+  'Pale Moon': 'icons/clans/Icon_PaleMoon.webp',
+  'Gear Chronicle': 'icons/clans/Icon_GearChronicle.webp',
+  Granblue: 'icons/clans/Icon_Granblue.webp',
+  'Bermuda Triangle': 'icons/clans/Icon_BermudaTriangle.webp',
+  'Aqua Force': 'icons/clans/Icon_AquaForce.webp',
+  Megacolony: 'icons/clans/Icon_Megacolony.webp',
+  'Great Nature': 'icons/clans/Icon_GreatNature.webp',
+  'Neo Nectar': 'icons/clans/Icon_NeoNectar.webp',
+};
+
+type ClanTone = 'rp' | 'kagero' | 'sp' | 'di' | 'sg' | 'mg' | 'zoo';
+
+function getClanTone(clan: string): ClanTone {
+  if (
+    clan === 'Kagero' ||
+    clan === 'Nubatama' ||
+    clan === 'Tachikaze' ||
+    clan === 'Murakumo' ||
+    clan === 'Narukami'
+  ) {
+    return 'kagero';
+  }
+  if (clan === 'Shadow Paladin') return 'sp';
+  if (
+    clan === 'Dark Irregulars' ||
+    clan === 'Spike Brothers' ||
+    clan === 'Pale Moon' ||
+    clan === 'Gear Chronicle'
+  ) {
+    return 'di';
+  }
+  if (clan === 'Nova Grappler' || clan === 'Dimension Police' || clan === 'Link Joker') {
+    return 'sg';
+  }
+  if (clan === 'Granblue' || clan === 'Bermuda Triangle' || clan === 'Aqua Force') {
+    return 'mg';
+  }
+  if (clan === 'Megacolony' || clan === 'Great Nature' || clan === 'Neo Nectar') {
+    return 'zoo';
+  }
+  return 'rp';
+}
 
 function cloneDeck(d: DeckConfig): DeckConfig {
   return { starter: d.starter, deck: [...d.deck] };
@@ -222,7 +282,7 @@ export class DeckBuilderOverlay {
     if (this.view.kind === 'LOBBY') {
       this.renderLobby();
     } else if (this.view.kind === 'PRESETS') {
-      this.renderPresetPicker(this.view.playerId);
+      this.renderPresetPicker(this.view.playerId, this.view.selectedClan);
     } else {
       this.renderEditor(this.view.playerId);
     }
@@ -397,11 +457,30 @@ export class DeckBuilderOverlay {
     this.el.appendChild(card);
   }
 
-  /** Modern Visual Preset Picker: Ace card on left, Preset Name + Select button on right */
-  private renderPresetPicker(pid: PlayerId): void {
+  /** Clan-first Preset Picker: Select Clan (image + name) on top, Presets for that clan below */
+  private renderPresetPicker(pid: PlayerId, selectedClan?: string): void {
     const currentPreset = matchPreset(this.getDeck(pid));
     const playerLabel =
       pid === 'P1' ? 'Player 1 (Aichi)' : this.vsBot ? 'Player 2 (Kai • AI)' : 'Player 2';
+
+    const playableClans: string[] = [];
+    for (const preset of DECK_PRESETS) {
+      if (!playableClans.includes(preset.clan)) playableClans.push(preset.clan);
+    }
+    const lockedClans = Object.keys(CLAN_ICON_URLS).filter(
+      (clan) => !playableClans.includes(clan)
+    );
+    const allClans = [...playableClans, ...lockedClans];
+
+    const activeClan =
+      selectedClan && playableClans.includes(selectedClan)
+        ? selectedClan
+        : currentPreset && playableClans.includes(currentPreset.clan)
+          ? currentPreset.clan
+          : (playableClans[0] ?? '');
+
+    const prevClanScroll =
+      this.el.querySelector<HTMLElement>('.db-preset-clans')?.scrollLeft ?? 0;
 
     this.el.className = 'deck-builder-overlay is-presets';
     this.el.innerHTML = '';
@@ -434,18 +513,131 @@ export class DeckBuilderOverlay {
     header.append(backBtn, title, spacer);
     shell.appendChild(header);
 
+    const clanGrid = document.createElement('div');
+    clanGrid.className = 'db-preset-clans';
+    clanGrid.setAttribute('role', 'tablist');
+    clanGrid.setAttribute('aria-label', 'Select Clan');
+    let dragMoved = false;
+    let isPointerDragging = false;
+    let dragStartX = 0;
+    let dragStartScrollLeft = 0;
+
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!isPointerDragging) return;
+      const dx = ev.clientX - dragStartX;
+      if (Math.abs(dx) > 6) dragMoved = true;
+      if (dragMoved) {
+        clanGrid.scrollLeft = dragStartScrollLeft - dx;
+      }
+    };
+
+    const endPointerDrag = () => {
+      if (!isPointerDragging) return;
+      isPointerDragging = false;
+      clanGrid.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endPointerDrag);
+      window.removeEventListener('pointercancel', endPointerDrag);
+      if (dragMoved) {
+        window.setTimeout(() => {
+          dragMoved = false;
+        }, 0);
+      }
+    };
+
+    clanGrid.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'touch') return; // let native touch pan-x handle momentum scrolling
+      isPointerDragging = true;
+      dragMoved = false;
+      dragStartX = ev.clientX;
+      dragStartScrollLeft = clanGrid.scrollLeft;
+      clanGrid.classList.add('is-dragging');
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerup', endPointerDrag, { passive: true });
+      window.addEventListener('pointercancel', endPointerDrag, { passive: true });
+    });
+
+    clanGrid.addEventListener(
+      'wheel',
+      (ev) => {
+        if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+          ev.preventDefault();
+          clanGrid.scrollLeft += ev.deltaY;
+        }
+      },
+      { passive: false }
+    );
+
+    for (const clan of allClans) {
+      const isLocked = !playableClans.includes(clan);
+      const isActive = !isLocked && clan === activeClan;
+      const clanTone = getClanTone(clan);
+      const firstPreset = DECK_PRESETS.find((p) => p.clan === clan);
+      const fallbackCard = firstPreset ? CARD_REGISTRY[firstPreset.coverCardId] : undefined;
+      const iconUrl = CLAN_ICON_URLS[clan];
+
+      const clanBtn = document.createElement('button');
+      clanBtn.type = 'button';
+      clanBtn.className = `db-preset-clan-card tone-${clanTone} ${isActive ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}`;
+      clanBtn.dataset.clan = clan;
+      clanBtn.setAttribute('role', 'tab');
+      clanBtn.setAttribute('aria-selected', String(isActive));
+      if (isLocked) {
+        clanBtn.disabled = true;
+        clanBtn.setAttribute('aria-disabled', 'true');
+        clanBtn.tabIndex = -1;
+      }
+
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'db-preset-clan-icon-wrap';
+
+      const img = document.createElement('img');
+      img.className = 'db-preset-clan-icon';
+      img.alt = clan;
+      img.draggable = false;
+      if (iconUrl) {
+        img.src = iconUrl;
+      } else if (fallbackCard?.imageUrl) {
+        img.classList.add('is-fallback-art');
+        img.src = fallbackCard.imageUrl;
+      }
+      iconWrap.appendChild(img);
+
+      if (isLocked) {
+        const lockEl = document.createElement('span');
+        lockEl.className = 'db-preset-clan-lock';
+        lockEl.setAttribute('aria-hidden', 'true');
+        lockEl.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+        iconWrap.appendChild(lockEl);
+      }
+
+      const labelEl = document.createElement('span');
+      labelEl.className = 'db-preset-clan-label';
+      labelEl.textContent = clan;
+
+      clanBtn.append(iconWrap, labelEl);
+      if (!isLocked) {
+        clanBtn.onclick = () => {
+          if (dragMoved || clan === activeClan) return;
+          this.view = { kind: 'PRESETS', playerId: pid, selectedClan: clan };
+          this.render();
+        };
+      }
+
+      clanGrid.appendChild(clanBtn);
+    }
+
+    shell.appendChild(clanGrid);
+
     const list = document.createElement('div');
     list.className = 'db-preset-list';
 
-    for (const preset of DECK_PRESETS) {
+    const filteredPresets = DECK_PRESETS.filter((p) => p.clan === activeClan);
+
+    for (const preset of filteredPresets) {
       const cover = CARD_REGISTRY[preset.coverCardId];
       const isSelected = currentPreset?.id === preset.id;
-      const clanTone =
-        preset.clan === 'Shadow Paladin' || preset.clan === 'Dark Irregulars'
-          ? 'sp'
-          : preset.clan === 'Kagero'
-            ? 'kagero'
-            : 'rp';
+      const clanTone = getClanTone(preset.clan);
 
       const item = document.createElement('div');
       item.className = `db-preset-card tone-${clanTone} ${isSelected ? 'is-selected' : ''}`;
@@ -487,6 +679,9 @@ export class DeckBuilderOverlay {
 
     shell.appendChild(list);
     this.el.appendChild(shell);
+    if (prevClanScroll > 0) {
+      clanGrid.scrollLeft = prevClanScroll;
+    }
   }
 
   /** Clean, mobile-first Deck Editor */

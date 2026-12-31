@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { CARD_REGISTRY } from '../../cards/starterDecks.ts';
+import { CARD_REGISTRY, getKageroStarterDeck, getRoyalPaladinStarterDeck } from '../../cards/starterDecks.ts';
 import { MinimalVanguardApp } from '../app.ts';
+import { CLAN_ICON_URLS, DeckBuilderOverlay } from '../deckBuilder.ts';
 import { openAudioSettingsModal } from '../settingsModal.ts';
 
 function findButton(root: HTMLElement, textIncludes: string): HTMLButtonElement | undefined {
@@ -89,6 +90,60 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       writable: true,
       value: prevRequestFullscreen,
     });
+  });
+
+  it('lets the player pick a clan first in Select Preset and filters presets below it', () => {
+    const overlay = new DeckBuilderOverlay({
+      p1Deck: getRoyalPaladinStarterDeck(),
+      p2Deck: getKageroStarterDeck(),
+      vsBot: true,
+      onStart: () => {},
+    });
+    const el = overlay.getElement();
+    document.body.appendChild(el);
+
+    const presetBtn = el.querySelector<HTMLButtonElement>('[data-preset-player="P1"]');
+    expect(presetBtn).toBeTruthy();
+    presetBtn!.click();
+
+    const clanBtns = [...el.querySelectorAll<HTMLButtonElement>('.db-preset-clan-card')];
+    expect(clanBtns.length).toBe(24);
+    expect(clanBtns.slice(0, 4).map((b) => b.dataset.clan)).toEqual([
+      'Royal Paladin',
+      'Kagero',
+      'Shadow Paladin',
+      'Dark Irregulars',
+    ]);
+    expect(clanBtns.slice(0, 4).every((b) => !b.disabled)).toBe(true);
+    expect(clanBtns.slice(4).every((b) => b.disabled && b.classList.contains('is-locked'))).toBe(
+      true
+    );
+
+    // Defaults to P1's current clan (Royal Paladin)
+    expect(
+      el.querySelector('.db-preset-clan-card.is-selected')?.getAttribute('data-clan')
+    ).toBe('Royal Paladin');
+    const rpPresets = [...el.querySelectorAll<HTMLElement>('.db-preset-card')];
+    expect(rpPresets.length).toBeGreaterThan(0);
+    expect(rpPresets.every((card) => card.textContent?.includes('Royal Paladin'))).toBe(true);
+
+    // Switching clan updates the preset list below
+    const kageroBtn = clanBtns.find((b) => b.dataset.clan === 'Kagero')!;
+    kageroBtn.click();
+    expect(
+      el.querySelector('.db-preset-clan-card.is-selected')?.getAttribute('data-clan')
+    ).toBe('Kagero');
+    const kgPresets = [...el.querySelectorAll<HTMLElement>('.db-preset-card')];
+    expect(kgPresets.length).toBeGreaterThan(0);
+    expect(kgPresets.every((card) => card.textContent?.includes('Kagero'))).toBe(true);
+
+    // Every clan emblem exists locally on disk
+    for (const rel of Object.values(CLAN_ICON_URLS)) {
+      const absPath = path.resolve('public', rel);
+      expect(fs.existsSync(absPath), `Missing clan emblem: ${absPath}`).toBe(true);
+    }
+
+    el.remove();
   });
 
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
