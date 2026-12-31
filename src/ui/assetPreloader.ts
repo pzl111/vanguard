@@ -45,10 +45,13 @@ const SOUND_ASSET_URLS = [
   'sounds/cardmove3.mp3',
   'sounds/rotatecard.mp3',
   'sounds/trigger.mp3',
+  'sounds/boost.wav',
+  'sounds/stats_gain.wav',
   'sounds/menu_click.wav',
   'sounds/attack/attack1.wav',
   'sounds/attack/attack2.wav',
   'sounds/attack/attack3.wav',
+  'sounds/attack/attack4.wav',
 ] as const;
 
 // Retain decoded Image objects in memory so textures & DOM <img> render instantly

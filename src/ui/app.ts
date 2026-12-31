@@ -44,12 +44,15 @@ import {
 import { openAudioSettingsModal } from './settingsModal.ts';
 import {
   playAttackSound,
+  playBoostSound,
   playCallSound,
+  playCardClickSound,
   playCardMoveSound,
   playCardRotateSound,
   playFinalTurnMusic,
   playLobbyMusic,
   playMenuClickSound,
+  playStatsGainSound,
   playTriggerSound,
   preloadLobbyMusic,
   returnToNormalBattleMusic,
@@ -130,6 +133,17 @@ export class MinimalVanguardApp {
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
+    this.root.addEventListener(
+      'click',
+      (ev) => {
+        const target = ev.target as HTMLElement | null;
+        const btn = target?.closest('button');
+        if (btn && !btn.disabled && !btn.closest('.deck-builder-overlay')) {
+          playMenuClickSound();
+        }
+      },
+      true
+    );
     this.startupStartedAt = performance.now();
     this.startupScreen?.addEventListener('click', this.dismissStartupScreen);
     this.viewMode = options.initialViewMode ?? '3D';
@@ -967,6 +981,16 @@ export class MinimalVanguardApp {
       }
     }
 
+    if (collectedEvents.some((e) => e.type === 'UNIT_BOOSTED')) {
+      playBoostSound();
+    }
+    if (
+      collectedEvents.some(
+        (e) => e.type === 'MODIFIER_ADDED' && Number(e.payload.value) > 0
+      )
+    ) {
+      playStatsGainSound();
+    }
     if (this.scene3d && collectedEvents.length > 0) {
       this.scene3d.playEventEffects(collectedEvents, this.state);
     }
@@ -1045,6 +1069,16 @@ export class MinimalVanguardApp {
       if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
         playAttackSound();
       }
+      if (res.events.some((e) => e.type === 'UNIT_BOOSTED')) {
+        playBoostSound();
+      }
+      if (
+        res.events.some(
+          (e) => e.type === 'MODIFIER_ADDED' && Number(e.payload.value) > 0
+        )
+      ) {
+        playStatsGainSound();
+      }
       const skipOwnAbilityBanner =
         input.type === 'RESPOND_PROMPT' && input.accept === true;
       const hasRideEvent = res.events.some((e) => e.type === 'CARD_RODE');
@@ -1104,6 +1138,16 @@ export class MinimalVanguardApp {
       );
       if (hasFieldPlacementEv && this.viewMode === '2D') {
         playCallSound(hasRideEvent);
+      }
+      const hasDeckMoveEv = res.events.some(
+        (e) =>
+          e.type === 'CARD_DRAWN' ||
+          e.type === 'DRIVE_CHECKED' ||
+          e.type === 'DAMAGE_CHECKED' ||
+          e.type === 'DAMAGE_PLACED'
+      );
+      if (hasDeckMoveEv && this.viewMode === '2D') {
+        playCardMoveSound();
       }
       if (deckRevealCount > 0) {
         const revealMs =
@@ -1488,6 +1532,7 @@ export class MinimalVanguardApp {
     if (this.getDisabledHandCardIds(viewing).has(cId)) {
       return;
     }
+    playCardClickSound();
     if (prompt?.type === 'REDRAW') {
       if (this.redrawSelection.has(cId)) this.redrawSelection.delete(cId);
       else this.redrawSelection.add(cId);
@@ -1679,6 +1724,7 @@ export class MinimalVanguardApp {
       }
 
       this.attachHoldToInspect(tile, cId, () => {
+        playCardClickSound();
         if (this.state.prompt?.type === 'CHOOSE_CARD') {
           this.handleChooseCardClick(cId);
         } else {
@@ -3373,6 +3419,7 @@ export class MinimalVanguardApp {
         },
         onGuardCardClick: (cId) => {
           if (!this.isBotTurn() && this.state.prompt?.type === 'GUARD_ACTION') {
+            playCardClickSound();
             this.dispatch({
               type: 'REMOVE_GUARD',
               playerId: this.state.prompt.playerId,
@@ -3387,6 +3434,7 @@ export class MinimalVanguardApp {
             this.state.prompt.triggerType === 'HEAL' &&
             this.state.prompt.validTargetIds.includes(cId)
           ) {
+            playCardClickSound();
             this.dispatch({
               type: 'RESPOND_PROMPT',
               playerId: this.state.prompt.playerId,

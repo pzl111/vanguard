@@ -6,11 +6,14 @@ const CARD_MOVE_SOUND_URLS = [
 ] as const;
 const CARD_ROTATE_SOUND_URL = 'sounds/rotatecard.mp3';
 const TRIGGER_SOUND_URL = 'sounds/trigger.mp3';
+const BOOST_SOUND_URL = 'sounds/boost.wav';
+const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.wav';
 const MENU_CLICK_SOUND_URL = 'sounds/menu_click.wav';
 const ATTACK_SOUND_URLS = [
   'sounds/attack/attack1.wav',
   'sounds/attack/attack2.wav',
   'sounds/attack/attack3.wav',
+  'sounds/attack/attack4.wav',
 ] as const;
 
 const ALL_SOUND_URLS = [
@@ -18,6 +21,8 @@ const ALL_SOUND_URLS = [
   ...CARD_MOVE_SOUND_URLS,
   CARD_ROTATE_SOUND_URL,
   TRIGGER_SOUND_URL,
+  BOOST_SOUND_URL,
+  STATS_GAIN_SOUND_URL,
   MENU_CLICK_SOUND_URL,
   ...ATTACK_SOUND_URLS,
 ];
@@ -59,6 +64,9 @@ const normalizedGains = new Map<string, number>();
 const loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
 let lastMoveSoundTime = 0;
 let lastRotateSoundTime = 0;
+let lastBoostSoundTime = 0;
+let lastStatsGainSoundTime = 0;
+let lastCardClickSoundTime = 0;
 
 function computeNormalizationGain(buf: AudioBuffer): number {
   let activeSumSq = 0;
@@ -283,12 +291,44 @@ export function playTriggerSound(): void {
 }
 
 /**
+ * Plays boost.wav when a unit boosts.
+ */
+export function playBoostSound(): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastBoostSoundTime < 60) return;
+  lastBoostSoundTime = now;
+  playSoundUrl(BOOST_SOUND_URL);
+}
+
+/**
+ * Plays stats_gain.wav when a card gains power or other stats from skills, abilities, or triggers.
+ * Lightly throttled (60ms) so simultaneous multi-unit buffs don't clip.
+ */
+export function playStatsGainSound(): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastStatsGainSoundTime < 60) return;
+  lastStatsGainSoundTime = now;
+  playSoundUrl(STATS_GAIN_SOUND_URL);
+}
+
+/**
  * Plays a random attack SFX (attack1/2/3.wav, no 2 consecutive) when a unit declares an attack.
  */
 export function playAttackSound(): void {
   const idx = pickRandomIndex(ATTACK_SOUND_URLS.length, lastAttackSoundIdx);
   lastAttackSoundIdx = idx;
   playSoundUrl(ATTACK_SOUND_URLS[idx]);
+}
+
+/**
+ * Plays cardmove1.mp3 or cardmove2.mp3 randomly when the player clicks a card during gameplay.
+ */
+export function playCardClickSound(): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastCardClickSoundTime < 40) return;
+  lastCardClickSoundTime = now;
+  const idx = Math.floor(Math.random() * 2);
+  playSoundUrl(CARD_MOVE_SOUND_URLS[idx]);
 }
 
 /**

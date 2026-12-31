@@ -76,6 +76,7 @@ interface Waypoint {
   scale: number;
   duration: number;
   arcHeight: number;
+  playMoveSound?: boolean;
 }
 
 interface CardMeshEntry {
@@ -101,6 +102,7 @@ interface CardMeshEntry {
   queue: Waypoint[];
   lastZone: Zone | null;
   lastTextureKey: string;
+  playMoveSoundOnStart?: boolean;
   playLandSound?: boolean;
   playLandIsVanguard?: boolean;
   hideAfterAnim?: boolean;
@@ -1391,7 +1393,6 @@ export class Vanguard3DScene {
 
         if (cameFromDeck && isDriveOrDamageCheck) {
           pendingDeckReveals.push({ id, entry, inst, nextPos, nextRot, nextScale });
-          this.callbacks.onCardMove?.();
         } else if (cameFromDeck && inst.zone === 'HAND') {
           // Direct Deck -> Hand draw (Draw Phase / Redraw / Draw effect): fast, snappy glide!
           this.callbacks.onCardMove?.();
@@ -1538,6 +1539,7 @@ export class Vanguard3DScene {
         entry.targetRot.copy(spotRot);
         entry.targetScale = 1.62;
         entry.startDelay = cumulativeDelay;
+        entry.playMoveSoundOnStart = true;
         entry.animElapsed = 0;
         entry.animDuration = flipDur;
         entry.arcHeight = 0.75;
@@ -1557,6 +1559,7 @@ export class Vanguard3DScene {
             scale: nextScale,
             duration: 0.5,
             arcHeight: 0.5,
+            playMoveSound: true,
           },
         ];
 
@@ -2354,6 +2357,10 @@ export class Vanguard3DScene {
         entry.startDelay = Math.max(0, entry.startDelay - dt);
         continue;
       }
+      if (entry.playMoveSoundOnStart) {
+        entry.playMoveSoundOnStart = false;
+        this.callbacks.onCardMove?.();
+      }
       if (entry.animElapsed < entry.animDuration) {
         entry.animElapsed = Math.min(entry.animDuration, entry.animElapsed + dt);
         const t = entry.animElapsed / entry.animDuration;
@@ -2377,6 +2384,9 @@ export class Vanguard3DScene {
         if (entry.animElapsed >= entry.animDuration) {
           if (entry.queue.length > 0) {
             const next = entry.queue.shift()!;
+            if (next.playMoveSound) {
+              this.callbacks.onCardMove?.();
+            }
             entry.startPos.copy(entry.mesh.position);
             entry.startRot.copy(entry.mesh.rotation);
             entry.startScale = entry.mesh.scale.x;
