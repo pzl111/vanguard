@@ -30,6 +30,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'VGImpact';
+  src: url('/fonts/impact.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #060a14;
   --glass: rgba(10, 16, 30, 0.78);
@@ -1848,6 +1856,1012 @@ body {
   35% { filter: brightness(0.45) saturate(0.12) sepia(0.65); }
   55% { filter: brightness(1.55) saturate(0.55); }
   100% { filter: brightness(1) saturate(1); }
+}
+
+/* ==========================================
+   Stand Up! Vanguard! Opening Cinematic (Vanguard ZERO style)
+   ========================================== */
+.standup-cinematic {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Anchor all Stand Up text, logo, vortex & glitch slices directly to the center phase / Guardian Circle point */
+.standup-anchor {
+  position: fixed;
+  left: var(--gc-center-x, 50%);
+  top: var(--gc-center-y, 41%);
+  width: 100vw;
+  height: 0;
+  transform: translate(-50%, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.standup-cinematic.hidden {
+  display: none !important;
+}
+
+.standup-cinematic.active {
+  animation: standupFadeOut 0.42s ease-in 2.9s both;
+}
+
+/* Deep cyber vignette */
+.standup-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse at var(--gc-center-x, 50%) var(--gc-center-y, 41%),
+      rgba(2, 10, 28, 0.24) 16%,
+      rgba(2, 8, 22, 0.7) 58%,
+      rgba(0, 0, 0, 0.94) 100%
+    );
+  box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.92);
+  animation: standupVignetteIn 0.26s ease-out both;
+}
+
+/* Subtle anime edge speedlines radiating from the Guardian Circle center */
+.standup-speedlines {
+  position: absolute;
+  left: var(--gc-center-x, 50%);
+  top: var(--gc-center-y, 41%);
+  width: 190vmax;
+  height: 190vmax;
+  margin-left: -95vmax;
+  margin-top: -95vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(56, 189, 248, 0.14) 0deg 1.4deg,
+    transparent 1.4deg 7.5deg,
+    rgba(165, 243, 252, 0.08) 7.5deg 8.4deg,
+    transparent 8.4deg 14deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 16%, rgba(0, 0, 0, 0.85) 56%, #000 100%);
+  mask-image: radial-gradient(circle, transparent 16%, rgba(0, 0, 0, 0.85) 56%, #000 100%);
+  opacity: 0;
+  animation: standupSpeedlines 2.95s ease-out 0.12s both;
+}
+
+/* Phase 1: Holographic cyan pixel/shard storm converging into STAND UP!! */
+.standup-glitch-in {
+  position: absolute;
+  left: 0;
+  width: 100vw;
+  height: 280px;
+  top: -140px;
+  pointer-events: none;
+}
+
+.standup-glitch-in span {
+  position: absolute;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.12), rgba(125, 211, 252, 0.88), rgba(240, 253, 255, 0.96), rgba(34, 211, 238, 0.2));
+  border: 1px solid rgba(186, 230, 253, 0.8);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.8), inset 0 0 8px rgba(255, 255, 255, 0.55);
+  opacity: 0;
+}
+
+.standup-glitch-in span:nth-child(1) {
+  left: 14%; top: 14%; width: 22%; height: 28px;
+  animation: standupBlockFlash 0.34s steps(3, end) 0.01s both;
+}
+.standup-glitch-in span:nth-child(2) {
+  right: 12%; top: 24%; width: 30%; height: 18px;
+  animation: standupBlockFlash 0.32s steps(3, end) 0.05s both;
+}
+.standup-glitch-in span:nth-child(3) {
+  left: 6%; top: 44%; width: 88%; height: 10px;
+  animation: standupBlockFlash 0.3s steps(2, end) 0.09s both;
+}
+.standup-glitch-in span:nth-child(4) {
+  left: 28%; top: 64%; width: 34%; height: 24px;
+  animation: standupBlockFlash 0.36s steps(3, end) 0.04s both;
+}
+.standup-glitch-in span:nth-child(5) {
+  left: 42%; top: 36%; width: 16%; height: 36px;
+  animation: standupBlockFlash 0.28s steps(2, end) 0.08s both;
+}
+.standup-glitch-in span:nth-child(6) {
+  right: 22%; top: 56%; width: 20%; height: 14px;
+  animation: standupBlockFlash 0.3s steps(3, end) 0.11s both;
+}
+.standup-glitch-in span:nth-child(7) {
+  left: 18%; top: 49%; width: 12%; height: 22px;
+  animation: standupBlockFlash 0.26s steps(2, end) 0.13s both;
+}
+.standup-glitch-in span:nth-child(8) {
+  right: 26%; top: 42%; width: 18%; height: 26px;
+  animation: standupBlockFlash 0.26s steps(2, end) 0.14s both;
+}
+/* Transition burst shards at ~0.96s into the Vanguard logo vortex */
+.standup-glitch-in span:nth-child(9) {
+  left: 26%; top: 34%; width: 48%; height: 42px;
+  animation: standupBlockBurst 0.26s ease-out 0.94s both;
+}
+.standup-glitch-in span:nth-child(10) {
+  left: 38%; top: 24%; width: 24%; height: 78px;
+  animation: standupBlockBurst 0.28s ease-out 0.97s both;
+}
+.standup-glitch-in span:nth-child(11) {
+  left: 18%; top: 46%; width: 64%; height: 14px;
+  animation: standupBlockBurst 0.24s ease-out 0.99s both;
+}
+.standup-glitch-in span:nth-child(12) {
+  left: 32%; top: 52%; width: 36%; height: 28px;
+  animation: standupBlockBurst 0.26s ease-out 1.01s both;
+}
+
+/* Dynamic glowing diamond sparks & speed-streak particles across the entire Stand Up sequence */
+.standup-particles {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.standup-particles .sp-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sz, 7px);
+  height: var(--sz, 7px);
+  background: radial-gradient(circle, #ffffff 0%, #a5f3fc 48%, rgba(34, 211, 238, 0) 100%);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 22px rgba(14, 165, 233, 0.7);
+  opacity: 0;
+  animation: standupSparkFly var(--dur, 0.95s) cubic-bezier(0.16, 1, 0.3, 1) var(--del, 0.18s) both;
+}
+
+.standup-particles .sp-streak {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--len, 70px);
+  height: var(--th, 2px);
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.75) 30%, #ffffff 55%, rgba(103, 232, 249, 0.85) 80%, transparent 100%);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
+  opacity: 0;
+  animation: standupStreakFly var(--dur, 0.7s) ease-out var(--del, 0.15s) both;
+}
+
+/* Phase 1 sparks (bursting out around STAND UP!!) */
+.standup-particles i:nth-child(1)  { --sz: 9px;  --tx: -160px; --ty: -58px;  --del: 0.18s; --dur: 0.85s; }
+.standup-particles i:nth-child(2)  { --sz: 6px;  --tx: 175px;  --ty: -46px;  --del: 0.21s; --dur: 0.82s; }
+.standup-particles i:nth-child(3)  { --sz: 8px;  --tx: -135px; --ty: 54px;   --del: 0.24s; --dur: 0.88s; }
+.standup-particles i:nth-child(4)  { --sz: 5px;  --tx: 145px;  --ty: 62px;   --del: 0.2s;  --dur: 0.78s; }
+.standup-particles i:nth-child(5)  { --sz: 10px; --tx: -72px;  --ty: -88px;  --del: 0.28s; --dur: 0.92s; }
+.standup-particles i:nth-child(6)  { --sz: 7px;  --tx: 84px;   --ty: 86px;   --del: 0.3s;  --dur: 0.9s; }
+/* Phase 2 sparks (radiating around the swirling Vanguard logo vortex) */
+.standup-particles i:nth-child(7)  { --sz: 9px;  --tx: -195px; --ty: -120px; --del: 1.04s; --dur: 1.15s; }
+.standup-particles i:nth-child(8)  { --sz: 7px;  --tx: 205px;  --ty: -108px; --del: 1.08s; --dur: 1.1s; }
+.standup-particles i:nth-child(9)  { --sz: 11px; --tx: -210px; --ty: 98px;   --del: 1.12s; --dur: 1.2s; }
+.standup-particles i:nth-child(10) { --sz: 6px;  --tx: 185px;  --ty: 132px;  --del: 1.16s; --dur: 1.15s; }
+.standup-particles i:nth-child(11) { --sz: 8px;  --tx: -45px;  --ty: -175px; --del: 1.22s; --dur: 1.1s; }
+.standup-particles i:nth-child(12) { --sz: 8px;  --tx: 55px;   --ty: 170px;  --del: 1.26s; --dur: 1.1s; }
+/* Phase 3 impact sparks (bursting right at the 2.40s Vanguard landing!) */
+.standup-particles i:nth-child(13) { --sz: 10px; --tx: -180px; --ty: -75px;  --del: 2.38s; --dur: 0.72s; }
+.standup-particles i:nth-child(14) { --sz: 9px;  --tx: 190px;  --ty: -65px;  --del: 2.39s; --dur: 0.72s; }
+.standup-particles i:nth-child(15) { --sz: 8px;  --tx: -155px; --ty: 82px;   --del: 2.4s;  --dur: 0.74s; }
+.standup-particles i:nth-child(16) { --sz: 10px; --tx: 165px;  --ty: 78px;   --del: 2.41s; --dur: 0.74s; }
+
+/* Horizontal & diagonal speed-streak light particles */
+.standup-particles i:nth-child(17) { --len: 120px; --th: 2.5px; --sx: -240px; --sy: -36px; --ex: 240px;  --ey: -36px; --rot: -3deg;  --del: 0.16s; --dur: 0.56s; }
+.standup-particles i:nth-child(18) { --len: 95px;  --th: 2px;   --sx: 230px;  --sy: 32px;  --ex: -230px; --ey: 32px;  --rot: -3deg;  --del: 0.24s; --dur: 0.58s; }
+.standup-particles i:nth-child(19) { --len: 140px; --th: 2px;   --sx: -260px; --sy: 12px;  --ex: 260px;  --ey: 12px;  --rot: -2deg;  --del: 0.34s; --dur: 0.54s; }
+.standup-particles i:nth-child(20) { --len: 110px; --th: 3px;   --sx: -220px; --sy: -95px; --ex: 220px;  --ey: 95px;  --rot: 23deg;  --del: 1.06s; --dur: 0.62s; }
+.standup-particles i:nth-child(21) { --len: 130px; --th: 2.5px; --sx: 220px;  --sy: -90px; --ex: -220px; --ey: 90px;  --rot: -22deg; --del: 1.14s; --dur: 0.64s; }
+.standup-particles i:nth-child(22) { --len: 85px;  --th: 2px;   --sx: -200px; --sy: 72px;  --ex: 200px;  --ey: -72px; --rot: -20deg; --del: 1.38s; --dur: 0.62s; }
+.standup-particles i:nth-child(23) { --len: 150px; --th: 3px;   --sx: -250px; --sy: -18px; --ex: 250px;  --ey: -18px; --rot: 0deg;   --del: 2.38s; --dur: 0.48s; }
+.standup-particles i:nth-child(24) { --len: 135px; --th: 2.5px; --sx: 250px;  --sy: 24px;  --ex: -250px; --ey: 24px;  --rot: 0deg;   --del: 2.41s; --dur: 0.48s; }
+
+/* Floating luminous plasma orb motes */
+.standup-particles .sp-orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sz, 10px);
+  height: var(--sz, 10px);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #67e8f9 45%, rgba(14, 165, 233, 0) 100%);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.95);
+  opacity: 0;
+  animation: standupOrbFloat var(--dur, 1.3s) ease-out var(--del, 0.2s) both;
+}
+
+.standup-particles i:nth-child(25) { --sz: 12px; --tx: -115px; --ty: -95px;  --del: 0.22s; --dur: 1.05s; }
+.standup-particles i:nth-child(26) { --sz: 8px;  --tx: 130px;  --ty: -82px;  --del: 0.26s; --dur: 1.0s; }
+.standup-particles i:nth-child(27) { --sz: 10px; --tx: -140px; --ty: 88px;   --del: 1.05s; --dur: 1.3s; }
+.standup-particles i:nth-child(28) { --sz: 13px; --tx: 155px;  --ty: 96px;   --del: 1.1s;  --dur: 1.35s; }
+.standup-particles i:nth-child(29) { --sz: 9px;  --tx: -205px; --ty: -28px;  --del: 1.18s; --dur: 1.25s; }
+.standup-particles i:nth-child(30) { --sz: 11px; --tx: 215px;  --ty: -34px;  --del: 1.24s; --dur: 1.25s; }
+.standup-particles i:nth-child(31) { --sz: 12px; --tx: -125px; --ty: -125px; --del: 2.38s; --dur: 0.8s; }
+.standup-particles i:nth-child(32) { --sz: 12px; --tx: 130px;  --ty: 115px;  --del: 2.4s;  --dur: 0.8s; }
+
+/* Phase 1: "STAND UP!!" explosive anime plasma cut-in (0.18s - 1.12s) */
+.standup-phase-one {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: standupPhaseOne 0.94s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+/* Crisp impact light-burst when STAND UP!! slams in */
+.standup-p1-flash {
+  position: absolute;
+  width: clamp(320px, 90vmin, 720px);
+  height: clamp(220px, 50vmin, 420px);
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(103, 232, 249, 0.55) 28%,
+    rgba(244, 63, 94, 0.25) 54%,
+    transparent 76%
+  );
+  opacity: 0;
+  animation: standupP1Flash 0.42s ease-out 0.18s both;
+}
+
+/* Rotating cyber-emblem crest behind STAND UP!! */
+.standup-p1-crest {
+  position: absolute;
+  width: clamp(230px, 52vmin, 400px);
+  height: clamp(230px, 52vmin, 400px);
+  filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.9));
+  animation: standupSpinCW 3.8s linear infinite;
+}
+
+/* Radiant starburst rays & dual impact shockwaves behind STAND UP!! */
+.standup-p1-rays {
+  position: absolute;
+  width: clamp(340px, 84vmin, 680px);
+  height: clamp(340px, 84vmin, 680px);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(165, 243, 252, 0.34) 0deg 3.5deg,
+    transparent 3.5deg 13deg,
+    rgba(56, 189, 248, 0.2) 13deg 15deg,
+    transparent 15deg 22deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 68%);
+  animation: standupSpinCW 5.2s linear infinite;
+}
+
+.standup-p1-ring {
+  position: absolute;
+  z-index: 1;
+  width: clamp(220px, 50vmin, 420px);
+  height: clamp(220px, 50vmin, 420px);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.standup-p1-ring.r1 {
+  border: 3.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 28px rgba(34, 211, 238, 1), inset 0 0 22px rgba(56, 189, 248, 0.8);
+  animation: standupShockRing 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.standup-p1-ring.r2 {
+  border: 2.5px solid rgba(244, 63, 94, 0.85);
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.85), 0 0 42px rgba(34, 211, 238, 0.75);
+  animation: standupShockRing 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.23s both;
+}
+
+/* Fiery crimson-gold energy core behind the red STAND UP!! text */
+.standup-slash-crimson {
+  position: absolute;
+  width: clamp(260px, 74vw, 620px);
+  height: clamp(54px, 9.5vh, 96px);
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(255, 72, 104, 0.52) 0%,
+    rgba(245, 158, 11, 0.28) 42%,
+    transparent 76%
+  );
+  filter: blur(10px);
+}
+
+/* Crisscrossing high-speed diagonal light-sword slashes */
+.standup-p1-slash {
+  position: absolute;
+  width: clamp(360px, 115vw, 1060px);
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.7) 20%,
+    #ffffff 50%,
+    rgba(34, 211, 238, 0.7) 80%,
+    transparent 100%
+  );
+  box-shadow: 0 0 24px rgba(34, 211, 238, 1), 0 0 10px rgba(255, 255, 255, 0.95);
+  opacity: 0;
+}
+
+.standup-p1-slash.s1 {
+  animation: standupP1SlashA 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+
+.standup-p1-slash.s2 {
+  height: 5px;
+  animation: standupP1SlashB 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both;
+}
+
+/* Intricate armored SVG cyber cut-in banner behind STAND UP!! */
+.standup-banner-svg {
+  position: absolute;
+  z-index: 2;
+  width: clamp(360px, 102vw, 900px);
+  height: auto;
+  overflow: visible;
+  filter:
+    drop-shadow(0 0 18px rgba(34, 211, 238, 0.85))
+    drop-shadow(0 12px 28px rgba(0, 0, 0, 0.88));
+  transform: skewY(-1.8deg);
+  animation: standupBannerExpand 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+/* Flickering SVG electric lightning bolts crackling across STAND UP!! */
+.standup-p1-lightning {
+  position: absolute;
+  z-index: 3;
+  width: clamp(340px, 98vw, 840px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 1)) drop-shadow(0 0 4px #ffffff);
+  opacity: 0;
+  animation: standupLightningFlicker 0.62s steps(2, end) 0.22s both;
+}
+
+/* Soft radiant cyan-sapphire plasma aura behind the banner */
+.standup-slash-aura {
+  position: absolute;
+  z-index: 1;
+  width: clamp(340px, 92vw, 820px);
+  height: clamp(92px, 15vh, 156px);
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(165, 243, 252, 0.38) 0%,
+    rgba(14, 165, 233, 0.34) 38%,
+    rgba(2, 132, 199, 0.12) 66%,
+    transparent 84%
+  );
+  filter: blur(10px);
+}
+
+.standup-title-wrap {
+  position: relative;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.standup-title {
+  position: relative;
+  font-family: 'VGImpact', Impact, 'Arial Black', sans-serif;
+  font-size: clamp(48px, 9.6vw, 96px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 0.96;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-13deg);
+  background: linear-gradient(
+    180deg,
+    #ff7088 0%,
+    #f41a3e 36%,
+    #dc0f31 66%,
+    #88081e 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.15px rgba(255, 255, 255, 0.95);
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(0 0 1.5px #1d4ed8)
+    drop-shadow(0 2.5px 0 #1e3a8a)
+    drop-shadow(0 4px 0 #0c1942)
+    drop-shadow(0 0 18px rgba(56, 189, 248, 0.95))
+    drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+}
+
+.standup-title::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: rgba(103, 232, 249, 0.55);
+  -webkit-text-stroke: 0;
+  transform: translate(-4px, -1px);
+  mix-blend-mode: screen;
+  z-index: -1;
+  animation: standupChromaSnap 0.36s ease-out 0.18s both;
+}
+
+.standup-title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.95) 48%,
+    rgba(165, 243, 252, 0.75) 54%,
+    transparent 70%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  pointer-events: none;
+  animation: standupTitleSheen 0.65s ease-in-out 0.28s both;
+}
+
+/* Phase 2: Intricate Multi-Layer Cyan Plasma Vortex behind the Vanguard Logo */
+.standup-vortex {
+  position: absolute;
+  width: clamp(340px, 74vmin, 660px);
+  height: clamp(340px, 74vmin, 660px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: standupVortexLife 1.65s ease-out 1.02s both;
+}
+
+.standup-vortex-glow {
+  position: absolute;
+  width: 86%;
+  height: 86%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(224, 242, 254, 0.52) 0%,
+    rgba(34, 211, 238, 0.32) 34%,
+    rgba(14, 165, 233, 0.14) 60%,
+    transparent 78%
+  );
+  filter: blur(8px);
+}
+
+/* Radiant god-rays & shockwave rings behind the Vanguard logo */
+.standup-logo-rays {
+  position: absolute;
+  width: 122%;
+  height: 122%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(186, 230, 253, 0.28) 0deg 3.5deg,
+    transparent 3.5deg 14deg,
+    rgba(56, 189, 248, 0.18) 14deg 16deg,
+    transparent 16deg 26deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 44%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 44%, transparent 72%);
+  animation: standupSpinCW 9s linear infinite;
+}
+
+.standup-p2-ring {
+  position: absolute;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.standup-p2-ring.r1 {
+  border: 3.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 28px rgba(34, 211, 238, 1), inset 0 0 24px rgba(56, 189, 248, 0.75);
+  animation: standupShockRing 0.62s cubic-bezier(0.16, 1, 0.3, 1) 1.04s both;
+}
+
+.standup-p2-ring.r2 {
+  border: 2px solid rgba(103, 232, 249, 0.9);
+  box-shadow: 0 0 32px rgba(14, 165, 233, 0.9);
+  animation: standupShockRing 0.78s cubic-bezier(0.16, 1, 0.3, 1) 1.12s both;
+}
+
+.standup-vortex-svg.sacred-seal {
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.85));
+  animation: standupSpinCW 7.5s linear infinite;
+}
+
+.standup-vortex-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.standup-vortex-svg.outer-swirl {
+  filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.95));
+  animation: standupSpinCW 1.45s linear infinite;
+}
+
+.standup-vortex-svg.tech-hud {
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+  animation: standupSpinCCW 3.6s linear infinite;
+}
+
+.standup-vortex-svg.inner-blades {
+  filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.95));
+  animation: standupSpinCW 0.95s linear infinite;
+}
+
+/* 3D-tilted glowing plasma orbital ellipses wrapping around the logo */
+.standup-orbit {
+  position: absolute;
+  width: 108%;
+  height: 108%;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: rgba(240, 253, 255, 0.96);
+  border-right-color: rgba(34, 211, 238, 0.82);
+  border-bottom-color: rgba(14, 165, 233, 0.18);
+  box-shadow: 0 0 22px rgba(34, 211, 238, 0.85);
+}
+
+.standup-orbit.o1 {
+  animation: standupOrbitA 1.15s linear infinite;
+}
+
+.standup-orbit.o2 {
+  width: 96%;
+  height: 96%;
+  border-top-color: rgba(103, 232, 249, 0.92);
+  border-left-color: rgba(224, 242, 254, 0.95);
+  border-right-color: transparent;
+  animation: standupOrbitB 0.95s linear infinite;
+}
+
+.standup-vortex-ribbon {
+  position: absolute;
+  width: 145%;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(14, 165, 233, 0.5) 16%,
+    rgba(103, 232, 249, 0.92) 38%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(103, 232, 249, 0.92) 62%,
+    rgba(14, 165, 233, 0.5) 84%,
+    transparent 100%
+  );
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.95), 0 0 8px rgba(255, 255, 255, 0.9);
+}
+
+.standup-vortex-ribbon.b1 {
+  animation: standupRibbonSlashA 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1.04s both;
+}
+
+.standup-vortex-ribbon.b2 {
+  height: 6px;
+  animation: standupRibbonSlashB 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1.1s both;
+}
+
+.standup-vortex-ribbon.b3 {
+  height: 4px;
+  animation: standupRibbonSlashC 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.28s both;
+}
+
+/* Phase 2: Vanguard Logo (1.05s - 2.55s) */
+.standup-phase-two {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: standupLogoLife 1.62s cubic-bezier(0.16, 1, 0.3, 1) 1.04s both;
+}
+
+.standup-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.standup-logo {
+  display: block;
+  width: clamp(260px, 52vw, 520px);
+  max-width: 88vw;
+  height: auto;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 0 18px rgba(56, 189, 248, 0.9))
+    drop-shadow(0 0 42px rgba(14, 165, 233, 0.65))
+    drop-shadow(0 12px 28px rgba(0, 0, 0, 0.92));
+}
+
+.standup-logo-sheen {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.78) 49%,
+    rgba(165, 243, 252, 0.45) 54%,
+    transparent 64%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: standupLogoSheen 0.75s ease-in-out 1.28s both;
+}
+
+/* Dual crimson-cyan shockwave ring right at the 2.40s Vanguard landing mark */
+.standup-land-ring {
+  position: absolute;
+  width: clamp(260px, 60vmin, 520px);
+  height: clamp(260px, 60vmin, 520px);
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 0 32px rgba(255, 72, 104, 0.9),
+    0 0 48px rgba(34, 211, 238, 0.9),
+    inset 0 0 24px rgba(255, 255, 255, 0.6);
+  opacity: 0;
+  animation: standupShockRing 0.58s cubic-bezier(0.16, 1, 0.3, 1) 2.4s both;
+}
+
+/* Phase 3: Intricate horizontal cyan glitch-scanline slices dissolving the logo at 2.4s */
+.standup-glitch-out {
+  position: absolute;
+  left: 0;
+  width: 100vw;
+  height: 220px;
+  top: -110px;
+  pointer-events: none;
+}
+
+.standup-glitch-out span {
+  position: absolute;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(14, 165, 233, 0.38) 14%,
+    rgba(125, 211, 252, 0.92) 38%,
+    rgba(255, 255, 255, 0.98) 50%,
+    rgba(103, 232, 249, 0.88) 64%,
+    rgba(14, 165, 233, 0.35) 86%,
+    transparent 100%
+  );
+  box-shadow: 0 0 22px rgba(34, 211, 238, 0.95);
+  opacity: 0;
+}
+
+.standup-glitch-out span:nth-child(1) {
+  left: -8%; width: 116%; top: 10%; height: 6px;
+  animation: standupGlitchSlice 0.38s ease-out 2.33s both;
+}
+.standup-glitch-out span:nth-child(2) {
+  left: 12%; width: 76%; top: 20%; height: 14px;
+  animation: standupGlitchSliceRev 0.42s ease-out 2.36s both;
+}
+.standup-glitch-out span:nth-child(3) {
+  left: -12%; width: 124%; top: 34%; height: 5px;
+  animation: standupGlitchSlice 0.36s ease-out 2.38s both;
+}
+.standup-glitch-out span:nth-child(4) {
+  left: 4%; width: 92%; top: 43%; height: 18px;
+  animation: standupGlitchSliceRev 0.44s ease-out 2.39s both;
+}
+.standup-glitch-out span:nth-child(5) {
+  left: -10%; width: 120%; top: 53%; height: 4px;
+  animation: standupGlitchSlice 0.34s ease-out 2.41s both;
+}
+.standup-glitch-out span:nth-child(6) {
+  left: 18%; width: 68%; top: 60%; height: 12px;
+  animation: standupGlitchSliceRev 0.4s ease-out 2.42s both;
+}
+.standup-glitch-out span:nth-child(7) {
+  left: -6%; width: 112%; top: 71%; height: 7px;
+  animation: standupGlitchSlice 0.38s ease-out 2.44s both;
+}
+.standup-glitch-out span:nth-child(8) {
+  left: 24%; width: 52%; top: 82%; height: 10px;
+  animation: standupGlitchSliceRev 0.36s ease-out 2.46s both;
+}
+.standup-glitch-out span:nth-child(9) {
+  left: 8%; width: 28%; top: 28%; height: 22px;
+  border: 1px solid rgba(224, 242, 254, 0.85);
+  animation: standupGlitchSlice 0.34s steps(3, end) 2.37s both;
+}
+.standup-glitch-out span:nth-child(10) {
+  right: 10%; width: 32%; top: 56%; height: 20px;
+  border: 1px solid rgba(224, 242, 254, 0.85);
+  animation: standupGlitchSliceRev 0.36s steps(3, end) 2.4s both;
+}
+
+/* Crisp impact flash right at the 2.4s Vanguard landing mark */
+.standup-impact-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at var(--gc-center-x, 50%) var(--gc-center-y, 41%),
+    rgba(165, 243, 252, 0.36) 0%,
+    rgba(255, 72, 104, 0.24) 38%,
+    transparent 74%
+  );
+  opacity: 0;
+  animation: standupImpactFlash 0.52s ease-out 2.4s both;
+}
+
+@keyframes standupVignetteIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes standupBlockFlash {
+  0% { opacity: 0; transform: translateX(-24px) scaleX(0.6); }
+  35% { opacity: 0.92; transform: translateX(0) scaleX(1.05); }
+  70% { opacity: 0.65; transform: translateX(18px) scaleX(0.85); }
+  100% { opacity: 0; transform: translateX(32px) scaleX(0.4); }
+}
+
+@keyframes standupBlockBurst {
+  0% { opacity: 0; transform: scale(0.7); }
+  45% { opacity: 0.92; transform: scale(1.18); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes standupPhaseOne {
+  0% {
+    opacity: 0;
+    transform: scale(1.38) translateX(-26px);
+    filter: brightness(2) saturate(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(0.97) translateX(0);
+    filter: brightness(1.18) saturate(1.1);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+    filter: brightness(1) saturate(1);
+  }
+  86% {
+    opacity: 1;
+    transform: scale(1.02) translateX(0);
+    filter: brightness(1) saturate(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16) translateX(18px);
+    filter: brightness(1.8) blur(2px);
+  }
+}
+
+@keyframes standupVortexLife {
+  0% { opacity: 0; transform: scale(0.55); }
+  14% { opacity: 1; transform: scale(1.04); }
+  76% { opacity: 0.92; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
+
+@keyframes standupSpinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes standupSpinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes standupRibbonSlashA {
+  0% { opacity: 0; transform: rotate(-28deg) translateX(-45%) scaleX(0.5); }
+  30% { opacity: 1; transform: rotate(-28deg) translateX(0) scaleX(1.1); }
+  100% { opacity: 0; transform: rotate(-28deg) translateX(40%) scaleX(0.7); }
+}
+
+@keyframes standupRibbonSlashB {
+  0% { opacity: 0; transform: rotate(22deg) translateX(45%) scaleX(0.5); }
+  30% { opacity: 0.95; transform: rotate(22deg) translateX(0) scaleX(1.1); }
+  100% { opacity: 0; transform: rotate(22deg) translateX(-40%) scaleX(0.7); }
+}
+
+@keyframes standupRibbonSlashC {
+  0% { opacity: 0; transform: rotate(-12deg) translateX(-50%) scaleX(0.4); }
+  35% { opacity: 0.9; transform: rotate(-12deg) translateX(0) scaleX(1.15); }
+  100% { opacity: 0; transform: rotate(-12deg) translateX(45%) scaleX(0.6); }
+}
+
+@keyframes standupOrbitA {
+  from { transform: rotateX(64deg) rotateZ(-28deg) rotate(0deg); }
+  to { transform: rotateX(64deg) rotateZ(-28deg) rotate(360deg); }
+}
+
+@keyframes standupOrbitB {
+  from { transform: rotateX(62deg) rotateZ(26deg) rotate(360deg); }
+  to { transform: rotateX(62deg) rotateZ(26deg) rotate(0deg); }
+}
+
+@keyframes standupSparkFly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0, 0) rotate(45deg) scale(0.2);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(calc(var(--tx) * 0.25), calc(var(--ty) * 0.25)) rotate(110deg) scale(1.15);
+  }
+  75% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) translate(calc(var(--tx) * 0.85), calc(var(--ty) * 0.85)) rotate(210deg) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) rotate(260deg) scale(0.15);
+  }
+}
+
+@keyframes standupStreakFly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--sx), var(--sy)) rotate(var(--rot)) scaleX(0.35);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(calc((var(--sx) + var(--ex)) * 0.5), calc((var(--sy) + var(--ey)) * 0.5)) rotate(var(--rot)) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--ex), var(--ey)) rotate(var(--rot)) scaleX(0.5);
+  }
+}
+
+@keyframes standupChromaSnap {
+  0% { opacity: 0.95; transform: translate(-12px, -3px); }
+  60% { opacity: 0.5; transform: translate(3px, 1px); }
+  100% { opacity: 0; transform: translate(0, 0); }
+}
+
+@keyframes standupTitleSheen {
+  0% { background-position: 180% 0; opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { background-position: -80% 0; opacity: 0; }
+}
+
+@keyframes standupGlitchSliceRev {
+  0% { opacity: 0; transform: translateX(18%) scaleY(0.5); }
+  25% { opacity: 0.95; transform: translateX(0%) scaleY(1.2); }
+  65% { opacity: 0.7; transform: translateX(-14%) scaleY(0.8); }
+  100% { opacity: 0; transform: translateX(-30%) scaleY(0.2); }
+}
+
+@keyframes standupLogoLife {
+  0% {
+    opacity: 0;
+    transform: scale(1.45);
+    filter: brightness(2.2);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(0.96);
+    filter: brightness(1.25);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1.03);
+    filter: brightness(1.05);
+  }
+  88% {
+    opacity: 0.85;
+    transform: scale(1.04) skewX(8deg);
+    filter: brightness(1.6) saturate(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) skewX(-12deg);
+    filter: brightness(2) blur(3px);
+  }
+}
+
+@keyframes standupGlitchSlice {
+  0% { opacity: 0; transform: translateX(-18%) scaleY(0.5); }
+  25% { opacity: 0.95; transform: translateX(0%) scaleY(1.2); }
+  65% { opacity: 0.7; transform: translateX(12%) scaleY(0.8); }
+  100% { opacity: 0; transform: translateX(28%) scaleY(0.2); }
+}
+
+@keyframes standupImpactFlash {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes standupFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes standupSpeedlines {
+  0% { opacity: 0; transform: scale(1.15) rotate(0deg); }
+  12% { opacity: 0.95; transform: scale(1) rotate(4deg); }
+  85% { opacity: 0.8; transform: scale(1.03) rotate(18deg); }
+  100% { opacity: 0; transform: scale(1.12) rotate(24deg); }
+}
+
+@keyframes standupShockRing {
+  0% { opacity: 0.98; transform: scale(0.24); }
+  45% { opacity: 0.78; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.52); }
+}
+
+@keyframes standupBannerExpand {
+  0% { opacity: 0; transform: skewY(-1.8deg) scaleX(0.35) scaleY(1.3); }
+  45% { opacity: 1; transform: skewY(-1.8deg) scaleX(1.03) scaleY(0.97); }
+  100% { opacity: 1; transform: skewY(-1.8deg) scaleX(1) scaleY(1); }
+}
+
+@keyframes standupWingsSpread {
+  0% { opacity: 0; transform: scaleX(0.45); }
+  45% { opacity: 1; transform: scaleX(1.04); }
+  100% { opacity: 0.95; transform: scaleX(1); }
+}
+
+@keyframes standupOrbFloat {
+  0% { opacity: 0; transform: translate(-50%, -50%) translate(0, 0) scale(0.2); }
+  22% { opacity: 0.95; transform: translate(-50%, -50%) translate(calc(var(--tx) * 0.35), calc(var(--ty) * 0.35)) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(0.35); }
+}
+
+@keyframes standupLogoSheen {
+  0% { opacity: 0; transform: translateX(-110%); }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateX(110%); }
+}
+
+@keyframes standupP1Flash {
+  0% { opacity: 0; transform: scale(0.5); }
+  22% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+@keyframes standupP1SlashA {
+  0% { opacity: 0; transform: rotate(-16deg) translateX(-45%) scaleX(0.35); }
+  28% { opacity: 1; transform: rotate(-16deg) translateX(0) scaleX(1.1); }
+  100% { opacity: 0; transform: rotate(-16deg) translateX(42%) scaleX(0.6); }
+}
+
+@keyframes standupP1SlashB {
+  0% { opacity: 0; transform: rotate(14deg) translateX(45%) scaleX(0.35); }
+  28% { opacity: 0.95; transform: rotate(14deg) translateX(0) scaleX(1.1); }
+  100% { opacity: 0; transform: rotate(14deg) translateX(-42%) scaleX(0.6); }
+}
+
+@keyframes standupLightningFlicker {
+  0% { opacity: 0; transform: scale(0.92); }
+  18% { opacity: 1; transform: scale(1.02); }
+  36% { opacity: 0.25; transform: scale(1); }
+  54% { opacity: 0.95; transform: scale(1.04) scaleY(-1); }
+  75% { opacity: 0.35; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
 }
 @keyframes rideRing {
   0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.4); }

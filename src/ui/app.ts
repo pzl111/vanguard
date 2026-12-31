@@ -52,6 +52,7 @@ import {
   playFinalTurnMusic,
   playLobbyMusic,
   playMenuClickSound,
+  playStandUpVanguardSound,
   playStatsGainSound,
   playTriggerSound,
   preloadLobbyMusic,
@@ -89,6 +90,8 @@ export class MinimalVanguardApp {
   private hudLayer: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
   private revealEl: HTMLElement | null = null;
+  private standUpEl: HTMLElement | null = null;
+  private standUpTimer: number | null = null;
   private screenGlowEl: HTMLElement | null = null;
   private screenGlowTimer: number | null = null;
 
@@ -344,6 +347,7 @@ export class MinimalVanguardApp {
       this.promptDelayTimer = null;
     }
     this.isPresentingReveal = false;
+    this.clearStandUpCinematic();
     const res = createInitialState({
       seed: this.fixedSeed ?? Math.floor(Math.random() * 100000),
       p1Name: 'Aichi',
@@ -394,6 +398,7 @@ export class MinimalVanguardApp {
       this.promptDelayTimer = null;
     }
     this.isPresentingReveal = false;
+    this.clearStandUpCinematic();
     this.redoStack.push(structuredClone(this.state));
     let target = this.undoStack.pop()!;
     if (this.vsBot) {
@@ -425,6 +430,7 @@ export class MinimalVanguardApp {
       this.promptDelayTimer = null;
     }
     this.isPresentingReveal = false;
+    this.clearStandUpCinematic();
     this.undoStack.push(structuredClone(this.state));
     let target = this.redoStack.pop()!;
     if (this.vsBot) {
@@ -664,6 +670,236 @@ export class MinimalVanguardApp {
     this.revealTimer = window.setTimeout(() => {
       this.revealEl?.classList.add('hidden');
     }, 1250);
+  }
+
+  private clearStandUpCinematic(): void {
+    if (this.standUpTimer !== null) {
+      window.clearTimeout(this.standUpTimer);
+      this.standUpTimer = null;
+    }
+    if (this.standUpEl) {
+      this.standUpEl.className = 'standup-cinematic hidden';
+      this.standUpEl.innerHTML = '';
+    }
+  }
+
+  private showStandUpCinematic(): void {
+    if (!this.standUpEl) return;
+    if (this.standUpTimer !== null) {
+      window.clearTimeout(this.standUpTimer);
+      this.standUpTimer = null;
+    }
+    this.standUpEl.className = 'standup-cinematic hidden';
+    this.standUpEl.innerHTML = `
+      <div class="standup-vignette"></div>
+      <div class="standup-speedlines" aria-hidden="true"></div>
+      <div class="standup-impact-flash"></div>
+      <div class="standup-anchor">
+        <div class="standup-glitch-in" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="standup-particles" aria-hidden="true">
+          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+          <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
+          <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
+          <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>
+          <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>
+        </div>
+        <div class="standup-phase-one">
+          <div class="standup-p1-flash" aria-hidden="true"></div>
+          <div class="standup-p1-rays" aria-hidden="true"></div>
+          <div class="standup-p1-ring r1" aria-hidden="true"></div>
+          <div class="standup-p1-ring r2" aria-hidden="true"></div>
+          <svg class="standup-p1-crest" viewBox="0 0 360 360" aria-hidden="true">
+            <defs>
+              <linearGradient id="suCrestGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+                <stop offset="45%" stop-color="#67e8f9" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.18" />
+              </linearGradient>
+            </defs>
+            <circle cx="180" cy="180" r="142" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="10 8 3 8" opacity="0.85" />
+            <circle cx="180" cy="180" r="120" fill="none" stroke="url(#suCrestGrad)" stroke-width="2.5" stroke-dasharray="60 22" />
+            <polygon points="180,22 212,148 338,180 212,212 180,338 148,212 22,180 148,148" fill="none" stroke="#bae6fd" stroke-width="1.4" opacity="0.72" />
+            <polygon points="180,54 270,180 180,306 90,180" fill="none" stroke="#67e8f9" stroke-width="1.8" opacity="0.82" />
+          </svg>
+          <div class="standup-slash-aura"></div>
+          <div class="standup-slash-crimson"></div>
+          <svg class="standup-banner-svg" viewBox="0 0 900 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <defs>
+              <linearGradient id="suPlateBg" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#020617" stop-opacity="0" />
+                <stop offset="10%" stop-color="#03152e" stop-opacity="0.88" />
+                <stop offset="30%" stop-color="#082f49" stop-opacity="0.94" />
+                <stop offset="50%" stop-color="#0c4a6e" stop-opacity="0.96" />
+                <stop offset="70%" stop-color="#082f49" stop-opacity="0.94" />
+                <stop offset="90%" stop-color="#03152e" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="suRailGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#0284c7" stop-opacity="0" />
+                <stop offset="15%" stop-color="#38bdf8" stop-opacity="0.9" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="85%" stop-color="#38bdf8" stop-opacity="0.9" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="suCyanBand" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0" />
+                <stop offset="22%" stop-color="#22d3ee" stop-opacity="0.72" />
+                <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.95" />
+                <stop offset="78%" stop-color="#22d3ee" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+              </linearGradient>
+              <pattern id="suHexPat" width="18" height="16" patternUnits="userSpaceOnUse">
+                <path d="M4.5,0 L13.5,0 L18,8 L13.5,16 L4.5,16 L0,8 Z" fill="none" stroke="#38bdf8" stroke-width="0.7" opacity="0.26" />
+              </pattern>
+              <clipPath id="suPlateClip">
+                <polygon points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90 798,138 662,138 646,150 254,150 238,138 102,138" />
+              </clipPath>
+            </defs>
+            <!-- Outer glowing energy wing-blades -->
+            <polygon points="4,90 96,52 140,52 68,90 140,128 96,128" fill="url(#suCyanBand)" opacity="0.82" />
+            <polygon points="896,90 804,52 760,52 832,90 760,128 804,128" fill="url(#suCyanBand)" opacity="0.82" />
+            <!-- Main armored cyber cut-in plate -->
+            <polygon points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90 798,138 662,138 646,150 254,150 238,138 102,138" fill="url(#suPlateBg)" />
+            <!-- Subtle hex tech mesh + inner energy core inside the plate -->
+            <g clip-path="url(#suPlateClip)">
+              <rect x="40" y="24" width="820" height="132" fill="url(#suHexPat)" />
+              <rect x="40" y="84" width="820" height="12" fill="url(#suCyanBand)" opacity="0.35" />
+              <polygon points="110,42 155,42 125,138 80,138" fill="#38bdf8" opacity="0.16" />
+              <polygon points="790,42 745,42 775,138 820,138" fill="#38bdf8" opacity="0.16" />
+              <polygon points="168,42 184,42 154,138 138,138" fill="#a5f3fc" opacity="0.22" />
+              <polygon points="732,42 716,42 746,138 762,138" fill="#a5f3fc" opacity="0.22" />
+            </g>
+            <!-- Crisp beveled neon-cyan & white armor rails -->
+            <polyline points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90" fill="none" stroke="url(#suRailGlow)" stroke-width="2.8" />
+            <polyline points="48,90 102,138 238,138 254,150 646,150 662,138 798,138 852,90" fill="none" stroke="url(#suRailGlow)" stroke-width="2.8" />
+            <!-- Secondary parallel HUD accent rails -->
+            <polyline points="118,52 244,52 258,40 642,40 656,52 782,52" fill="none" stroke="#67e8f9" stroke-width="1.2" opacity="0.78" />
+            <polyline points="118,128 244,128 258,140 642,140 656,128 782,128" fill="none" stroke="#67e8f9" stroke-width="1.2" opacity="0.78" />
+            <!-- Glowing tech chevrons & diamond accents on left/right -->
+            <g fill="#e0f2fe">
+              <polygon points="88,90 104,76 116,76 100,90 116,104 104,104" opacity="0.95" />
+              <polygon points="114,90 128,78 136,78 122,90 136,102 128,102" fill="#38bdf8" opacity="0.88" />
+              <polygon points="812,90 796,76 784,76 800,90 784,104 796,104" opacity="0.95" />
+              <polygon points="786,90 772,78 764,78 778,90 764,102 772,102" fill="#38bdf8" opacity="0.88" />
+            </g>
+            <!-- Top & bottom micro energy bars -->
+            <rect x="278" y="23" width="344" height="2.5" fill="url(#suCyanBand)" />
+            <rect x="278" y="154.5" width="344" height="2.5" fill="url(#suCyanBand)" />
+          </svg>
+          <div class="standup-p1-slash s1" aria-hidden="true"></div>
+          <div class="standup-p1-slash s2" aria-hidden="true"></div>
+          <svg class="standup-p1-lightning" viewBox="0 0 800 200" aria-hidden="true">
+            <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="40,118 112,92 146,108 224,70 264,88 330,66" stroke-width="2.6" />
+              <polyline points="760,82 688,108 654,92 576,130 536,112 470,134" stroke-width="2.6" />
+              <polyline points="90,62 162,78 194,64 252,84" stroke="#67e8f9" stroke-width="1.8" opacity="0.9" />
+              <polyline points="710,138 638,122 606,136 548,116" stroke="#67e8f9" stroke-width="1.8" opacity="0.9" />
+            </g>
+          </svg>
+          <div class="standup-title-wrap">
+            <div class="standup-title" data-text="STAND UP!!">STAND UP!!</div>
+          </div>
+        </div>
+        <div class="standup-vortex" aria-hidden="true">
+          <div class="standup-vortex-glow"></div>
+          <div class="standup-logo-rays"></div>
+          <div class="standup-p2-ring r1"></div>
+          <div class="standup-p2-ring r2"></div>
+          <svg class="standup-vortex-svg outer-swirl" viewBox="0 0 400 400">
+            <defs>
+              <linearGradient id="suArcA" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="35%" stop-color="#67e8f9" stop-opacity="0.95" />
+                <stop offset="78%" stop-color="#0ea5e9" stop-opacity="0.5" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="suArcB" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.98" />
+                <stop offset="45%" stop-color="#22d3ee" stop-opacity="0.86" />
+                <stop offset="100%" stop-color="#0369a1" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M200,10 A190,190 0 0,1 378,132 A176,176 0 0,0 200,24 Z" fill="url(#suArcA)" />
+            <path d="M390,200 A190,190 0 0,1 268,378 A176,176 0 0,0 376,200 Z" fill="url(#suArcB)" />
+            <path d="M200,390 A190,190 0 0,1 22,268 A176,176 0 0,0 200,376 Z" fill="url(#suArcA)" />
+            <path d="M10,200 A190,190 0 0,1 132,22 A176,176 0 0,0 24,200 Z" fill="url(#suArcB)" />
+            <path d="M200,38 A162,162 0 0,1 348,134" fill="none" stroke="url(#suArcA)" stroke-width="4" stroke-linecap="round" />
+            <path d="M200,362 A162,162 0 0,1 52,266" fill="none" stroke="url(#suArcA)" stroke-width="4" stroke-linecap="round" />
+            <path d="M356,200 A156,156 0 0,1 260,346" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-dasharray="18 10 4 10" />
+            <path d="M44,200 A156,156 0 0,1 140,54" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-dasharray="18 10 4 10" />
+          </svg>
+          <svg class="standup-vortex-svg sacred-seal" viewBox="0 0 400 400">
+            <g fill="none" stroke="#67e8f9" opacity="0.82">
+              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.5" />
+              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.2" transform="rotate(30 200 200)" stroke="#38bdf8" />
+              <polygon points="200,66 316,266 84,266" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
+              <polygon points="200,334 316,134 84,134" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
+            </g>
+            <g fill="#ffffff">
+              <polygon points="200,28 205,36 200,44 195,36" />
+              <polygon points="200,356 205,364 200,372 195,364" />
+              <polygon points="28,200 36,195 44,200 36,205" />
+              <polygon points="356,200 364,195 372,200 364,205" />
+            </g>
+          </svg>
+          <svg class="standup-vortex-svg tech-hud" viewBox="0 0 400 400">
+            <circle cx="200" cy="200" r="144" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3 7" opacity="0.85" />
+            <circle cx="200" cy="200" r="126" fill="none" stroke="#67e8f9" stroke-width="2.4" stroke-dasharray="48 16 10 16" opacity="0.92" />
+            <circle cx="200" cy="200" r="112" fill="none" stroke="#0ea5e9" stroke-width="1.1" stroke-dasharray="2 5" opacity="0.78" />
+            <g stroke="#e0f2fe" stroke-width="2.2" opacity="0.92">
+              <line x1="200" y1="46" x2="200" y2="66" />
+              <line x1="200" y1="334" x2="200" y2="354" />
+              <line x1="46" y1="200" x2="66" y2="200" />
+              <line x1="334" y1="200" x2="354" y2="200" />
+              <line x1="91" y1="91" x2="105" y2="105" />
+              <line x1="295" y1="295" x2="309" y2="309" />
+              <line x1="309" y1="91" x2="295" y2="105" />
+              <line x1="105" y1="295" x2="91" y2="309" />
+            </g>
+            <g fill="none" stroke="#67e8f9" stroke-width="2" opacity="0.9">
+              <path d="M166,56 L200,38 L234,56" />
+              <path d="M166,344 L200,362 L234,344" />
+              <path d="M56,166 L38,200 L56,234" />
+              <path d="M344,166 L362,200 L344,234" />
+            </g>
+          </svg>
+          <svg class="standup-vortex-svg inner-blades" viewBox="0 0 400 400">
+            <path d="M200,86 A114,114 0 0,1 310,172 A100,100 0 0,0 200,100 Z" fill="#ffffff" opacity="0.92" />
+            <path d="M200,314 A114,114 0 0,1 90,228 A100,100 0 0,0 200,300 Z" fill="#ffffff" opacity="0.92" />
+            <path d="M298,200 A98,98 0 0,1 226,294 A88,88 0 0,0 288,200 Z" fill="#38bdf8" opacity="0.86" />
+            <path d="M102,200 A98,98 0 0,1 174,106 A88,88 0 0,0 112,200 Z" fill="#38bdf8" opacity="0.86" />
+          </svg>
+          <div class="standup-orbit o1"></div>
+          <div class="standup-orbit o2"></div>
+          <div class="standup-vortex-ribbon b1"></div>
+          <div class="standup-vortex-ribbon b2"></div>
+          <div class="standup-vortex-ribbon b3"></div>
+        </div>
+        <div class="standup-phase-two">
+          <div class="standup-logo-wrap">
+            <img class="standup-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
+            <div class="standup-logo-sheen" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="standup-land-ring" aria-hidden="true"></div>
+        <div class="standup-glitch-out" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    `;
+    void this.standUpEl.offsetWidth;
+    this.standUpEl.className = 'standup-cinematic active';
+    this.standUpTimer = window.setTimeout(() => {
+      this.standUpTimer = null;
+      this.clearStandUpCinematic();
+    }, 3350);
   }
 
   private flashTriggerScreenGlow(triggerType: string): void {
@@ -1066,6 +1302,11 @@ export class MinimalVanguardApp {
       this.lastError = null;
       this.state = res.state;
       this.clearSelections();
+      const hasStandUpEv = res.events.some((e) => e.type === 'STAND_UP_VANGUARD');
+      if (hasStandUpEv) {
+        playStandUpVanguardSound();
+        this.showStandUpCinematic();
+      }
       if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
         playAttackSound();
       }
@@ -1146,7 +1387,7 @@ export class MinimalVanguardApp {
           e.type === 'DAMAGE_CHECKED' ||
           e.type === 'DAMAGE_PLACED'
       );
-      if (hasDeckMoveEv && this.viewMode === '2D') {
+      if (hasDeckMoveEv && !hasStandUpEv && this.viewMode === '2D') {
         playCardMoveSound();
       }
       if (deckRevealCount > 0) {
@@ -1168,6 +1409,9 @@ export class MinimalVanguardApp {
           this.render();
         }, revealMs);
       }
+      if (hasStandUpEv) {
+        nextBotDelay = Math.max(nextBotDelay, 3400);
+      }
       this.scene3d?.playEventEffects(res.events, this.state);
 
       // Keep interactive prompts behind the reveal animation (3D) or banner (2D).
@@ -1178,7 +1422,14 @@ export class MinimalVanguardApp {
       this.isPresentingReveal = false;
       const hasPendingUserPrompt =
         (!!this.state.prompt && !this.isBotTurn()) || this.state.phase === 'GAME_OVER';
-      if ((this.viewMode === '3D' || deckRevealCount > 0) && hasPendingUserPrompt) {
+      if (hasStandUpEv && this.viewMode === '3D') {
+        this.isPresentingReveal = true;
+        this.promptDelayTimer = window.setTimeout(() => {
+          this.promptDelayTimer = null;
+          this.isPresentingReveal = false;
+          this.render();
+        }, 3350);
+      } else if ((this.viewMode === '3D' || deckRevealCount > 0) && hasPendingUserPrompt) {
         const isRideCinematic = !!this.revealEl?.classList.contains('ride') &&
           !this.revealEl.classList.contains('hidden');
         const waitMs =
@@ -3395,6 +3646,10 @@ export class MinimalVanguardApp {
     this.revealEl = document.createElement('div');
     this.revealEl.className = 'reveal-banner hidden';
     shell.appendChild(this.revealEl);
+
+    this.standUpEl = document.createElement('div');
+    this.standUpEl.className = 'standup-cinematic hidden';
+    shell.appendChild(this.standUpEl);
 
     this.screenGlowEl = document.createElement('div');
     this.screenGlowEl.className = 'trigger-screen-glow';

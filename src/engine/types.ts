@@ -382,6 +382,7 @@ export interface PendingEffectStep {
 export type GameEventType =
   | 'GAME_STARTED'
   | 'REDRAW_DONE'
+  | 'STAND_UP_VANGUARD'
   | 'PHASE_CHANGED'
   | 'CARD_DRAWN'
   | 'CARD_RODE'

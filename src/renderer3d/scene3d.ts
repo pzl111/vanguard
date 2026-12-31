@@ -106,6 +106,8 @@ interface CardMeshEntry {
   playLandSound?: boolean;
   playLandIsVanguard?: boolean;
   hideAfterAnim?: boolean;
+  standUpStartTimeMs?: number;
+  hideBadgesUntilLand?: boolean;
 }
 
 interface PulseRing {
@@ -113,6 +115,7 @@ interface PulseRing {
   age: number;
   maxAge: number;
   delay?: number;
+  triggerAtMs?: number;
 }
 
 interface HoloEntry {
@@ -200,6 +203,8 @@ export class Vanguard3DScene {
   private pulseRings: PulseRing[] = [];
   private revealedCardIds = new Set<string>();
   private revealOrder: string[] = [];
+  private pendingStandUpCardIds = new Map<string, number>();
+  private pendingPostStandUpDrawIds = new Set<string>();
   private fixedPerspective: PlayerId | null = null;
   private elapsedClock = 0;
   private baseCamPos = new THREE.Vector3(0, 6.3, 6.2);
@@ -483,7 +488,27 @@ export class Vanguard3DScene {
     const viewing: PlayerId =
       this.fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
 
+    let seenStandUp = false;
     for (const ev of events) {
+      if (ev.type === 'STAND_UP_VANGUARD') {
+        seenStandUp = true;
+        const standUpStartMs = performance.now();
+        for (const pid of ['P1', 'P2'] as PlayerId[]) {
+          const vgId = state.players[pid].circles.VC;
+          if (vgId) {
+            this.pendingStandUpCardIds.set(vgId, standUpStartMs);
+          }
+          const isTop = pid !== viewing;
+          const pos = getCirclePosition('VC', isTop);
+          // Fire the Vanguard rune burst at the exact 2.4s mark when both Vanguards land face-up
+          this.spawnCircleBurst(pos.x, pos.z, true, isTop, 0, standUpStartMs + 2400);
+        }
+        continue;
+      }
+      if (seenStandUp && ev.type === 'CARD_DRAWN') {
+        const cid = String(ev.payload.cardInstanceId ?? '');
+        if (cid) this.pendingPostStandUpDrawIds.add(cid);
+      }
       if (
         ev.type === 'DRIVE_CHECKED' ||
         ev.type === 'DAMAGE_CHECKED' ||
@@ -690,12 +715,13 @@ export class Vanguard3DScene {
     z: number,
     isVc: boolean,
     isTop: boolean,
-    delay = 0
+    delay = 0,
+    triggerAtMs?: number
   ): void {
     const exactMatSize = isVc ? CARD_WIDTH * 1.62 : CARD_WIDTH * 1.46;
     const group = new THREE.Group();
     group.position.set(x, 0.08, z);
-    group.visible = delay <= 0;
+    group.visible = delay <= 0 && triggerAtMs === undefined;
     group.userData = { isCircleBurst: true };
 
     // Radiant radial bloom aura matching the mat circle glow
@@ -734,7 +760,7 @@ export class Vanguard3DScene {
     }
 
     this.matGroup.add(group);
-    this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.74, delay });
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.74, delay, triggerAtMs });
   }
 
   private spawnPulseRing(x: number, z: number, color: string, maxAge: number): void {
@@ -1301,8 +1327,14 @@ export class Vanguard3DScene {
         entry.hasCritBadge = hasCritBadge;
       }
 
-      entry.powerSprite.visible = entry.showBadges;
-      entry.gradeSprite.visible = entry.showBadges;
+      if (!inst.faceUp && (entry.standUpStartTimeMs !== undefined || entry.hideBadgesUntilLand)) {
+        entry.standUpStartTimeMs = undefined;
+        entry.hideBadgesUntilLand = false;
+      }
+
+      const badgesVisible = entry.showBadges && !entry.hideBadgesUntilLand;
+      entry.powerSprite.visible = badgesVisible;
+      entry.gradeSprite.visible = badgesVisible;
 
       // Show golden selection glow on clicked/selected field units AND selected 3D hand cards
       const isSelectedField =
@@ -1391,11 +1423,9 @@ export class Vanguard3DScene {
         const isDriveOrDamageCheck =
           inst.zone === 'DAMAGE' || this.revealedCardIds.has(id);
 
-        if (cameFromDeck && isDriveOrDamageCheck) {
-          pendingDeckReveals.push({ id, entry, inst, nextPos, nextRot, nextScale });
-        } else if (cameFromDeck && inst.zone === 'HAND') {
-          // Direct Deck -> Hand draw (Draw Phase / Redraw / Draw effect): fast, snappy glide!
-          this.callbacks.onCardMove?.();
+        const standUpStartMs = this.pendingStandUpCardIds.get(id);
+        if (standUpStartMs !== undefined) {
+          this.pendingStandUpCardIds.delete(id);
           entry.startPos.copy(entry.mesh.position);
           entry.startRot.copy(entry.mesh.rotation);
           entry.startScale = entry.mesh.scale.x;
@@ -1403,6 +1433,38 @@ export class Vanguard3DScene {
           entry.targetRot.copy(nextRot);
           entry.targetScale = nextScale;
           entry.startDelay = 0;
+          entry.animElapsed = 0;
+          entry.animDuration = 0.5;
+          entry.arcHeight = 0.65;
+          entry.queue = [];
+          entry.standUpStartTimeMs = standUpStartMs;
+          entry.hideBadgesUntilLand = true;
+          entry.playMoveSoundOnStart = false;
+          entry.playLandSound = inst.ownerId === viewing;
+          entry.playLandIsVanguard = true;
+          entry.powerSprite.visible = false;
+          entry.gradeSprite.visible = false;
+        } else if (entry.standUpStartTimeMs !== undefined) {
+          // Keep the Stand Up flip clock intact if another syncState runs before 2.4s
+          entry.targetPos.copy(nextPos);
+          entry.targetRot.copy(nextRot);
+          entry.targetScale = nextScale;
+        } else if (cameFromDeck && isDriveOrDamageCheck) {
+          pendingDeckReveals.push({ id, entry, inst, nextPos, nextRot, nextScale });
+        } else if (cameFromDeck && inst.zone === 'HAND') {
+          // Direct Deck -> Hand draw (Draw Phase / Redraw / Draw effect): fast, snappy glide!
+          const isPostStandUpDraw = this.pendingPostStandUpDrawIds.delete(id);
+          entry.startPos.copy(entry.mesh.position);
+          entry.startRot.copy(entry.mesh.rotation);
+          entry.startScale = entry.mesh.scale.x;
+          entry.targetPos.copy(nextPos);
+          entry.targetRot.copy(nextRot);
+          entry.targetScale = nextScale;
+          entry.startDelay = isPostStandUpDraw ? 2.55 : 0;
+          entry.playMoveSoundOnStart = isPostStandUpDraw;
+          if (!isPostStandUpDraw) {
+            this.callbacks.onCardMove?.();
+          }
           entry.animElapsed = 0;
           entry.animDuration = 0.5;
           entry.arcHeight = 0.5;
@@ -2353,19 +2415,19 @@ export class Vanguard3DScene {
 
     // Smooth cubic ease-in-out + parabolic arc + multi-stage waypoint queue for every card
     for (const entry of this.cardEntries.values()) {
-      if (entry.startDelay > 0) {
-        entry.startDelay = Math.max(0, entry.startDelay - dt);
-        continue;
-      }
-      if (entry.playMoveSoundOnStart) {
-        entry.playMoveSoundOnStart = false;
-        this.callbacks.onCardMove?.();
-      }
-      if (entry.animElapsed < entry.animDuration) {
-        entry.animElapsed = Math.min(entry.animDuration, entry.animElapsed + dt);
-        const t = entry.animElapsed / entry.animDuration;
+      if (entry.standUpStartTimeMs !== undefined) {
+        const elapsedMs = now - entry.standUpStartTimeMs;
+        const flipDurMs = 500;
+        const landAtMs = 2400;
+        const flipStartMs = landAtMs - flipDurMs; // 1900ms -> lands at exact 2400ms mark
+        if (elapsedMs < flipStartMs) {
+          entry.mesh.position.copy(entry.startPos);
+          entry.mesh.rotation.copy(entry.startRot);
+          entry.mesh.scale.setScalar(entry.startScale);
+          continue;
+        }
+        const t = Math.min(1, (elapsedMs - flipStartMs) / flipDurMs);
         const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
         entry.mesh.position.lerpVectors(entry.startPos, entry.targetPos, ease);
         if (entry.arcHeight > 0) {
           entry.mesh.position.y += Math.sin(t * Math.PI) * entry.arcHeight;
@@ -2376,39 +2438,83 @@ export class Vanguard3DScene {
           entry.startRot.y + (entry.targetRot.y - entry.startRot.y) * ease;
         entry.mesh.rotation.z =
           entry.startRot.z + (entry.targetRot.z - entry.startRot.z) * ease;
-
         const sc = entry.startScale + (entry.targetScale - entry.startScale) * ease;
         entry.mesh.scale.set(sc, sc, sc);
 
-        // Advance to next waypoint when current stage completes, or trigger landing sound when card touches down on mat
-        if (entry.animElapsed >= entry.animDuration) {
-          if (entry.queue.length > 0) {
-            const next = entry.queue.shift()!;
-            if (next.playMoveSound) {
-              this.callbacks.onCardMove?.();
-            }
-            entry.startPos.copy(entry.mesh.position);
-            entry.startRot.copy(entry.mesh.rotation);
-            entry.startScale = entry.mesh.scale.x;
-            entry.targetPos.copy(next.pos);
-            entry.targetRot.copy(next.rot);
-            entry.targetScale = next.scale;
-            entry.animElapsed = 0;
-            entry.animDuration = next.duration;
-            entry.arcHeight = next.arcHeight;
-          } else {
-            if (entry.playLandSound) {
-              entry.playLandSound = false;
-              const isVg = !!entry.playLandIsVanguard;
-              entry.playLandIsVanguard = false;
-              this.callbacks.onCardLand?.(isVg);
-            }
-            if (entry.hideAfterAnim) {
-              entry.hideAfterAnim = false;
-              entry.mesh.visible = false;
-              const arrivedId = entry.mesh.userData.instanceId as string | undefined;
-              if (arrivedId) {
-                this.callbacks.onDriveCardArrived?.(arrivedId);
+        if (t >= 1) {
+          entry.standUpStartTimeMs = undefined;
+          entry.hideBadgesUntilLand = false;
+          entry.animElapsed = entry.animDuration;
+          entry.mesh.position.copy(entry.targetPos);
+          entry.mesh.rotation.copy(entry.targetRot);
+          entry.mesh.scale.setScalar(entry.targetScale);
+          entry.powerSprite.visible = entry.showBadges;
+          entry.gradeSprite.visible = entry.showBadges;
+          if (entry.playLandSound) {
+            entry.playLandSound = false;
+            const isVg = !!entry.playLandIsVanguard;
+            entry.playLandIsVanguard = false;
+            this.callbacks.onCardLand?.(isVg);
+          }
+        }
+      } else {
+        if (entry.startDelay > 0) {
+          entry.startDelay = Math.max(0, entry.startDelay - dt);
+          continue;
+        }
+        if (entry.playMoveSoundOnStart) {
+          entry.playMoveSoundOnStart = false;
+          this.callbacks.onCardMove?.();
+        }
+        if (entry.animElapsed < entry.animDuration) {
+          entry.animElapsed = Math.min(entry.animDuration, entry.animElapsed + dt);
+          const t = entry.animElapsed / entry.animDuration;
+          const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+          entry.mesh.position.lerpVectors(entry.startPos, entry.targetPos, ease);
+          if (entry.arcHeight > 0) {
+            entry.mesh.position.y += Math.sin(t * Math.PI) * entry.arcHeight;
+          }
+          entry.mesh.rotation.x =
+            entry.startRot.x + (entry.targetRot.x - entry.startRot.x) * ease;
+          entry.mesh.rotation.y =
+            entry.startRot.y + (entry.targetRot.y - entry.startRot.y) * ease;
+          entry.mesh.rotation.z =
+            entry.startRot.z + (entry.targetRot.z - entry.startRot.z) * ease;
+
+          const sc = entry.startScale + (entry.targetScale - entry.startScale) * ease;
+          entry.mesh.scale.set(sc, sc, sc);
+
+          // Advance to next waypoint when current stage completes, or trigger landing sound when card touches down on mat
+          if (entry.animElapsed >= entry.animDuration) {
+            if (entry.queue.length > 0) {
+              const next = entry.queue.shift()!;
+              if (next.playMoveSound) {
+                this.callbacks.onCardMove?.();
+              }
+              entry.startPos.copy(entry.mesh.position);
+              entry.startRot.copy(entry.mesh.rotation);
+              entry.startScale = entry.mesh.scale.x;
+              entry.targetPos.copy(next.pos);
+              entry.targetRot.copy(next.rot);
+              entry.targetScale = next.scale;
+              entry.animElapsed = 0;
+              entry.animDuration = next.duration;
+              entry.arcHeight = next.arcHeight;
+            } else {
+              if (entry.playLandSound) {
+                entry.playLandSound = false;
+                const isVg = !!entry.playLandIsVanguard;
+                entry.playLandIsVanguard = false;
+                this.callbacks.onCardLand?.(isVg);
+              }
+              if (entry.hideAfterAnim) {
+                entry.hideAfterAnim = false;
+                entry.mesh.visible = false;
+                const arrivedId = entry.mesh.userData.instanceId as string | undefined;
+                if (arrivedId) {
+                  this.callbacks.onDriveCardArrived?.(arrivedId);
+                }
               }
             }
           }
@@ -2417,7 +2523,7 @@ export class Vanguard3DScene {
 
       // Position upright camera-facing Grade & Power sprites anchored directly to the card's frame
       // Pulling along the camera ray gives ZERO perspective parallax at every board position (near & far)!
-      if (entry.showBadges) {
+      if (entry.showBadges && !entry.hideBadgesUntilLand) {
         const p = entry.mesh.position;
         const s = entry.mesh.scale.x;
         const pwrAnchor = new THREE.Vector3();
@@ -2475,7 +2581,16 @@ export class Vanguard3DScene {
     }
 
     // Animate floating 3D character holograms (smooth materialize, gentle hover bob, spinning base ring)
-    for (const holo of this.holoEntries.values()) {
+    for (const [id, holo] of this.holoEntries.entries()) {
+      const cardEntry = this.cardEntries.get(id);
+      if (cardEntry?.hideBadgesUntilLand) {
+        holo.group.visible = false;
+        holo.currentScale = 0.01;
+        continue;
+      }
+      if (holo.active && !holo.group.visible) {
+        holo.group.visible = true;
+      }
       holo.currentScale += (holo.targetScale - holo.currentScale) * Math.min(1, dt * 8);
       if (!holo.active && holo.currentScale < 0.02) {
         holo.group.visible = false;
@@ -2534,6 +2649,13 @@ export class Vanguard3DScene {
     // Animate expanding 3D pulse rings & card-placement circle bursts (delayed until card lands on mat!)
     for (let i = this.pulseRings.length - 1; i >= 0; i--) {
       const r = this.pulseRings[i];
+      if (r.triggerAtMs !== undefined) {
+        if (now < r.triggerAtMs) {
+          continue;
+        }
+        r.triggerAtMs = undefined;
+        r.mesh.visible = true;
+      }
       if (r.delay && r.delay > 0) {
         r.delay -= dt;
         if (r.delay <= 0) {

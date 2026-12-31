@@ -2109,6 +2109,7 @@ export function applyInput(
           const vgId = state.players[pid].circles.VC;
           if (vgId) state.cards[vgId].faceUp = true;
         }
+        emit(state, events, 'STAND_UP_VANGUARD', undefined, {});
         state.prompt = null;
         state.phase = 'STAND';
         emit(state, events, 'PHASE_CHANGED', 'P1', { phase: 'STAND', turnNumber: 1 });

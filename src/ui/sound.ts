@@ -9,6 +9,7 @@ const TRIGGER_SOUND_URL = 'sounds/trigger.mp3';
 const BOOST_SOUND_URL = 'sounds/boost.wav';
 const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.wav';
 const MENU_CLICK_SOUND_URL = 'sounds/menu_click.wav';
+const STAND_UP_VANGUARD_SOUND_URL = 'sounds/standupvanguard.mp3';
 const ATTACK_SOUND_URLS = [
   'sounds/attack/attack1.wav',
   'sounds/attack/attack2.wav',
@@ -24,6 +25,7 @@ const ALL_SOUND_URLS = [
   BOOST_SOUND_URL,
   STATS_GAIN_SOUND_URL,
   MENU_CLICK_SOUND_URL,
+  STAND_UP_VANGUARD_SOUND_URL,
   ...ATTACK_SOUND_URLS,
 ];
 
@@ -336,6 +338,13 @@ export function playCardClickSound(): void {
  */
 export function playMenuClickSound(): void {
   playSoundUrl(MENU_CLICK_SOUND_URL);
+}
+
+/**
+ * Plays standupvanguard.mp3 at the start of the game when redraw finishes and Vanguards stand up.
+ */
+export function playStandUpVanguardSound(): void {
+  playSoundUrl(STAND_UP_VANGUARD_SOUND_URL);
 }
 
 const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';

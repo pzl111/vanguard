@@ -48,6 +48,7 @@ const SOUND_ASSET_URLS = [
   'sounds/boost.wav',
   'sounds/stats_gain.wav',
   'sounds/menu_click.wav',
+  'sounds/standupvanguard.mp3',
   'sounds/attack/attack1.wav',
   'sounds/attack/attack2.wav',
   'sounds/attack/attack3.wav',
