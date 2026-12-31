@@ -19,7 +19,13 @@ export interface DeckBuilderOptions {
   onCancel?: () => void;
 }
 
-type ClanFilter = 'ALL' | 'Royal Paladin' | 'Kagero' | 'Shadow Paladin' | 'Dark Irregulars';
+type ClanFilter =
+  | 'ALL'
+  | 'Royal Paladin'
+  | 'Kagero'
+  | 'Shadow Paladin'
+  | 'Dark Irregulars'
+  | 'Dimension Police';
 type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
 type MobileTab = 'CATALOG' | 'DECK';
 type ViewState =
@@ -330,7 +336,9 @@ export class DeckBuilderOverlay {
           ? 'sp'
           : stats.clanLabel.includes('Kagero')
             ? 'kagero'
-            : 'rp';
+            : stats.clanLabel.includes('Dimension Police')
+              ? 'sg'
+              : 'rp';
 
       const box = document.createElement('div');
       box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}`;
@@ -810,6 +818,7 @@ export class DeckBuilderOverlay {
       ['Kagero', 'Kagero'],
       ['Shadow Paladin', 'Shadow Paladin'],
       ['Dark Irregulars', 'Dark Irregulars'],
+      ['Dimension Police', 'Dimension Police'],
     ] as [ClanFilter, string][]) {
       const opt = document.createElement('option');
       opt.value = val;

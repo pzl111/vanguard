@@ -3372,6 +3372,715 @@ const CARDS: CardDefinition[] = [
       },
     ],
   },
+
+  // ==========================================
+  // DIMENSION POLICE — Complete Season 1 Set (BT03, BT04, BT05, S1 PR — 27 Cards)
+  // ==========================================
+  {
+    id: 'dp_g0_enigman_flow',
+    name: 'Enigman Flow',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'enigman_flow_search',
+        type: 'AUTO',
+        trigger: 'CARD_RODE_OVER_SELF',
+        zones: ['VC'],
+        optional: true,
+        conditions: [{ type: 'RODE_BY_NAME', cardName: 'Enigman Ripple' }],
+        description:
+          'AUTO: When "Enigman Ripple" rides this unit, search your deck for up to one "Enigman Wave", add it to your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Enigman Wave' }],
+      },
+    ],
+  },
+  {
+    id: 'dp_g0_workerpod_saturday',
+    name: 'Workerpod, Saturday',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 6000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [],
+  },
+  {
+    id: 'dp_g0_justice_cobalt',
+    name: 'Justice Cobalt',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'CRITICAL',
+    abilities: [],
+  },
+  {
+    id: 'dp_g0_army_penguin',
+    name: 'Army Penguin',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'DRAW',
+    abilities: [],
+  },
+  {
+    id: 'dp_g0_cosmo_fang',
+    name: 'Cosmo Fang',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'STAND',
+    abilities: [],
+  },
+  {
+    id: 'dp_g0_justice_rose',
+    name: 'Justice Rose',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'HEAL',
+    abilities: [],
+  },
+  {
+    id: 'dp_g0_guide_dolphin',
+    name: 'Guide Dolphin',
+    clan: 'Dimension Police',
+    grade: 0,
+    basePower: 4000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    triggerType: 'STAND',
+    abilities: [
+      {
+        id: 'guide_dolphin_soul_buff',
+        type: 'ACT',
+        zones: ['RC'],
+        costs: [{ type: 'PUT_SELF_TO_SOUL' }],
+        description:
+          'ACT [RC]: [Put this unit into your soul] Choose up to one of your Dimension Police, and it gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Dimension Police',
+            includeVanguard: true,
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_karenroid_daisy',
+    name: 'Karenroid, Daisy',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [],
+  },
+  {
+    id: 'dp_g1_diamond_ace',
+    name: 'Diamond Ace',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    tags: ['SENTINEL'],
+    abilities: [
+      {
+        id: 'pg_nullify',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED_ON_GC',
+        zones: ['GC'],
+        optional: true,
+        conditions: [{ type: 'ATTACKED_UNIT_IS_CLAN', clan: 'Dimension Police' }],
+        description: 'Sentinel: [Discard 1 Dimension Police] When placed on GC, nullify the attack.',
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true }],
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'ATTACKED_UNIT',
+            stat: 'CANNOT_HIT',
+            value: true,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_commander_laurel',
+    name: 'Commander Laurel',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 4000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'laurel_restand_vg',
+        type: 'AUTO',
+        trigger: 'ALLY_VG_ATTACK_HIT',
+        zones: ['RC'],
+        optional: true,
+        conditions: [{ type: 'VG_CLAN', clan: 'Dimension Police' }],
+        costs: [{ type: 'REST_ALLY_RGS', count: 4, clan: 'Dimension Police' }],
+        description:
+          'AUTO [RC]: [Rest 4 of your Dimension Police rear-guards] When your Dimension Police vanguard\'s attack hits, you may pay the cost. If you do, Stand your vanguard.',
+        effects: [{ type: 'STAND_VANGUARD' }],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_cosmo_roar',
+    name: 'Cosmo Roar',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'cosmo_roar_buff',
+        type: 'ACT',
+        zones: ['RC'],
+        conditions: [{ type: 'IS_STANDING' }],
+        costs: [{ type: 'REST_SELF' }],
+        description:
+          'ACT [RC]: [Rest this unit] Choose another of your Dimension Police, and it gets +2000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Dimension Police',
+            includeVanguard: true,
+            excludeSelf: true,
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_enigman_ripple',
+    name: 'Enigman Ripple',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'enigman_ripple_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Enigman Flow' }],
+        description: 'CONT [VC]: If you have "Enigman Flow" in your soul, this unit gets +2000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 2000 }],
+      },
+      {
+        id: 'enigman_ripple_search',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['RC'],
+        optional: true,
+        costs: [{ type: 'DISCARD_HAND', count: 1, sameClan: true, grade: 3 }],
+        description:
+          'AUTO: [Discard a Grade 3 Dimension Police] When placed on RC, search your deck for up to one "Enigman Storm", add it to your hand, and shuffle your deck.',
+        effects: [{ type: 'SEARCH_DECK_TO_HAND', exactName: 'Enigman Storm' }],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_glory_maker',
+    name: 'Glory Maker',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'glory_maker_boost',
+        type: 'AUTO',
+        trigger: 'BOOST_DECLARED',
+        zones: ['RC'],
+        conditions: [
+          { type: 'BOOSTED_UNIT_IS_CLAN', clan: 'Dimension Police', isVanguard: true },
+          { type: 'DAMAGE_AT_LEAST', count: 4 },
+        ],
+        description:
+          'AUTO [RC]: When this unit boosts a Dimension Police vanguard, if you have 4 or more cards in your Damage Zone, the boosted unit gets +4000 Power until end of battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'BOOSTED_UNIT',
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_magical_police_quilt',
+    name: 'Magical Police Quilt',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 6000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'quilt_filter',
+        type: 'AUTO',
+        trigger: 'BOOSTED_ATTACK_HIT',
+        zones: ['RC'],
+        optional: true,
+        costs: [{ type: 'DISCARD_HAND', count: 1 }],
+        description:
+          'AUTO [RC]: [Discard 1 card] When an attack hits during the battle that this unit boosted, draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+    ],
+  },
+  {
+    id: 'dp_g1_enigship',
+    name: 'Land Battle Support Type, Enigship',
+    clan: 'Dimension Police',
+    grade: 1,
+    basePower: 7000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    abilities: [
+      {
+        id: 'enigship_pump',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        costs: [{ type: 'COUNTER_BLAST', count: 1 }],
+        description: 'ACT [VC/RC]: [Counter Blast 1] This unit gets +1000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 1000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_masked_police_grander',
+    name: 'Masked Police, Grander',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'grander_vg_buff',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['RC'],
+        conditions: [{ type: 'VG_CLAN', clan: 'Dimension Police' }],
+        description:
+          'AUTO [RC]: When this unit attacks, if you have a Dimension Police vanguard, your vanguard gets +2000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'VANGUARD',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_enigman_wave',
+    name: 'Enigman Wave',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'enigman_wave_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Enigman Ripple' }],
+        description: 'CONT [VC]: If you have "Enigman Ripple" in your soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'enigman_wave_atk_step',
+        type: 'AUTO',
+        trigger: 'ATTACK_STEP_BEGIN',
+        zones: ['VC'],
+        conditions: [{ type: 'SELF_POWER_AT_LEAST', power: 14000 }],
+        description:
+          'AUTO [VC]: At the beginning of your attack step, if this unit\'s Power is 14000 or greater, this unit gets "AUTO [VC]: When this unit\'s attack hits a vanguard, draw 1 card." until end of battle.',
+        effects: [
+          {
+            type: 'GRANT_TEMP_ABILITY',
+            duration: 'UNTIL_END_OF_BATTLE',
+            ability: {
+              id: 'enigman_wave_onhit_draw',
+              type: 'AUTO',
+              trigger: 'ATTACK_HIT_VG',
+              zones: ['VC'],
+              description: 'AUTO [VC]: When this unit\'s attack hits a vanguard, draw 1 card.',
+              effects: [{ type: 'DRAW', count: 1 }],
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_cosmo_beak',
+    name: 'Cosmo Beak',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 8000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'cosmo_beak_buff',
+        type: 'AUTO',
+        trigger: 'UNIT_PLACED',
+        zones: ['RC'],
+        optional: true,
+        costs: [{ type: 'COUNTER_BLAST', count: 2 }],
+        description:
+          'AUTO: [Counter Blast 2] When placed on RC, choose another of your Dimension Police, and it gets +4000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Dimension Police',
+            includeVanguard: true,
+            excludeSelf: true,
+            stat: 'POWER',
+            value: 4000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_twin_order',
+    name: 'Twin Order',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 10000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [],
+  },
+  {
+    id: 'dp_g2_platinum_ace',
+    name: 'Platinum Ace',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'platinum_ace_crit',
+        type: 'AUTO',
+        trigger: 'ATTACK_STEP_BEGIN',
+        zones: ['VC'],
+        conditions: [{ type: 'SELF_POWER_AT_LEAST', power: 13000 }],
+        description:
+          'AUTO [VC]: At the beginning of your attack step, if this unit\'s Power is 13000 or greater, this unit gets +1 Critical until end of battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_enigroid_comrade',
+    name: 'Enigroid Comrade',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 10000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'enigroid_comrade_penalty',
+        type: 'CONT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'VG_NAME_NOT_IN', cardNames: ['Enigman Storm', 'Enigman Wave'] }],
+        description:
+          'CONT [VC/RC]: If you do not have "Enigman Storm" or "Enigman Wave" on VC, this unit gets -5000 Power.',
+        contModifiers: [{ stat: 'POWER', value: -5000 }],
+      },
+      {
+        id: 'enigroid_comrade_atk',
+        type: 'AUTO',
+        trigger: 'ATTACK_DECLARED',
+        zones: ['VC', 'RC'],
+        description: 'AUTO [VC/RC]: When this unit attacks, this unit gets +2000 Power until end of battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 2000,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g2_dailady',
+    name: 'Super Dimensional Robo, Dailady',
+    clan: 'Dimension Police',
+    grade: 2,
+    basePower: 9000,
+    baseShield: 5000,
+    baseCritical: 1,
+    skillIcon: 'INTERCEPT',
+    abilities: [
+      {
+        id: 'dailady_onhit_buff',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT_VG',
+        zones: ['RC'],
+        description:
+          'AUTO [RC]: When this unit\'s attack hits a vanguard, choose one of your Dimension Police, and it gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Dimension Police',
+            includeVanguard: true,
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g3_daiyusha',
+    name: 'Super Dimensional Robo, Daiyusha',
+    clan: 'Dimension Police',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'daiyusha_crit',
+        type: 'AUTO',
+        trigger: 'ATTACK_STEP_BEGIN',
+        zones: ['VC'],
+        conditions: [{ type: 'SELF_POWER_AT_LEAST', power: 14000 }],
+        description:
+          'AUTO [VC]: At the beginning of your attack step, if this unit\'s Power is 14000 or greater, this unit gets +1 Critical until end of battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g3_enigman_storm',
+    name: 'Enigman Storm',
+    clan: 'Dimension Police',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'enigman_storm_cont',
+        type: 'CONT',
+        zones: ['VC'],
+        conditions: [{ type: 'SOUL_CONTAINS_NAME', cardName: 'Enigman Wave' }],
+        description: 'CONT [VC]: If you have "Enigman Wave" in your soul, this unit gets +1000 Power.',
+        contModifiers: [{ stat: 'POWER', value: 1000 }],
+      },
+      {
+        id: 'enigman_storm_crit',
+        type: 'AUTO',
+        trigger: 'ATTACK_STEP_BEGIN',
+        zones: ['VC'],
+        conditions: [{ type: 'SELF_POWER_AT_LEAST', power: 15000 }],
+        description:
+          'AUTO [VC]: At the beginning of your attack step, if this unit\'s Power is 15000 or greater, this unit gets +1 Critical until end of battle.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'CRITICAL',
+            value: 1,
+            duration: 'UNTIL_END_OF_BATTLE',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g3_enigman_rain',
+    name: 'Enigman Rain',
+    clan: 'Dimension Police',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'enigman_rain_atk_step',
+        type: 'AUTO',
+        trigger: 'ATTACK_STEP_BEGIN',
+        zones: ['VC'],
+        conditions: [{ type: 'SELF_POWER_AT_LEAST', power: 12000 }],
+        description:
+          'AUTO [VC]: At the beginning of your attack step, if this unit\'s Power is 12000 or greater, this unit gets "AUTO [VC]: When this unit\'s attack hits a vanguard, choose one of your rear-guards, and Stand it." until end of battle.',
+        effects: [
+          {
+            type: 'GRANT_TEMP_ABILITY',
+            duration: 'UNTIL_END_OF_BATTLE',
+            ability: {
+              id: 'enigman_rain_onhit_stand',
+              type: 'AUTO',
+              trigger: 'ATTACK_HIT_VG',
+              zones: ['VC'],
+              description: 'AUTO [VC]: When this unit\'s attack hits a vanguard, choose one of your rear-guards, and Stand it.',
+              effects: [{ type: 'STAND_ALLY_RG', count: 1 }],
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g3_enigman_shine',
+    name: 'Enigman Shine',
+    clan: 'Dimension Police',
+    grade: 3,
+    basePower: 9000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'enigman_shine_onhit_buff',
+        type: 'AUTO',
+        trigger: 'ATTACK_HIT_VG',
+        zones: ['VC', 'RC'],
+        description:
+          'AUTO [VC/RC]: When this unit\'s attack hits a vanguard, choose one of your Dimension Police, and it gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'BUFF_ALLY_RGS',
+            maxCount: 1,
+            clan: 'Dimension Police',
+            includeVanguard: true,
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dp_g3_miracle_beauty',
+    name: 'Miracle Beauty',
+    clan: 'Dimension Police',
+    grade: 3,
+    basePower: 10000,
+    baseShield: 0,
+    baseCritical: 1,
+    skillIcon: 'TWIN_DRIVE',
+    abilities: [
+      {
+        id: 'miracle_beauty_stand_col',
+        type: 'AUTO',
+        trigger: 'UNIT_STOOD',
+        zones: ['RC'],
+        conditions: [
+          { type: 'IN_PHASE', phase: 'BATTLE' },
+          { type: 'IS_YOUR_TURN' },
+          { type: 'VG_CLAN', clan: 'Dimension Police' },
+        ],
+        description:
+          'AUTO [RC]: During your battle phase, when this unit becomes Stand, if you have a Dimension Police vanguard, choose another of your rear-guards in the same column as this unit, and Stand it.',
+        effects: [{ type: 'STAND_SAME_COLUMN_RG' }],
+      },
+    ],
+  },
 ];
 
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
@@ -3526,6 +4235,33 @@ const CARD_RACES: Record<string, string> = {
   di_g3_demon_eater: 'Elf',
   di_g3_beelzebub: 'Demon',
   di_g3_death_anchor: 'Ghost',
+  dp_g0_enigman_flow: 'Alien',
+  dp_g0_workerpod_saturday: 'Workeroid',
+  dp_g0_justice_cobalt: 'Alien',
+  dp_g0_army_penguin: 'Workeroid',
+  dp_g0_cosmo_fang: 'Battleroid',
+  dp_g0_justice_rose: 'Alien',
+  dp_g0_guide_dolphin: 'High Beast',
+  dp_g1_karenroid_daisy: 'Battleroid',
+  dp_g1_diamond_ace: 'Alien',
+  dp_g1_commander_laurel: 'Alien',
+  dp_g1_cosmo_roar: 'Battleroid',
+  dp_g1_enigman_ripple: 'Alien',
+  dp_g1_glory_maker: 'Alien',
+  dp_g1_magical_police_quilt: 'Human',
+  dp_g1_enigship: 'Battleroid',
+  dp_g2_masked_police_grander: 'Human',
+  dp_g2_enigman_wave: 'Alien',
+  dp_g2_cosmo_beak: 'Battleroid',
+  dp_g2_twin_order: 'Battleroid',
+  dp_g2_platinum_ace: 'Alien',
+  dp_g2_enigroid_comrade: 'Battleroid',
+  dp_g2_dailady: 'Battleroid',
+  dp_g3_daiyusha: 'Battleroid',
+  dp_g3_enigman_storm: 'Alien',
+  dp_g3_enigman_rain: 'Alien',
+  dp_g3_enigman_shine: 'Alien',
+  dp_g3_miracle_beauty: 'Alien',
 };
 
 for (const id of Object.keys(CARD_REGISTRY)) {
@@ -3949,6 +4685,72 @@ export function getDeathAnchorDeck(): { starter: string; deck: string[] } {
   };
 }
 
+export function getEnigmanStormDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'dp_g0_enigman_flow',
+    deck: [
+      ...repeat('dp_g0_justice_cobalt', 4), // 4 Crit
+      ...repeat('dp_g0_guide_dolphin', 4), // 4 Stand (+3000 soul buff)
+      ...repeat('dp_g0_army_penguin', 4), // 4 Draw
+      ...repeat('dp_g0_justice_rose', 4), // 4 Heal
+      ...repeat('dp_g1_diamond_ace', 4), // 4 PG
+      ...repeat('dp_g1_enigman_ripple', 4), // 4 Enigman Ripple
+      ...repeat('dp_g1_cosmo_roar', 3), // 3 Cosmo Roar
+      ...repeat('dp_g1_commander_laurel', 3), // 3 Commander Laurel
+      ...repeat('dp_g2_enigman_wave', 4), // 4 Enigman Wave
+      ...repeat('dp_g2_enigroid_comrade', 4), // 4 Enigroid Comrade
+      ...repeat('dp_g2_cosmo_beak', 3), // 3 Cosmo Beak
+      ...repeat('dp_g3_enigman_storm', 4), // 4 Enigman Storm
+      ...repeat('dp_g3_enigman_rain', 4), // 4 Enigman Rain
+    ],
+  };
+}
+
+export function getDaiyushaJusticeDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'dp_g0_workerpod_saturday',
+    deck: [
+      ...repeat('dp_g0_justice_cobalt', 4), // 4 Crit
+      ...repeat('dp_g0_guide_dolphin', 4), // 4 Stand
+      ...repeat('dp_g0_army_penguin', 4), // 4 Draw
+      ...repeat('dp_g0_justice_rose', 4), // 4 Heal
+      ...repeat('dp_g1_diamond_ace', 4), // 4 PG
+      ...repeat('dp_g1_karenroid_daisy', 4), // 4 Karenroid, Daisy
+      ...repeat('dp_g1_glory_maker', 3), // 3 Glory Maker
+      ...repeat('dp_g1_commander_laurel', 3), // 3 Commander Laurel
+      ...repeat('dp_g2_dailady', 4), // 4 Super Dimensional Robo, Dailady
+      ...repeat('dp_g2_masked_police_grander', 4), // 4 Masked Police, Grander
+      ...repeat('dp_g2_cosmo_beak', 3), // 3 Cosmo Beak
+      ...repeat('dp_g3_daiyusha', 4), // 4 Super Dimensional Robo, Daiyusha
+      ...repeat('dp_g3_enigman_shine', 4), // 4 Enigman Shine
+    ],
+  };
+}
+
+export function getMiracleBeautyStandDeck(): { starter: string; deck: string[] } {
+  // 16 triggers + 14 G1 + 11 G2 + 8 G3 = 49 + 1 starter = 50 cards
+  return {
+    starter: 'dp_g0_workerpod_saturday',
+    deck: [
+      ...repeat('dp_g0_guide_dolphin', 4), // 4 Stand
+      ...repeat('dp_g0_cosmo_fang', 4), // 4 Stand
+      ...repeat('dp_g0_army_penguin', 4), // 4 Draw
+      ...repeat('dp_g0_justice_rose', 4), // 4 Heal
+      ...repeat('dp_g1_diamond_ace', 4), // 4 PG
+      ...repeat('dp_g1_cosmo_roar', 4), // 4 Cosmo Roar
+      ...repeat('dp_g1_magical_police_quilt', 3), // 3 Magical Police Quilt
+      ...repeat('dp_g1_enigship', 3), // 3 Land Battle Support Type, Enigship
+      ...repeat('dp_g2_twin_order', 4), // 4 Twin Order
+      ...repeat('dp_g2_platinum_ace', 4), // 4 Platinum Ace
+      ...repeat('dp_g2_dailady', 3), // 3 Super Dimensional Robo, Dailady
+      ...repeat('dp_g3_miracle_beauty', 4), // 4 Miracle Beauty
+      ...repeat('dp_g3_enigman_rain', 4), // 4 Enigman Rain
+    ],
+  };
+}
+
 export const DECK_PRESETS: DeckPreset[] = [
   {
     id: 'rp_default',
@@ -4093,5 +4895,29 @@ export const DECK_PRESETS: DeckPreset[] = [
     coverCardId: 'di_g3_death_anchor',
     subtitle: 'Death Anchor • 5-Damage Soul Burst',
     getDeck: getDeathAnchorDeck,
+  },
+  {
+    id: 'dp_enigman_storm',
+    name: 'Enigman Storm Ride Chain',
+    clan: 'Dimension Police',
+    coverCardId: 'dp_g3_enigman_storm',
+    subtitle: 'Enigman Storm • Flow/Ripple/Wave Ride Chain',
+    getDeck: getEnigmanStormDeck,
+  },
+  {
+    id: 'dp_daiyusha',
+    name: 'Super Dimensional Robo, Daiyusha',
+    clan: 'Dimension Police',
+    coverCardId: 'dp_g3_daiyusha',
+    subtitle: 'Daiyusha • Commander Laurel & Power Boost',
+    getDeck: getDaiyushaJusticeDeck,
+  },
+  {
+    id: 'dp_miracle_beauty',
+    name: 'Miracle Beauty & Enigman Rain',
+    clan: 'Dimension Police',
+    coverCardId: 'dp_g3_miracle_beauty',
+    subtitle: 'Miracle Beauty • Column Restand & Platinum Ace',
+    getDeck: getMiracleBeautyStandDeck,
   },
 ];

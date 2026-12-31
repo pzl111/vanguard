@@ -896,6 +896,10 @@ body {
   background: #6b21a8;
 }
 
+.vg-rib-clan.clan-dimension-police {
+  background: #0284c7;
+}
+
 .vg-rib-flag-box {
   width: 28px;
   flex: 0 0 28px;

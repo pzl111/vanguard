@@ -767,7 +767,9 @@ export class MinimalVanguardApp {
           ? 'clan-royal-paladin'
           : def.clan === 'Dark Irregulars'
             ? 'clan-dark-irregulars'
-            : '';
+            : def.clan === 'Dimension Police'
+              ? 'clan-dimension-police'
+              : '';
     const trigIcon = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : null;
     const raceLabel = def.race ?? (def.baseShield > 0 ? `Shield ${def.baseShield}` : 'Normal Unit');
     const extraHtml = trigIcon

@@ -842,4 +842,235 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     expect(res.state.cards[rockHand].zone).toBe('SOUL');
     expect(res.state.players.P1.soul.length).toBe(soulBefore + 3);
   });
+
+  it('implements Dimension Police Enigman Ride Chain, Attack Step power checks, and Enigroid Comrade', () => {
+    // 1. Validate all 27 Season 1 Dimension Police cards & all 3 Dimension Police presets
+    const dpCards = Object.values(CARD_REGISTRY).filter((c) => c.clan === 'Dimension Police');
+    expect(dpCards.length).toBe(27);
+    const dpPresets = DECK_PRESETS.filter((p) => p.clan === 'Dimension Police');
+    expect(dpPresets.length).toBe(3);
+    for (const preset of dpPresets) {
+      const d = preset.getDeck();
+      const validation = validateDeck(d.starter, d.deck, CARD_REGISTRY);
+      expect(validation.errors).toEqual([]);
+      expect(validation.valid).toBe(true);
+    }
+
+    // 2. Enigman Flow -> Enigman Ripple ride chain searches Enigman Wave + Ripple +2000 CONT
+    let state = startBlankGame(40);
+    state.turnNumber = 2;
+    state.activePlayer = 'P1';
+    state.phase = 'RIDE';
+    spawnCard(state, 'P1', 'dp_g0_enigman_flow', 'VC');
+    const rippleHand = spawnCard(state, 'P1', 'dp_g1_enigman_ripple', 'HAND');
+    const waveDeck = spawnCard(state, 'P1', 'dp_g2_enigman_wave', 'DECK');
+
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'RIDE',
+      playerId: 'P1',
+      cardInstanceId: rippleHand,
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.prompt?.type).toBe('ABILITY_CONFIRM');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      accept: true,
+    });
+    expect(res.state.players.P1.hand).toContain(waveDeck);
+    // Ripple has Enigman Flow in soul -> 6000 + 2000 = 8000
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, rippleHand).power).toBe(8000);
+
+    // 3. Enigman Storm (11000 with Wave in soul) + Cosmo Beak (+4000, excludes self) -> 15000 => Crit +1 at Attack Step
+    state = startBlankGame(41);
+    state.turnNumber = 3;
+    state.activePlayer = 'P1';
+    state.phase = 'MAIN';
+    spawnCard(state, 'P1', 'dp_g2_enigman_wave', 'SOUL');
+    const stormId = spawnCard(state, 'P1', 'dp_g3_enigman_storm', 'VC');
+    const comradeId = spawnCard(state, 'P1', 'dp_g2_enigroid_comrade', 'RC', 'FL');
+    const beakHand = spawnCard(state, 'P1', 'dp_g2_cosmo_beak', 'HAND');
+    addFaceUpDamage(state, 'P1', 2);
+    spawnCard(state, 'P2', 'kg_g2_vanilla', 'VC');
+
+    // Storm has Wave in soul -> 11000; Enigroid Comrade has Storm on VC -> 10000 (no -5000 penalty)
+    expect(getEffectiveStats(state, CARD_REGISTRY, stormId).power).toBe(11000);
+    expect(getEffectiveStats(state, CARD_REGISTRY, comradeId).power).toBe(10000);
+
+    // Call Cosmo Beak to FR -> CB2 +4000 to another DP (Storm) -> Storm becomes 15000
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'CALL',
+      playerId: 'P1',
+      cardInstanceId: beakHand,
+      circleId: 'FR',
+    });
+    expect(res.state.prompt?.type).toBe('ABILITY_CONFIRM');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      accept: true,
+    });
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    // Cosmo Beak must NOT be able to target itself ("another of your Dimension Police")
+    if (res.state.prompt?.type === 'CHOOSE_CARD') {
+      expect(res.state.prompt.validCardIds).not.toContain(beakHand);
+      expect(res.state.prompt.validCardIds).toContain(stormId);
+    }
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [stormId],
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, stormId).power).toBe(15000);
+
+    // Enter Battle & Attack with Storm -> ATTACK_STEP_BEGIN triggers Critical +1!
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'ENTER_BATTLE', playerId: 'P1' });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, stormId).critical).toBe(2);
+  });
+
+  it('implements Commander Laurel, Enigman Rain, Miracle Beauty, and Daiyusha skills', () => {
+    // 1. Daiyusha (10000) + Masked Police Grander (+2000) + Cosmo Roar (+2000) = 14000 -> Crit +1,
+    //    AND Commander Laurel rests 4 DP RGs on VG hit to Stand Daiyusha!
+    let state = startBlankGame(42);
+    state.turnNumber = 4;
+    state.activePlayer = 'P1';
+    state.phase = 'MAIN';
+    const daiyushaId = spawnCard(state, 'P1', 'dp_g3_daiyusha', 'VC');
+    const granderId = spawnCard(state, 'P1', 'dp_g2_masked_police_grander', 'RC', 'FL');
+    const roarId = spawnCard(state, 'P1', 'dp_g1_cosmo_roar', 'RC', 'BL');
+    const laurelId = spawnCard(state, 'P1', 'dp_g1_commander_laurel', 'RC', 'BC');
+    const dailadyId = spawnCard(state, 'P1', 'dp_g2_dailady', 'RC', 'FR');
+    const daisyId = spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'RC', 'BR');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'VC');
+    // Put non-triggers on top of P1 deck for clean drive checks
+    spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'DECK');
+    spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'DECK');
+
+    // Cosmo Roar ACT: Rest self -> +2000 to Daiyusha (12000)
+    let res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: roarId,
+      abilityId: 'cosmo_roar_buff',
+    });
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [daiyushaId],
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, daiyushaId).power).toBe(12000);
+
+    // Note: Grander is on FL; let's stand Roar isn't needed for Laurel if 4 OTHER RGs are standing,
+    // so let's instead buff Daiyusha with Guide Dolphin (+3000) or test Grander first then Laurel separately.
+    // Let's test Grander attacking -> Daiyusha becomes 14000 -> Daiyusha attacks with Crit 2!
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'ENTER_BATTLE', playerId: 'P1' });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'FL',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    // Grander gave Daiyusha +2000 until end of turn -> Daiyusha is now 14000!
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, daiyushaId).power).toBe(14000);
+    // Finish Grander's battle
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P2' });
+    // Now stand Grander and Roar to test Commander Laurel needing 4 standing DP RGs on Daiyusha hit
+    res.state.cards[granderId].orientation = 'STAND';
+    res.state.cards[roarId].orientation = 'STAND';
+    // Make sure opponent doesn't lose at 6 damage
+    res.state.players.P2.damage = [];
+    spawnCard(res.state, 'P2', 'kg_g1_vanilla', 'DECK');
+    spawnCard(res.state, 'P2', 'kg_g1_vanilla', 'DECK');
+
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, daiyushaId).critical).toBe(2);
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P2' });
+
+    // Commander Laurel triggers on VG hit!
+    expect(res.state.prompt?.type).toBe('ABILITY_CONFIRM');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      accept: true,
+    });
+    // 5 standing DP RGs -> choose 4 to Rest
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [granderId, roarId, laurelId, dailadyId],
+    });
+    // Daiyusha stood back up!
+    expect(res.state.cards[daiyushaId].orientation).toBe('STAND');
+    expect(res.state.cards[daisyId].orientation).toBe('STAND');
+    expect(res.state.cards[laurelId].orientation).toBe('REST');
+
+    // 2. Enigman Rain (12000+) hits VG -> Stands Miracle Beauty -> Miracle Beauty stands its column partner!
+    state = startBlankGame(43);
+    state.turnNumber = 4;
+    state.activePlayer = 'P1';
+    state.phase = 'MAIN';
+    const rainId = spawnCard(state, 'P1', 'dp_g3_enigman_rain', 'VC');
+    const beautyId = spawnCard(state, 'P1', 'dp_g3_miracle_beauty', 'RC', 'FL');
+    const backPartnerId = spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'RC', 'BL');
+    const dolphinId = spawnCard(state, 'P1', 'dp_g0_guide_dolphin', 'RC', 'BR');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'VC');
+    spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'DECK');
+    spawnCard(state, 'P1', 'dp_g1_karenroid_daisy', 'DECK');
+    spawnCard(state, 'P2', 'kg_g1_vanilla', 'DECK');
+
+    // Guide Dolphin puts self to soul -> +3000 to Enigman Rain (13000 >= 12000!)
+    res = applyInput(state, CARD_REGISTRY, {
+      type: 'ACTIVATE_ACT',
+      playerId: 'P1',
+      sourceInstanceId: dolphinId,
+      abilityId: 'guide_dolphin_soul_buff',
+    });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [rainId],
+    });
+    expect(getEffectiveStats(res.state, CARD_REGISTRY, rainId).power).toBe(13000);
+
+    // Rest both Miracle Beauty (FL) and its back-row booster (BL)
+    res.state.cards[beautyId].orientation = 'REST';
+    res.state.cards[backPartnerId].orientation = 'REST';
+
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'ENTER_BATTLE', playerId: 'P1' });
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'DECLARE_ATTACK',
+      playerId: 'P1',
+      attackerCircle: 'VC',
+      targetCircle: 'VC',
+      boost: false,
+    });
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'PASS_GUARD', playerId: 'P2' });
+
+    // Enigman Rain hits VG -> prompts to choose a rested RG to Stand -> choose Miracle Beauty
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'RESPOND_PROMPT',
+      playerId: 'P1',
+      selectedIds: [beautyId],
+    });
+    // Miracle Beauty stood AND automatically stood its same-column partner (BL)!
+    expect(res.state.cards[beautyId].orientation).toBe('STAND');
+    expect(res.state.cards[backPartnerId].orientation).toBe('STAND');
+  });
 });

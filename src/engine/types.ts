@@ -78,6 +78,7 @@ export type TriggerEventName =
   | 'MAIN_PHASE_START'
   | 'CARD_PUT_TO_SOUL'
   | 'OPPONENT_RG_RETIRED'
+  | 'ATTACK_STEP_BEGIN'
   | 'ATTACK_DECLARED'
   | 'ATTACK_DECLARED_VG'
   | 'BOOST_DECLARED'
@@ -85,8 +86,10 @@ export type TriggerEventName =
   | 'ATTACK_HIT'
   | 'ATTACK_HIT_VG'
   | 'ATTACK_HIT_RG'
+  | 'ALLY_VG_ATTACK_HIT'
   | 'BOOSTED_ATTACK_HIT'
   | 'BOOSTED_ATTACK_HIT_VG'
+  | 'UNIT_STOOD'
   | 'DRIVE_CHECK_REVEALED';
 
 export interface AbilityContext {
@@ -120,6 +123,7 @@ export type ConditionDef =
   | { type: 'RODE_BY_NAME'; cardName: string }
   | { type: 'RODE_BY_CLAN'; clan: string }
   | { type: 'REVEALED_CARD_CLAN'; clan: string }
+  | { type: 'SELF_POWER_AT_LEAST'; power: number }
   | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' }
   | { type: 'IN_PHASE'; phase: Phase }
   | { type: 'IS_STANDING' }
@@ -130,6 +134,7 @@ export type CostDef =
   | { type: 'COUNTER_BLAST'; count: number }
   | { type: 'SOUL_BLAST'; count: number }
   | { type: 'REST_SELF' }
+  | { type: 'REST_ALLY_RGS'; count: number; clan?: string }
   | { type: 'PUT_SELF_TO_SOUL' }
   | { type: 'PUT_ALLY_RG_TO_SOUL'; count: number; clan?: string }
   | { type: 'PUT_HAND_TO_SOUL'; count: number; clan?: string }
@@ -153,6 +158,7 @@ export type EffectDef =
       maxCount: number;
       clan?: string;
       includeVanguard?: boolean;
+      excludeSelf?: boolean;
       stat: ModifierStat;
       value: number;
       duration: ModifierDuration;
@@ -164,6 +170,9 @@ export type EffectDef =
   | { type: 'OPPONENT_RETIRE_OWN_RG'; count: number }
   | { type: 'STIL_VAMPIR_SWAP' }
   | { type: 'STAND_SELF' }
+  | { type: 'STAND_VANGUARD' }
+  | { type: 'STAND_ALLY_RG'; count: number }
+  | { type: 'STAND_SAME_COLUMN_RG' }
   | { type: 'MOVE_SELF_TO_RC' }
   | { type: 'PUT_SELF_FROM_DROP_TO_SOUL' }
   | { type: 'RETURN_SELF_TO_DECK' }
@@ -343,6 +352,7 @@ export interface PendingEffectStep {
     | 'PAY_DISCARD'
     | 'PAY_SOUL_BLAST'
     | 'PAY_RETIRE_ALLY_RG'
+    | 'PAY_REST_ALLY_RG'
     | 'PAY_PUT_ALLY_RG_TO_SOUL'
     | 'PAY_PUT_HAND_TO_SOUL'
     | 'PAY_PUT_FACEUP_DAMAGE_TO_SOUL'
@@ -355,7 +365,8 @@ export interface PendingEffectStep {
     | 'SELECT_CALL_CIRCLE'
     | 'SELECT_SEARCH_DECK_TO_HAND'
     | 'SELECT_HAND_TO_SOUL'
-    | 'SELECT_BUFF_TARGETS';
+    | 'SELECT_BUFF_TARGETS'
+    | 'SELECT_STAND_ALLY_RG';
   remainingCosts: CostDef[];
   remainingEffects: EffectDef[];
   discardSameClan?: string;

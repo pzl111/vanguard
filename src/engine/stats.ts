@@ -153,6 +153,8 @@ export function checkCondition(
       const rev = state.cards[context.revealedCardId];
       return !!rev && getCardDef(registry, rev).clan === condition.clan;
     }
+    case 'SELF_POWER_AT_LEAST':
+      return getEffectiveStats(state, registry, sourceInstanceId).power >= condition.power;
     case 'IN_ZONE':
       return card.zone === condition.zone;
     case 'IN_PHASE':
