@@ -26,6 +26,13 @@ import {
   getHandTransform,
   GUARD_CARD_SCALE,
 } from './layout3d.ts';
+import {
+  getDefaultPortraitCamera,
+  PORTRAIT_MAT_POS,
+  PORTRAIT_MAT_ROT_X,
+  PortraitSafeInsets,
+  solvePortraitCameraForSafeRect,
+} from './cameraFit.ts';
 
 export interface Scene3DCallbacks {
   onReady?: () => void;
@@ -195,7 +202,9 @@ export class Vanguard3DScene {
   private elapsedClock = 0;
   private baseCamPos = new THREE.Vector3(0, 6.3, 6.2);
   private baseCamLook = new THREE.Vector3(0, 0, 0.9);
+  private baseCamFov = DEFAULT_VIEW_TUNING.fov;
   private currentCamLook = new THREE.Vector3(0, 0, 0.9);
+  private portraitSafeInsets: PortraitSafeInsets | null = null;
   private focusDamageZone = false;
   private cameraPan: CameraPanMode = 'CENTER';
   private focusDamageCount = 0;
@@ -2172,44 +2181,65 @@ export class Vanguard3DScene {
   private isPortraitViewport(): boolean {
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
-    return w / h < 0.85;
+    return w / h < 0.85 || (w <= 900 && h > w);
   }
 
   public setCameraPan(mode: CameraPanMode): void {
     this.cameraPan = mode;
   }
 
-  private applyCameraTransform(): void {
+  public setPortraitSafeInsets(insets: PortraitSafeInsets | null, immediate = false): void {
+    const prev = this.portraitSafeInsets;
+    const unchanged =
+      prev === null && insets === null
+        ? true
+        : prev !== null &&
+          insets !== null &&
+          Math.abs(prev.topPx - insets.topPx) < 0.5 &&
+          Math.abs(prev.bottomPx - insets.bottomPx) < 0.5 &&
+          Math.abs((prev.sideMarginPx ?? 6) - (insets.sideMarginPx ?? 6)) < 0.5;
+    if (unchanged) return;
+    this.portraitSafeInsets = insets ? { ...insets } : null;
+    this.applyCameraTransform(immediate);
+  }
+
+  private applyCameraTransform(snapCamera = true): void {
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
     const aspect = w / h;
     this.camera.aspect = aspect;
 
-    if (aspect < 0.85) {
-      // Adaptive portrait camera: mat shifted upwards right below the top crimson HUD (opponent hand hidden)
-      const portraitFov = 54;
-      const tanHalfV = Math.tan((portraitFov * Math.PI) / 360);
-      const tanHalfH = tanHalfV * Math.max(0.38, aspect);
-      const targetHalfW = 3.12;
-      const dist = Math.min(16.5, Math.max(9.6, targetHalfW / tanHalfH));
+    if (this.isPortraitViewport()) {
+      // Adaptive portrait camera: fits all rear-guards of both players between top HUD & bottom hand
+      const cam = this.portraitSafeInsets
+        ? solvePortraitCameraForSafeRect(
+            w,
+            h,
+            this.portraitSafeInsets.topPx,
+            h - this.portraitSafeInsets.bottomPx,
+            this.portraitSafeInsets.sideMarginPx ?? 6
+          )
+        : getDefaultPortraitCamera(aspect);
 
-      this.camera.fov = portraitFov;
-      this.baseCamPos.set(0, dist * 0.86, dist * 0.48);
-      this.baseCamLook.set(0, 0, 1.35);
-      if (!this.focusDamageZone && this.cameraPan === 'CENTER') {
+      this.baseCamFov = cam.fov;
+      this.baseCamPos.set(0, cam.camY, cam.camZ);
+      this.baseCamLook.set(0, 0, cam.lookZ);
+      if (snapCamera && !this.focusDamageZone && this.cameraPan === 'CENTER') {
+        this.camera.fov = this.baseCamFov;
         this.camera.position.copy(this.baseCamPos);
         this.currentCamLook.copy(this.baseCamLook);
         this.camera.lookAt(this.currentCamLook);
       }
       this.camera.updateProjectionMatrix();
 
-      this.matGroup.position.set(0, 0.35, -0.55);
-      this.matGroup.rotation.set((3 * Math.PI) / 180, 0, 0);
+      this.matGroup.position.set(PORTRAIT_MAT_POS.x, PORTRAIT_MAT_POS.y, PORTRAIT_MAT_POS.z);
+      this.matGroup.rotation.set(PORTRAIT_MAT_ROT_X, 0, 0);
       this.updateGuardianCircleCssVar();
       return;
     }
 
     const t = this.viewTuning;
+    this.baseCamFov = t.fov;
     this.camera.fov = t.fov;
     this.baseCamPos.set(0, t.camY, t.camZ);
     this.baseCamLook.set(0, 0, t.lookZ);
@@ -2298,6 +2328,8 @@ export class Vanguard3DScene {
         rightWorld.z + (isPort ? 3.1 : 3.3)
       );
     }
+    const desiredCamFov = this.baseCamFov;
+    let camChanged = false;
     if (
       this.camera.position.distanceToSquared(desiredCamPos) > 0.0001 ||
       this.currentCamLook.distanceToSquared(desiredCamLook) > 0.0001
@@ -2305,6 +2337,15 @@ export class Vanguard3DScene {
       this.camera.position.lerp(desiredCamPos, camLerp);
       this.currentCamLook.lerp(desiredCamLook, camLerp);
       this.camera.lookAt(this.currentCamLook);
+      camChanged = true;
+    }
+    if (Math.abs(this.camera.fov - desiredCamFov) > 0.01) {
+      this.camera.fov += (desiredCamFov - this.camera.fov) * camLerp;
+      this.camera.updateProjectionMatrix();
+      camChanged = true;
+    }
+    if (camChanged) {
+      this.updateGuardianCircleCssVar();
     }
 
     // Smooth cubic ease-in-out + parabolic arc + multi-stage waypoint queue for every card

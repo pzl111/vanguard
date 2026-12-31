@@ -24,6 +24,11 @@ import {
   TRIGGER_ICON_URLS,
 } from '../renderer3d/cardTexture.ts';
 import {
+  PortraitSafeInsets,
+  SELECTED_CARD_LIFT_PX,
+  solvePortraitLayout,
+} from '../renderer3d/cameraFit.ts';
+import {
   CameraPanMode,
   DEFAULT_VIEW_TUNING,
   Vanguard3DScene,
@@ -97,6 +102,7 @@ export class MinimalVanguardApp {
   private prevMobileHandIds = new Set<string>();
   private prevSelectedHandIds = new Set<string>();
   private mobileHandScrollLeft = 0;
+  private portraitSafeInsets: PortraitSafeInsets | null = null;
   private isLongPressInspecting = false;
   private revealingDriveCardIds = new Set<string>();
   private arrivedDriveCardIds = new Set<string>();
@@ -1932,6 +1938,11 @@ export class MinimalVanguardApp {
       const topHud = this.hudLayer?.querySelector<HTMLElement>('.vz-top-hud');
       if (topHud) fitHudRow(topHud);
     });
+  }
+
+  private renderMobilePortraitHand(viewing: PlayerId, hasMobileActions: boolean): void {
+    if (!this.hudLayer) return;
+    const selfPlayer = this.state.players[viewing];
 
     // 4. Frameless 2D Vanguard Hand Overlay (hidden once 3D Heal Damage camera focus activates)
     const is3DHealFocus =
@@ -1940,10 +1951,6 @@ export class MinimalVanguardApp {
       this.state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
       this.state.prompt.triggerType === 'HEAL' &&
       this.state.prompt.playerId === viewing;
-    if (is3DHealFocus) return;
-
-    const handWrap = document.createElement('div');
-    handWrap.className = 'vz-hand-2d';
 
     const disabledHand = this.getDisabledHandCardIds(viewing);
     // Never keep a card selected once it becomes unusable or leaves the hand
@@ -1966,8 +1973,46 @@ export class MinimalVanguardApp {
     });
 
     const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
-    const cardW = Math.min(130, Math.max(96, Math.round(vw * 0.276)));
-    const cardH = Math.round(cardW * (1.8 / 1.28));
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+    const topHudEl = this.hudLayer.querySelector<HTMLElement>('.vz-top-hud');
+    const topRectBottom = topHudEl ? topHudEl.getBoundingClientRect().bottom : 0;
+    const topHudBottomPx = topRectBottom > 0 ? topRectBottom : 56;
+
+    const bottomHudEl = this.hudLayer.querySelector<HTMLElement>('.vz-bottom-hud');
+    let safeAreaBottomPx = 0;
+    if (bottomHudEl && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const padBottom = parseFloat(window.getComputedStyle(bottomHudEl).paddingBottom) || 8;
+      safeAreaBottomPx = Math.max(0, padBottom - 8);
+    }
+    const handBaseBottomPx = (hasMobileActions ? 110 : 58) + 14 + safeAreaBottomPx;
+    const bottomUiHeightPx = (hasMobileActions ? 110 : 58) + safeAreaBottomPx;
+
+    const layout = solvePortraitLayout({
+      viewportWidth: vw,
+      viewportHeight: vh,
+      topHudBottomPx,
+      handBaseBottomPx,
+      bottomUiHeightPx,
+      handCount: is3DHealFocus ? 0 : orderedHand.length,
+      selectedLiftPx: SELECTED_CARD_LIFT_PX,
+      clearancePx: 8,
+      sideMarginPx: 6,
+    });
+
+    this.portraitSafeInsets = {
+      topPx: layout.safeTopY,
+      bottomPx: Math.max(0, vh - layout.safeBottomY),
+      sideMarginPx: 6,
+    };
+    this.scene3d?.setPortraitSafeInsets(this.portraitSafeInsets);
+
+    if (is3DHealFocus) return;
+
+    const handWrap = document.createElement('div');
+    handWrap.className = 'vz-hand-2d';
+
+    const cardW = layout.cardW;
+    const cardH = layout.cardH;
     const sidePadPx = Math.max(14, Math.round(vw * 0.04));
     const availW = vw - sidePadPx * 2;
     const n = orderedHand.length;
@@ -2914,11 +2959,16 @@ export class MinimalVanguardApp {
       this.hudLayer.appendChild(modal);
     }
 
-    this.shellEl?.classList.toggle(
-      'has-mobile-actions',
-      mobilePortrait && dock.childElementCount > 0
-    );
+    const hasMobileActions = mobilePortrait && dock.childElementCount > 0;
+    this.shellEl?.classList.toggle('has-mobile-actions', hasMobileActions);
     this.hudLayer.append(topCenter, dock);
+
+    if (mobilePortrait) {
+      this.renderMobilePortraitHand(viewing, hasMobileActions);
+    } else {
+      this.portraitSafeInsets = null;
+      this.scene3d?.setPortraitSafeInsets(null);
+    }
   }
 
   private render2DCircle(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): HTMLElement {
@@ -3378,6 +3428,9 @@ export class MinimalVanguardApp {
       });
       this.scene3d.setCameraPan(this.cameraPan);
       this.scene3d.setViewTuning(this.viewTuning);
+      if (this.portraitSafeInsets) {
+        this.scene3d.setPortraitSafeInsets(this.portraitSafeInsets, true);
+      }
       this.render(false);
     }
   }
