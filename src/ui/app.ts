@@ -52,10 +52,10 @@ import {
   playFinalTurnMusic,
   playLobbyMusic,
   playMenuClickSound,
+  playSkillActivateSound,
   playStandUpVanguardSound,
   playStatsGainSound,
   playTriggerSound,
-  preloadLobbyMusic,
   returnToNormalBattleMusic,
   startBattleMusic,
   stopBattleMusic,
@@ -108,6 +108,7 @@ export class MinimalVanguardApp {
   private prevMobileHandIds = new Set<string>();
   private prevSelectedHandIds = new Set<string>();
   private mobileHandScrollLeft = 0;
+  private lastMyTurnScrollKey = '';
   private portraitSafeInsets: PortraitSafeInsets | null = null;
   private isLongPressInspecting = false;
   private revealingDriveCardIds = new Set<string>();
@@ -219,12 +220,12 @@ export class MinimalVanguardApp {
         this.p2Deck = p2Deck;
         this.vsBot = vsBot;
         this.closeDeckBuilder();
+        startBattleMusic();
         if (this.scene3d) {
           this.scene3d.dispose();
           this.scene3d = null;
         }
         this.newGame();
-        startBattleMusic();
       },
       onCancel: allowCancel
         ? () => {
@@ -255,7 +256,6 @@ export class MinimalVanguardApp {
   }
 
   private startAssetPreload(): void {
-    preloadLobbyMusic();
     const status = this.startupScreen?.querySelector('#startup-status');
     void preloadAllGameAssets((loaded, total) => {
       if (status && total > 0 && !this.startupAssetsReady) {
@@ -363,6 +363,8 @@ export class MinimalVanguardApp {
     this.undoStack = [];
     this.redoStack = [];
     this.cameraPan = 'CENTER';
+    this.mobileHandScrollLeft = 0;
+    this.lastMyTurnScrollKey = '';
     this.finalTurnPlayer = null;
     this.finalTurnTurnNumber = null;
     this.scene3d?.setCameraPan('CENTER');
@@ -1306,6 +1308,9 @@ export class MinimalVanguardApp {
       if (hasStandUpEv) {
         playStandUpVanguardSound();
         this.showStandUpCinematic();
+      }
+      if (res.events.some((e) => e.type === 'ABILITY_ACTIVATED')) {
+        playSkillActivateSound();
       }
       if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
         playAttackSound();
@@ -2495,9 +2500,29 @@ export class MinimalVanguardApp {
     this.prevSelectedHandIds = nextSelectedHandIds;
     this.hudLayer.appendChild(handWrap);
 
+    const isMyTurn =
+      this.state.activePlayer === viewing &&
+      this.state.phase !== 'SETUP' &&
+      this.state.phase !== 'GAME_OVER';
+    const turnKey = `${this.state.turnNumber}:${this.state.activePlayer}`;
+    const shouldAutoScrollLeft = isMyTurn && turnKey !== this.lastMyTurnScrollKey;
+    if (shouldAutoScrollLeft) {
+      this.lastMyTurnScrollKey = turnKey;
+    }
+
     if (isScrollable) {
       handWrap.scrollLeft = this.mobileHandScrollLeft;
-      if (scrollBeforeDraw && firstNewTile) {
+      if (shouldAutoScrollLeft) {
+        if (this.mobileHandScrollLeft > 0) {
+          requestAnimationFrame(() => {
+            this.mobileHandScrollLeft = 0;
+            handWrap.scrollTo({ left: 0, behavior: 'smooth' });
+          });
+        } else {
+          this.mobileHandScrollLeft = 0;
+          handWrap.scrollLeft = 0;
+        }
+      } else if (scrollBeforeDraw && firstNewTile) {
         // Scroll smoothly to bring the newly drawn card into view before it glides in
         const targetEl: HTMLElement = firstNewTile;
         requestAnimationFrame(() => {

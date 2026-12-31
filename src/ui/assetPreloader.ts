@@ -1,9 +1,14 @@
 import { CARD_REGISTRY } from '../cards/starterDecks.ts';
 import { GRADE_HEX_ICON_URLS, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
 import { CLAN_ICON_URLS } from './deckBuilder.ts';
+import { ALL_BGM_URLS, ALL_SFX_URLS, preloadBgmAsset, preloadSfxAsset } from './sound.ts';
 
 const STATIC_IMAGE_URLS = [
   'icons/vg_logo.png',
+  'icons/trigger_critical.png',
+  'icons/trigger_draw.png',
+  'icons/trigger_heal.png',
+  'icons/trigger_stand.png',
   'cards/card_back.webp',
   'mat/vc_circle_rune.png',
   'mat/rg_circle_rune.png',
@@ -14,8 +19,13 @@ const STATIC_IMAGE_URLS = [
   'mat/drop_zone.jpg',
   'mat/trigger_zone.png',
   'icons/vg/boost.png',
+  'icons/vg/ctrigger.png',
+  'icons/vg/dtrigger.png',
+  'icons/vg/htrigger.png',
+  'icons/vg/strigger.png',
   'icons/vg/intercept.png',
   'icons/vg/twindrive.png',
+  'icons/vg/tridrive.png',
   'icons/vg/shield.png',
   'icons/vg/spshield.png',
   'icons/vg/DEflag.jpg',
@@ -25,34 +35,36 @@ const STATIC_IMAGE_URLS = [
   'icons/symbols/cont.png',
   'icons/symbols/vanguard.png',
   'icons/symbols/rearguard.png',
-  'icons/symbols/guardcircle.png',
+  'icons/symbols/guardian.png',
   'icons/symbols/counterblast.png',
+  'icons/symbols/countercharge.png',
   'icons/symbols/soulblast.png',
+  'icons/symbols/soulcharge.png',
   'icons/symbols/twindrive.png',
   'icons/symbols/boost.png',
   'icons/symbols/intercept.png',
-  'icons/symbols/crittigger.png',
+  'icons/symbols/crittrigger.png',
   'icons/symbols/drawtrigger.png',
   'icons/symbols/healtrigger.png',
   'icons/symbols/standtrigger.png',
+  'icons/symbols/critical.png',
+  'icons/symbols/draw.png',
+  'icons/symbols/heal.png',
+  'icons/symbols/stand.png',
+  'icons/symbols/rest.png',
+  'icons/symbols/power.png',
+  'icons/symbols/shield.png',
+  'icons/symbols/lb4.png',
+  'icons/symbols/lb5.png',
+  'icons/symbols/_onceperturn.png',
 ] as const;
 
-const SOUND_ASSET_URLS = [
-  'sounds/call_fast.mp3',
-  'sounds/summon_fast.mp3',
-  'sounds/cardmove1.mp3',
-  'sounds/cardmove2.mp3',
-  'sounds/cardmove3.mp3',
-  'sounds/rotatecard.mp3',
-  'sounds/trigger.mp3',
-  'sounds/boost.wav',
-  'sounds/stats_gain.wav',
-  'sounds/menu_click.wav',
-  'sounds/standupvanguard.mp3',
-  'sounds/attack/attack1.wav',
-  'sounds/attack/attack2.wav',
-  'sounds/attack/attack3.wav',
-  'sounds/attack/attack4.wav',
+const FONT_PRELOAD_SPECS = [
+  '400 16px VeraHumana',
+  '700 16px VeraHumana',
+  'italic 400 16px VeraHumana',
+  'italic 700 16px VeraHumana',
+  '900 48px VGImpact',
 ] as const;
 
 // Retain decoded Image objects in memory so textures & DOM <img> render instantly
@@ -107,15 +119,15 @@ function loadSingleImage(url: string): Promise<void> {
   });
 }
 
-async function prefetchSound(url: string): Promise<void> {
-  if (typeof fetch === 'undefined') return;
+async function preloadFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
   try {
-    const res = await fetch(url);
-    if (res.ok) {
-      await res.arrayBuffer();
-    }
+    await Promise.all([
+      ...FONT_PRELOAD_SPECS.map((spec) => document.fonts.load(spec).catch(() => [])),
+      document.fonts.ready,
+    ]);
   } catch {
-    // Ignore sound prefetch errors so startup is never blocked
+    // Ignore font loading errors so startup is never blocked
   }
 }
 
@@ -132,8 +144,9 @@ export async function preloadAllGameAssets(
 
   const imageUrls = collectImageUrls();
   const tasks: Array<() => Promise<void>> = [
+    ...ALL_BGM_URLS.map((url) => () => preloadBgmAsset(url)),
+    ...ALL_SFX_URLS.map((url) => () => preloadSfxAsset(url)),
     ...imageUrls.map((url) => () => loadSingleImage(url)),
-    ...SOUND_ASSET_URLS.map((url) => () => prefetchSound(url)),
   ];
 
   const hasFonts = typeof document !== 'undefined' && Boolean(document.fonts);
@@ -146,9 +159,7 @@ export async function preloadAllGameAssets(
     onProgress?.(loaded, total);
   };
 
-  const fontPromise = hasFonts
-    ? document.fonts.ready.then(tick, tick)
-    : Promise.resolve();
+  const fontPromise = hasFonts ? preloadFonts().then(tick, tick) : Promise.resolve();
 
   const concurrency = 12;
   let nextIdx = 0;

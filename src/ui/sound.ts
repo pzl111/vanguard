@@ -10,6 +10,7 @@ const BOOST_SOUND_URL = 'sounds/boost.wav';
 const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.wav';
 const MENU_CLICK_SOUND_URL = 'sounds/menu_click.wav';
 const STAND_UP_VANGUARD_SOUND_URL = 'sounds/standupvanguard.mp3';
+const SKILL_ACTIVATE_SOUND_URL = 'sounds/skill_activate.wav';
 const ATTACK_SOUND_URLS = [
   'sounds/attack/attack1.wav',
   'sounds/attack/attack2.wav',
@@ -17,7 +18,7 @@ const ATTACK_SOUND_URLS = [
   'sounds/attack/attack4.wav',
 ] as const;
 
-const ALL_SOUND_URLS = [
+export const ALL_SFX_URLS = [
   ...CALL_SOUND_URLS,
   ...CARD_MOVE_SOUND_URLS,
   CARD_ROTATE_SOUND_URL,
@@ -26,8 +27,9 @@ const ALL_SOUND_URLS = [
   STATS_GAIN_SOUND_URL,
   MENU_CLICK_SOUND_URL,
   STAND_UP_VANGUARD_SOUND_URL,
+  SKILL_ACTIVATE_SOUND_URL,
   ...ATTACK_SOUND_URLS,
-];
+] as const;
 
 const STORAGE_KEY_MUSIC_VOL = 'vg_music_volume';
 const STORAGE_KEY_SFX_VOL = 'vg_sfx_volume';
@@ -61,6 +63,7 @@ let sfxVolume = loadStoredVolume(STORAGE_KEY_SFX_VOL, 0.5);
 let lastAttackSoundIdx = -1;
 
 let audioCtx: AudioContext | null = null;
+const rawSoundBuffers = new Map<string, ArrayBuffer>();
 const decodedBuffers = new Map<string, AudioBuffer>();
 const normalizedGains = new Map<string, number>();
 const loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
@@ -68,6 +71,7 @@ let lastMoveSoundTime = 0;
 let lastRotateSoundTime = 0;
 let lastBoostSoundTime = 0;
 let lastStatsGainSoundTime = 0;
+let lastSkillActivateSoundTime = 0;
 let lastCardClickSoundTime = 0;
 
 function computeNormalizationGain(buf: AudioBuffer): number {
@@ -145,6 +149,27 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+/**
+ * Fetches an SFX file into RAM during the loading screen so Web Audio can decode it
+ * instantly on first user gesture without any second network request.
+ */
+export async function preloadSfxAsset(url: string): Promise<void> {
+  if (decodedBuffers.has(url) || rawSoundBuffers.has(url)) return;
+  if (typeof fetch === 'undefined') return;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const arr = await res.arrayBuffer();
+    rawSoundBuffers.set(url, arr);
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'running') {
+      void preloadBuffer(url);
+    }
+  } catch {
+    // Ignore sound prefetch errors so startup is never blocked
+  }
+}
+
 function preloadBuffer(url: string): Promise<AudioBuffer | null> {
   const existing = decodedBuffers.get(url);
   if (existing) return Promise.resolve(existing);
@@ -156,9 +181,16 @@ function preloadBuffer(url: string): Promise<AudioBuffer | null> {
 
   const promise = (async () => {
     try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
+      let arr: ArrayBuffer;
+      const cached = rawSoundBuffers.get(url);
+      if (cached) {
+        arr = cached.slice(0);
+      } else {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        arr = await res.arrayBuffer();
+        rawSoundBuffers.set(url, arr.slice(0));
+      }
       const buf = await ctx.decodeAudioData(arr);
       decodedBuffers.set(url, buf);
       normalizedGains.set(url, computeNormalizationGain(buf));
@@ -186,7 +218,7 @@ export function initAudioUnlock(): void {
     if (ctx && ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
-    for (const url of ALL_SOUND_URLS) {
+    for (const url of ALL_SFX_URLS) {
       void preloadBuffer(url);
     }
     window.removeEventListener('pointerdown', unlock, true);
@@ -212,13 +244,13 @@ function startBuffer(ctx: AudioContext, buf: AudioBuffer, volume: number): void 
   }
 }
 
-function playSoundUrl(url: string): void {
+function playSoundUrl(url: string, gainMultiplier = 1.0): void {
   if (sfxVolume <= 0.001) return;
   const ctx = getAudioContext();
   if (ctx) {
     const playNow = (buf: AudioBuffer | null) => {
       if (!buf || !audioCtx || sfxVolume <= 0.001) return;
-      const gainVal = (normalizedGains.get(url) ?? 1.0) * sfxVolume;
+      const gainVal = (normalizedGains.get(url) ?? 1.0) * sfxVolume * gainMultiplier;
       if (audioCtx.state === 'suspended') {
         void audioCtx
           .resume()
@@ -244,7 +276,7 @@ function playSoundUrl(url: string): void {
   if (typeof Audio === 'undefined') return;
   try {
     const audio = new Audio(url);
-    audio.volume = Math.max(0, Math.min(1, sfxVolume));
+    audio.volume = Math.max(0, Math.min(1, sfxVolume * gainMultiplier));
     const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch {
@@ -341,10 +373,21 @@ export function playMenuClickSound(): void {
 }
 
 /**
- * Plays standupvanguard.mp3 at the start of the game when redraw finishes and Vanguards stand up.
+ * Plays standupvanguard.mp3 at the start of the game when redraw finishes and Vanguards stand up,
+ * boosted to match battle music loudness.
  */
 export function playStandUpVanguardSound(): void {
-  playSoundUrl(STAND_UP_VANGUARD_SOUND_URL);
+  playSoundUrl(STAND_UP_VANGUARD_SOUND_URL, 2.5);
+}
+
+/**
+ * Plays skill_activate.wav when a unit's skill / ability activates.
+ */
+export function playSkillActivateSound(): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastSkillActivateSoundTime < 60) return;
+  lastSkillActivateSoundTime = now;
+  playSoundUrl(SKILL_ACTIVATE_SOUND_URL);
 }
 
 const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';
@@ -359,6 +402,12 @@ const FINAL_TURN_BGM_URLS = [
   'sounds/bgm/final_turn/final_turn_2.wav',
 ] as const;
 
+export const ALL_BGM_URLS = [
+  LOBBY_BGM_URL,
+  ...NORMAL_BGM_URLS,
+  ...FINAL_TURN_BGM_URLS,
+] as const;
+
 const BGM_MAX_VOLUME = 0.34;
 const BGM_FADE_IN_MS = 750;
 const BGM_FADE_OUT_MS = 650;
@@ -370,6 +419,8 @@ function getEffectiveBgmVolume(): number {
 type BgmMode = 'NONE' | 'LOBBY' | 'NORMAL' | 'FINAL_TURN';
 
 let lobbyBgmAudio: HTMLAudioElement | null = null;
+const preloadedBgmAudio = new Map<string, HTMLAudioElement>();
+const preloadedBgmBlobUrls = new Map<string, string>();
 let activeBgmAudio: HTMLAudioElement | null = null;
 let activeBgmMode: BgmMode = 'NONE';
 let lastNormalIdx = -1;
@@ -452,7 +503,8 @@ function pickRandomIndex(length: number, lastIndex: number): number {
 function ensureLobbyBgm(): HTMLAudioElement | null {
   if (!isMediaAvailable()) return null;
   if (!lobbyBgmAudio) {
-    lobbyBgmAudio = new Audio(LOBBY_BGM_URL);
+    const cached = preloadedBgmAudio.get(LOBBY_BGM_URL);
+    lobbyBgmAudio = cached ?? new Audio(preloadedBgmBlobUrls.get(LOBBY_BGM_URL) ?? LOBBY_BGM_URL);
     lobbyBgmAudio.loop = true;
     lobbyBgmAudio.preload = 'auto';
     lobbyBgmAudio.volume = 0;
@@ -460,11 +512,58 @@ function ensureLobbyBgm(): HTMLAudioElement | null {
   return lobbyBgmAudio;
 }
 
+/**
+ * Fetches a BGM track completely into RAM as a Blob URL and primes an HTMLAudioElement
+ * during the loading screen so playback starts with zero network buffering delay.
+ */
+export async function preloadBgmAsset(url: string): Promise<void> {
+  if (!isMediaAvailable() || preloadedBgmAudio.has(url)) return;
+  let srcUrl = url;
+  if (typeof fetch !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        preloadedBgmBlobUrls.set(url, blobUrl);
+        srcUrl = blobUrl;
+      }
+    } catch {
+      // Fall back to direct URL if fetch fails
+    }
+  }
+  try {
+    const audio = new Audio(srcUrl);
+    audio.preload = 'auto';
+    audio.volume = 0;
+    if (url === LOBBY_BGM_URL) {
+      audio.loop = true;
+      lobbyBgmAudio = audio;
+    }
+    preloadedBgmAudio.set(url, audio);
+    audio.load?.();
+  } catch {
+    // Ignore in environments without full media playback
+  }
+}
+
+function getOrCreateBgmAudio(url: string): HTMLAudioElement | null {
+  if (!isMediaAvailable()) return null;
+  const cached = preloadedBgmAudio.get(url);
+  if (cached) return cached;
+  const audio = new Audio(preloadedBgmBlobUrls.get(url) ?? url);
+  audio.preload = 'auto';
+  audio.volume = 0;
+  preloadedBgmAudio.set(url, audio);
+  return audio;
+}
+
 function crossfadeToTrack(
   url: string,
   mode: BgmMode,
   loop: boolean,
-  onEnded?: () => void
+  onEnded?: () => void,
+  preloadedAudio?: HTMLAudioElement | null
 ): void {
   if (!isMediaAvailable()) return;
 
@@ -477,7 +576,8 @@ function crossfadeToTrack(
     fadeOutAndStop(lobbyBgmAudio, BGM_FADE_OUT_MS);
   }
 
-  const nextAudio = mode === 'LOBBY' ? ensureLobbyBgm() : new Audio(url);
+  const nextAudio =
+    mode === 'LOBBY' ? ensureLobbyBgm() : (preloadedAudio ?? new Audio(url));
   if (!nextAudio) return;
 
   nextAudio.loop = loop;
@@ -493,7 +593,22 @@ function crossfadeToTrack(
       const p = nextAudio.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     }
-    fadeAudioTo(nextAudio, getEffectiveBgmVolume(), BGM_FADE_IN_MS);
+    const startFade = () => {
+      if (activeBgmAudio === nextAudio) {
+        fadeAudioTo(nextAudio, getEffectiveBgmVolume(), BGM_FADE_IN_MS);
+      }
+    };
+    if (nextAudio.readyState >= 2) {
+      startFade();
+    } else {
+      const onPlaying = () => {
+        nextAudio.removeEventListener('playing', onPlaying);
+        startFade();
+      };
+      nextAudio.addEventListener('playing', onPlaying, { once: true });
+      // Fallback in case 'playing' doesn't fire in mocked/headless environments
+      startFade();
+    }
   } catch {
     // Ignore autoplay errors
   }
@@ -506,6 +621,20 @@ export function preloadLobbyMusic(): void {
     audio.load?.();
   } catch {
     // Ignore in environments without full media playback
+  }
+}
+
+/**
+ * Pre-picks and buffers the next normal battle BGM track in the background if not already
+ * preloaded during the startup screen.
+ */
+export function preloadBattleMusic(): void {
+  if (!isMediaAvailable()) return;
+  for (const url of NORMAL_BGM_URLS) {
+    if (!preloadedBgmAudio.has(url)) {
+      void preloadBgmAsset(url);
+      break;
+    }
   }
 }
 
@@ -526,22 +655,38 @@ export function startBattleMusic(): void {
   if (!isMediaAvailable()) return;
   const idx = pickRandomIndex(NORMAL_BGM_URLS.length, lastNormalIdx);
   lastNormalIdx = idx;
-  crossfadeToTrack(NORMAL_BGM_URLS[idx], 'NORMAL', false, () => {
-    if (activeBgmMode === 'NORMAL') {
-      startBattleMusic();
-    }
-  });
+  const url = NORMAL_BGM_URLS[idx];
+  const preloaded = getOrCreateBgmAudio(url);
+  crossfadeToTrack(
+    url,
+    'NORMAL',
+    false,
+    () => {
+      if (activeBgmMode === 'NORMAL') {
+        startBattleMusic();
+      }
+    },
+    preloaded
+  );
 }
 
 export function playFinalTurnMusic(): void {
   if (!isMediaAvailable()) return;
   const idx = pickRandomIndex(FINAL_TURN_BGM_URLS.length, lastFinalTurnIdx);
   lastFinalTurnIdx = idx;
-  crossfadeToTrack(FINAL_TURN_BGM_URLS[idx], 'FINAL_TURN', false, () => {
-    if (activeBgmMode === 'FINAL_TURN') {
-      playFinalTurnMusic();
-    }
-  });
+  const url = FINAL_TURN_BGM_URLS[idx];
+  const preloaded = getOrCreateBgmAudio(url);
+  crossfadeToTrack(
+    url,
+    'FINAL_TURN',
+    false,
+    () => {
+      if (activeBgmMode === 'FINAL_TURN') {
+        playFinalTurnMusic();
+      }
+    },
+    preloaded
+  );
 }
 
 export function returnToNormalBattleMusic(): void {
