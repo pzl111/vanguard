@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CARD_REGISTRY } from '../../cards/starterDecks.ts';
 import { MinimalVanguardApp } from '../app.ts';
+import { openAudioSettingsModal } from '../settingsModal.ts';
 
 function findButton(root: HTMLElement, textIncludes: string): HTMLButtonElement | undefined {
   return [...root.querySelectorAll('button')].find((b) =>
@@ -12,7 +13,15 @@ function findButton(root: HTMLElement, textIncludes: string): HTMLButtonElement 
 }
 
 describe('Real Player UI Click-Through & Card Assets', () => {
-  it('shows a continue prompt after startup and dismisses it on tap', async () => {
+  it('shows a continue prompt after startup, enters fullscreen, and dismisses it on tap', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    const prevRequestFullscreen = document.documentElement.requestFullscreen;
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: requestFullscreen,
+    });
+
     const screen = document.createElement('button');
     screen.id = 'startup-screen';
     screen.disabled = true;
@@ -34,6 +43,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     });
 
     expect(screen.disabled).toBe(true);
+    expect(requestFullscreen).not.toHaveBeenCalled();
     await new Promise((resolve) => window.setTimeout(resolve, 700));
 
     expect(screen.disabled).toBe(false);
@@ -42,10 +52,43 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(screen.querySelector('#startup-action')?.hasAttribute('hidden')).toBe(false);
 
     screen.click();
+    expect(requestFullscreen).toHaveBeenCalledTimes(1);
     expect(screen.classList.contains('is-dismissed')).toBe(true);
     expect(screen.disabled).toBe(true);
     screen.remove();
     root.remove();
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: prevRequestFullscreen,
+    });
+  });
+
+  it('includes a working fullscreen toggle button in the settings modal', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    const prevRequestFullscreen = document.documentElement.requestFullscreen;
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: requestFullscreen,
+    });
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    openAudioSettingsModal(container);
+
+    const fsBtn = findButton(container, 'Fullscreen');
+    expect(fsBtn).toBeTruthy();
+    fsBtn!.click();
+    await Promise.resolve();
+    expect(requestFullscreen).toHaveBeenCalledTimes(1);
+
+    container.remove();
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: prevRequestFullscreen,
+    });
   });
 
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {

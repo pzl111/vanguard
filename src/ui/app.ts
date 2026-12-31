@@ -30,7 +30,12 @@ import {
   ViewTuning,
 } from '../renderer3d/scene3d.ts';
 import { preloadAllGameAssets } from './assetPreloader.ts';
-import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
+import {
+  isFullscreen,
+  isFullscreenSupported,
+  requestAppFullscreen,
+  toggleAppFullscreen,
+} from './fullscreen.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import {
   playAttackSound,
@@ -286,6 +291,9 @@ export class MinimalVanguardApp {
     screen.setAttribute('aria-hidden', 'true');
     screen.classList.add('is-dismissed');
     playMenuClickSound();
+    if (isFullscreenSupported()) {
+      void requestAppFullscreen();
+    }
     if (this.isDeckSetupOpen) {
       playLobbyMusic();
     } else {

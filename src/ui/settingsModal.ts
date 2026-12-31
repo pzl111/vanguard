@@ -1,3 +1,4 @@
+import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
 import {
   getMusicVolume,
   getSfxVolume,
@@ -7,8 +8,13 @@ import {
 } from './sound.ts';
 
 let activeBackdrop: HTMLElement | null = null;
+let activeCleanup: (() => void) | null = null;
 
 export function openAudioSettingsModal(container: HTMLElement = document.body): void {
+  if (activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
   if (activeBackdrop) {
     activeBackdrop.remove();
     activeBackdrop = null;
@@ -17,7 +23,12 @@ export function openAudioSettingsModal(container: HTMLElement = document.body): 
   const backdrop = document.createElement('div');
   backdrop.className = 'vg-settings-backdrop';
 
+  let cleanupListeners: (() => void) | null = null;
+
   const close = () => {
+    if (activeCleanup === cleanupListeners) activeCleanup = null;
+    cleanupListeners?.();
+    cleanupListeners = null;
     backdrop.remove();
     if (activeBackdrop === backdrop) activeBackdrop = null;
   };
@@ -110,6 +121,46 @@ export function openAudioSettingsModal(container: HTMLElement = document.body): 
       () => playMenuClickSound()
     )
   );
+
+  if (isFullscreenSupported()) {
+    const fsRow = document.createElement('div');
+    fsRow.className = 'vg-setting-row vg-setting-row-action';
+
+    const label = document.createElement('span');
+    label.className = 'vg-setting-label';
+    label.textContent = 'Display';
+
+    const fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'vg-setting-action-btn';
+
+    const syncFsBtn = () => {
+      const active = isFullscreen();
+      fsBtn.textContent = active ? '⛶ Exit Fullscreen' : '⛶ Fullscreen';
+      fsBtn.classList.toggle('is-active', active);
+      fsBtn.setAttribute('aria-pressed', String(active));
+    };
+    syncFsBtn();
+
+    fsBtn.onclick = () => {
+      playMenuClickSound();
+      void toggleAppFullscreen().finally(() => {
+        syncFsBtn();
+      });
+    };
+
+    const onFsChange = () => syncFsBtn();
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    cleanupListeners = () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+    activeCleanup = cleanupListeners;
+
+    fsRow.append(label, fsBtn);
+    body.append(fsRow);
+  }
 
   const footer = document.createElement('div');
   footer.className = 'vg-settings-footer';
