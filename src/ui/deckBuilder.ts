@@ -7,6 +7,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
+import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
 
 export interface DeckBuilderOptions {
@@ -305,6 +306,14 @@ export class DeckBuilderOverlay {
     head.innerHTML = `
       <img class="db-lobby-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
     `;
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'db-lobby-settings-btn';
+    settingsBtn.setAttribute('aria-label', 'Settings');
+    settingsBtn.title = 'Settings';
+    settingsBtn.textContent = '⚙';
+    settingsBtn.onclick = () => openAudioSettingsModal();
+    head.appendChild(settingsBtn);
     card.appendChild(head);
 
     const playersRow = document.createElement('div');

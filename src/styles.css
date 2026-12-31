@@ -7223,11 +7223,44 @@ body {
 }
 
 .db-lobby-head {
-  padding: clamp(2px, 1.2dvh, 14px) 0;
+  position: relative;
+  padding: clamp(2px, 1.2dvh, 14px) clamp(42px, 12vw, 56px);
 }
 
 .db-lobby-logo {
   height: clamp(32px, 7.5dvh, 74px);
+  max-width: 100%;
+}
+
+.db-lobby-settings-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(32px, 5dvh, 40px);
+  height: clamp(32px, 5dvh, 40px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.78);
+  font-size: clamp(20px, 3.2dvh, 26px);
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+
+.db-lobby-settings-btn:hover,
+.db-lobby-settings-btn:focus-visible {
+  color: #ffffff;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55));
+  outline: none;
+}
+
+.db-lobby-settings-btn:active {
+  opacity: 0.75;
 }
 
 .db-lobby-players {
