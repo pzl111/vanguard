@@ -285,6 +285,33 @@ export class MinimalVanguardApp {
     }
   }
 
+  private exitToMainMenu(): void {
+    this.mobileDrawerOpen = false;
+    this.showViewTuner = false;
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    if (this.promptDelayTimer !== null) {
+      window.clearTimeout(this.promptDelayTimer);
+      this.promptDelayTimer = null;
+    }
+    this.isPresentingReveal = false;
+    this.clearStandUpCinematic();
+    this.clearSelections();
+    this.undoStack = [];
+    this.redoStack = [];
+    if (this.scene3d) {
+      this.scene3d.dispose();
+      this.scene3d = null;
+    }
+    this.openDeckBuilder(false);
+  }
+
   private startAssetPreload(): void {
     const status = this.startupScreen?.querySelector('#startup-status');
     void preloadAllGameAssets((loaded, total, statusText) => {
@@ -2398,10 +2425,8 @@ export class MinimalVanguardApp {
           this.render();
           openAudioSettingsModal();
         }),
-        makeDrawerBtn('🃏 Edit Decks', () => {
-          this.mobileDrawerOpen = false;
-          this.render();
-          this.openDeckBuilder(true);
+        makeDrawerBtn('Exit', () => {
+          this.exitToMainMenu();
         }),
         makeDrawerBtn(
           '↻ New Game',
@@ -2850,9 +2875,9 @@ export class MinimalVanguardApp {
 
       const decksPill = document.createElement('button');
       decksPill.className = 'util-pill';
-      decksPill.textContent = '🃏 Decks';
+      decksPill.textContent = 'Exit';
       decksPill.onclick = () => {
-        this.openDeckBuilder(true);
+        this.exitToMainMenu();
       };
 
       const settingsPill = document.createElement('button');
@@ -2928,7 +2953,7 @@ export class MinimalVanguardApp {
         <div class="picker-sub">${this.state.winReason ?? ''}</div>
       `;
       modal.appendChild(this.makeBtn('Play Again', 'gold', () => this.newGame()));
-      modal.appendChild(this.makeBtn('Edit Decks', 'cyan', () => this.openDeckBuilder(true)));
+      modal.appendChild(this.makeBtn('Exit', 'cyan', () => this.exitToMainMenu()));
       this.hudLayer.appendChild(modal);
     } else if (this.isBotTurn()) {
       guideText =
