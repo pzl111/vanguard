@@ -261,7 +261,7 @@ export function checkCondition(
       return sourceDef.abilities.some(
         (a) =>
           a.type === 'CONT' &&
-          a.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL') &&
+          a.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE') &&
           a.contModifiers?.some((cm) => cm.stat === 'RESTRAINT' && cm.value === true)
       );
     }
@@ -374,7 +374,8 @@ export function getEffectiveStats(
   ];
   for (const ab of allAbilities) {
     if (ab.type !== 'CONT' || !ab.contModifiers) continue;
-    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')) continue;
+    if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE'))
+      continue;
     if (!checkAllConditions(state, registry, instanceId, ab.id, ab.conditions)) continue;
 
     for (const mod of ab.contModifiers) {

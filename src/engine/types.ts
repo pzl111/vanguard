@@ -176,7 +176,7 @@ export type ConditionDef =
   | { type: 'RODE_OVER_CLAN'; clan: string }
   | { type: 'REVEALED_CARD_CLAN'; clan: string; grade?: number }
   | { type: 'SELF_POWER_AT_LEAST'; power: number }
-  | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' }
+  | { type: 'IN_ZONE'; zone: 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE' }
   | { type: 'IN_PHASE'; phase: Phase }
   | { type: 'IS_STANDING' }
   | { type: 'ONCE_PER_TURN' }
@@ -315,7 +315,7 @@ export interface AbilityDef {
   id: string;
   type: AbilityType;
   description: string;
-  zones: ('VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')[];
+  zones: ('VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE')[];
   /** Required for AUTO abilities */
   trigger?: TriggerEventName;
   conditions?: ConditionDef[];

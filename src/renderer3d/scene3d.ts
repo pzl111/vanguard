@@ -63,6 +63,8 @@ export interface Scene3DSelection {
   selectedAttackerCircle: CircleId | null;
   selectedMoveCircle?: CircleId | null;
   playableActCircles?: CircleId[];
+  playableDamageActIds?: string[];
+  hasPlayableDropAct?: boolean;
   disabledHandCardIds?: Set<string>;
   redrawSelection: Set<string>;
   guardSelection?: Set<string>;
@@ -1987,6 +1989,25 @@ export class Vanguard3DScene {
         !isTopOwner &&
         !!inst.circleId &&
         !!selection.playableActCircles?.includes(inst.circleId);
+      const isPlayableActDamage =
+        inst.zone === 'DAMAGE' &&
+        !isTopOwner &&
+        !!selection.playableDamageActIds?.includes(id);
+      const isPlayableActDropTop =
+        inst.zone === 'DROP' &&
+        !isTopOwner &&
+        !!selection.hasPlayableDropAct &&
+        ownerState.drop[ownerState.drop.length - 1] === id;
+      const activePrompt = state.prompt;
+      const isPromptTargetCard =
+        !!activePrompt &&
+        activePrompt.playerId === viewing &&
+        (((activePrompt.type === 'TRIGGER_POWER_TARGET' ||
+          activePrompt.type === 'TRIGGER_EFFECT_TARGET') &&
+          activePrompt.validTargetIds.includes(id)) ||
+          (activePrompt.type === 'CHOOSE_CARD' &&
+            isFieldUnit &&
+            activePrompt.validCardIds.includes(id)));
       const isSelectedHand =
         inst.zone === 'HAND' &&
         !isTopOwner &&
@@ -1996,8 +2017,10 @@ export class Vanguard3DScene {
           !!selection.chooseCardSelection?.has(id));
       const isSolidGlow =
         isSelectedField || isSelectedHand || !!selection.chooseCardSelection?.has(id);
-      entry.selectionGlow.visible = isSolidGlow || isPlayableActField;
-      entry.pulseSelectionGlow = isPlayableActField && !isSolidGlow;
+      const isPulseGlow =
+        isPlayableActField || isPlayableActDamage || isPlayableActDropTop || isPromptTargetCard;
+      entry.selectionGlow.visible = isSolidGlow || isPulseGlow;
+      entry.pulseSelectionGlow = isPulseGlow && !isSolidGlow;
       if (!entry.pulseSelectionGlow) {
         (entry.selectionGlow.material as THREE.MeshBasicMaterial).opacity = 1;
       }
@@ -3029,6 +3052,10 @@ export class Vanguard3DScene {
       (((hitCard.zone === 'HAND' && hitCard.ownerId === viewing) && !isDisabledHandCard) ||
         (hitCard.zone === 'GC' && hitCard.ownerId === viewing) ||
         hitCard.zone === 'DROP' ||
+        (hitCard.zone === 'DAMAGE' &&
+          hitCard.ownerId === viewing &&
+          firstHitId !== null &&
+          !!this.latestSelection.playableDamageActIds?.includes(firstHitId)) ||
         isClickableFieldUnit ||
         isBattleAttacker ||
         isInterceptCandidate ||

@@ -653,9 +653,16 @@ export function canActivateAct(
   const card = state.cards[sourceInstanceId];
   if (!card || card.ownerId !== playerId) return false;
   const def = getCardDef(registry, card);
-  const ab = def.abilities.find((a) => a.id === abilityId && a.type === 'ACT');
+  const allAbilities = [
+    ...def.abilities,
+    ...state.grantedAbilities
+      .filter((g) => g.targetInstanceId === card.instanceId)
+      .map((g) => g.ability),
+  ];
+  const ab = allAbilities.find((a) => a.id === abilityId && a.type === 'ACT');
   if (!ab) return false;
-  if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')) return false;
+  if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE'))
+    return false;
   if (!checkAllConditions(state, registry, card.instanceId, ab.id, ab.conditions)) return false;
   if (!canPayCosts(state, registry, playerId, card.instanceId, ab.costs)) return false;
   if (!canResolveAbilityEffects(state, registry, playerId, card.instanceId, ab)) return false;
@@ -962,7 +969,9 @@ function queueAutoAbilities(
             ? ab.zones.includes('RC') || ab.zones.includes('DROP')
             : trigger === 'RETURNED_TO_HAND_FROM_RC'
               ? ab.zones.includes('RC') || ab.zones.includes('HAND')
-              : ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL');
+              : ab.zones.includes(
+                  card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE'
+                );
     if (!validZone) continue;
     if (!checkAllConditions(state, registry, sourceInstanceId, ab.id, ab.conditions, context)) continue;
     if (!canPayCosts(state, registry, card.ownerId, sourceInstanceId, ab.costs)) continue;
@@ -4215,9 +4224,17 @@ export function applyInput(
         return fail('Invalid source unit.');
       }
       const def = getCardDef(registry, card);
-      const ab = def.abilities.find((a) => a.id === input.abilityId && a.type === 'ACT');
+      const allAbilities = [
+        ...def.abilities,
+        ...state.grantedAbilities
+          .filter((g) => g.targetInstanceId === card.instanceId)
+          .map((g) => g.ability),
+      ];
+      const ab = allAbilities.find((a) => a.id === input.abilityId && a.type === 'ACT');
       if (!ab) return fail('ACT ability not found.');
-      if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')) {
+      if (
+        !ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE')
+      ) {
         return fail(`Ability cannot be used in zone ${card.zone}.`);
       }
       if (!checkAllConditions(state, registry, card.instanceId, ab.id, ab.conditions)) {

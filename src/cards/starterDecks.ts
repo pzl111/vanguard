@@ -19,6 +19,61 @@ const CARDS: CardDefinition[] = [
   // ==========================================
   // ROYAL PALADIN — Verified 100% Official Original / Limit Break Stats & Skills
   // ==========================================
+  // ==========================================
+  // TEST SAMPLE CARD — Multi-ACT / Drop / Damage Zone Test Starter
+  // ==========================================
+  {
+    id: 'test_g0_multi_act',
+    name: 'Test Starter, Multi-ACT',
+    clan: 'Royal Paladin',
+    grade: 0,
+    basePower: 5000,
+    baseShield: 10000,
+    baseCritical: 1,
+    skillIcon: 'BOOST',
+    imageUrl: 'cards/non-cutouts/rp_g0_starter.webp',
+    abilities: [
+      {
+        id: 'test_multi_act_power',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'ONCE_PER_TURN' }],
+        description: 'ACT [VC/RC] 1/Turn: This unit gets +3000 Power until end of turn.',
+        effects: [
+          {
+            type: 'ADD_MODIFIER',
+            target: 'SELF',
+            stat: 'POWER',
+            value: 3000,
+            duration: 'UNTIL_END_OF_TURN',
+          },
+        ],
+      },
+      {
+        id: 'test_multi_act_draw',
+        type: 'ACT',
+        zones: ['VC', 'RC'],
+        conditions: [{ type: 'ONCE_PER_TURN' }],
+        description: 'ACT [VC/RC] 1/Turn: Draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+      {
+        id: 'test_multi_act_drop',
+        type: 'ACT',
+        zones: ['DROP'],
+        description: 'ACT [Drop Zone]: Call this card to RC.',
+        effects: [{ type: 'CALL_SELF_FROM_DROP_TO_RC' }],
+      },
+      {
+        id: 'test_multi_act_damage',
+        type: 'ACT',
+        zones: ['DAMAGE'],
+        conditions: [{ type: 'ONCE_PER_TURN' }],
+        description: 'ACT [Damage Zone] 1/Turn: Draw 1 card.',
+        effects: [{ type: 'DRAW', count: 1 }],
+      },
+    ],
+  },
   {
     id: 'rp_g0_starter',
     name: 'Wingal Brave',
@@ -4297,7 +4352,9 @@ const CARD_RACES: Record<string, string> = {
 };
 
 for (const id of Object.keys(CARD_REGISTRY)) {
-  CARD_REGISTRY[id].imageUrl = `cards/non-cutouts/${id}.webp`;
+  if (!CARD_REGISTRY[id].imageUrl) {
+    CARD_REGISTRY[id].imageUrl = `cards/non-cutouts/${id}.webp`;
+  }
   if (CARD_RACES[id]) {
     CARD_REGISTRY[id].race = CARD_RACES[id];
   }

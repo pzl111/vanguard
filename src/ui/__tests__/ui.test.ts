@@ -483,7 +483,9 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     app.render();
 
     expect(root.querySelector('.picker-modal')).toBeNull();
-    expect(root.textContent).toContain('Choose a unit to get +5000 Power');
+    expect(root.querySelector('.trigger-prompt-box')).not.toBeNull();
+    expect(root.textContent).toContain('Critical Trigger');
+    expect(root.textContent).toContain('+5000 Power');
     const targets = root.querySelectorAll<HTMLElement>('.circle.prompt-target');
     expect(targets.length).toBe(2);
 
@@ -495,7 +497,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       validTargetIds: [p1.circles.VC!, flCardId],
     };
     app.render();
-    expect(root.textContent).toContain('Choose a unit to get +1 Critical');
+    expect(root.textContent).toContain('+1 Critical');
 
     state.cards[flCardId].orientation = 'REST';
     state.prompt = {
@@ -506,7 +508,8 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       validTargetIds: [flCardId],
     };
     app.render();
-    expect(root.textContent).toContain('Choose a rested Rear-guard to Stand');
+    expect(root.textContent).toContain('Stand Trigger');
+    expect(root.textContent).toContain('Stand a Rear-guard');
 
     // 2. Heal Trigger -> shows Damage Zone picker with clear FACE-UP vs FLIPPED badges
     const dmg1 = p1.deck.shift()!;
@@ -733,6 +736,92 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     // Activating Gancelot's hand skill returns it to deck and prompts/searches for Blaster Blade
     activateBtn!.click();
     expect(app.state.cards[gancelotId].zone).toBe('DECK');
+
+    root.remove();
+  });
+
+  it('opens the Multi-ACT Skill Box when a Grade 0 starter has 2 playable ACT skills and activates the chosen one', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+      skipDeckSetup: true,
+    }) as any;
+
+    findButton(root, 'Confirm Redraw')!.click();
+    findButton(root, 'Confirm Redraw')!.click();
+    findButton(root, 'Skip Ride')!.click();
+    expect(app.state.phase).toBe('MAIN');
+
+    const state = app.state;
+    const activePid = state.activePlayer;
+    const activePlayer = state.players[activePid];
+
+    // Grant 2 distinct ACT skills to the Grade 0 starter on VC
+    const vcId = activePlayer.circles.VC!;
+    state.grantedAbilities.push(
+      {
+        targetInstanceId: vcId,
+        expiresAt: 'END_OF_TURN',
+        ability: {
+          id: 'test_g0_act_power',
+          type: 'ACT',
+          zones: ['VC'],
+          description: 'ACT [VC]: This unit gets +2000 Power until end of turn.',
+          effects: [
+            {
+              type: 'ADD_MODIFIER',
+              target: 'SELF',
+              stat: 'POWER',
+              value: 2000,
+              duration: 'UNTIL_END_OF_TURN',
+            },
+          ],
+        },
+      },
+      {
+        targetInstanceId: vcId,
+        expiresAt: 'END_OF_TURN',
+        ability: {
+          id: 'test_g0_act_draw',
+          type: 'ACT',
+          zones: ['VC'],
+          description: 'ACT [VC]: Draw 1 card.',
+          effects: [{ type: 'DRAW', count: 1 }],
+        },
+      }
+    );
+    const handBefore = activePlayer.hand.length;
+    app.render(true);
+
+    // Click the Grade 0 starter on VC -> single compact button "Activate Skill (2)"
+    const rows = root.querySelectorAll<HTMLElement>('.board-2d-row');
+    const vcCircle = rows[1]?.querySelector<HTMLElement>('.circle.vc');
+    expect(vcCircle).toBeTruthy();
+    vcCircle!.click();
+
+    const multiActBtn = findButton(root, 'Activate Skill (2)');
+    expect(multiActBtn).toBeTruthy();
+
+    // Clicking opens the Skill-Box Multi-ACT Chooser with both formatted skills
+    multiActBtn!.click();
+    const picker = root.querySelector<HTMLElement>('.ability-cutin.is-act-picker');
+    expect(picker).toBeTruthy();
+    const items = picker!.querySelectorAll<HTMLElement>('.act-picker-item');
+    expect(items.length).toBe(2);
+    expect(items[0].textContent).toContain('+2000');
+    expect(items[1].textContent).toContain('Draw 1 card');
+
+    // Click "Activate" on the 2nd skill (Draw 1) -> resolves & closes chooser
+    const secondActivateBtn = items[1].querySelector<HTMLButtonElement>('.act-picker-btn');
+    expect(secondActivateBtn).toBeTruthy();
+    secondActivateBtn!.click();
+
+    expect(app.state.players[activePid].hand.length).toBe(handBefore + 1);
+    expect(root.querySelector('.ability-cutin.is-act-picker')).toBeNull();
 
     root.remove();
   });

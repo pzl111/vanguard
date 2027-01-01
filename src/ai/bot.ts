@@ -329,12 +329,25 @@ export function chooseBotInput(
   }
 
   if (state.phase === 'MAIN') {
-    // 2a. Activate any usable ACT abilities on field (skip self-resting filter skills to avoid wasting boosters)
-    for (const circle of Object.values(bot.circles)) {
-      if (!circle) continue;
-      const card = state.cards[circle];
+    // 2a. Activate any usable ACT abilities on field, drop zone, damage zone, soul, or hand
+    const actCandidateIds: string[] = [
+      ...(Object.values(bot.circles).filter(Boolean) as string[]),
+      ...bot.drop,
+      ...bot.damage,
+      ...bot.soul,
+      ...bot.hand,
+    ];
+    for (const cardId of actCandidateIds) {
+      const card = state.cards[cardId];
+      if (!card) continue;
       const def = getCardDef(registry, card);
-      for (const ab of def.abilities) {
+      const allAbilities = [
+        ...def.abilities,
+        ...state.grantedAbilities
+          .filter((g) => g.targetInstanceId === card.instanceId)
+          .map((g) => g.ability),
+      ];
+      for (const ab of allAbilities) {
         if (ab.type !== 'ACT') continue;
         if (ab.costs?.some((c) => c.type === 'REST_SELF' || c.type === 'PUT_SELF_TO_SOUL')) continue;
         if (canActivateAct(state, registry, botId, card.instanceId, ab.id)) {

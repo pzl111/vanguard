@@ -116,6 +116,7 @@ export class MinimalVanguardApp {
   private selectedFieldCircle: CircleId | null = null;
   private viewingSoulOf: PlayerId | null = null;
   private viewingDropOf: PlayerId | null = null;
+  private actSkillPickerCardId: string | null = null;
   private boostToggle = true;
   private revealOpponentHand = false;
   private showViewTuner = false;
@@ -1343,6 +1344,7 @@ export class MinimalVanguardApp {
     this.selectedFieldCircle = null;
     this.viewingSoulOf = null;
     this.viewingDropOf = null;
+    this.actSkillPickerCardId = null;
     this.redrawSelection.clear();
     this.guardSelection.clear();
     this.chooseCardSelection.clear();
@@ -1482,9 +1484,46 @@ export class MinimalVanguardApp {
 
   private getPlayableActAbilities(playerId: PlayerId, unitId: string) {
     const def = getCardDef(CARD_REGISTRY, this.state.cards[unitId]);
-    return def.abilities.filter(
+    const allAbilities = [
+      ...def.abilities,
+      ...this.state.grantedAbilities
+        .filter((g) => g.targetInstanceId === unitId)
+        .map((g) => g.ability),
+    ];
+    return allAbilities.filter(
       (ab) => ab.type === 'ACT' && canActivateAct(this.state, CARD_REGISTRY, playerId, unitId, ab.id)
     );
+  }
+
+  private triggerActSelection(playerId: PlayerId, cardId: string): void {
+    const acts = this.getPlayableActAbilities(playerId, cardId);
+    if (acts.length === 0) return;
+    this.viewingSoulOf = null;
+    this.viewingDropOf = null;
+    if (acts.length === 1) {
+      this.actSkillPickerCardId = null;
+      this.dispatch({
+        type: 'ACTIVATE_ACT',
+        playerId,
+        sourceInstanceId: cardId,
+        abilityId: acts[0].id,
+      });
+      return;
+    }
+    this.actSkillPickerCardId = cardId;
+    this.render();
+  }
+
+  private getPlayableZoneActCardIds(
+    playerId: PlayerId,
+    zone: 'DROP' | 'DAMAGE' | 'SOUL'
+  ): string[] {
+    if (this.state.phase !== 'MAIN' || this.state.activePlayer !== playerId || this.state.prompt) {
+      return [];
+    }
+    const p = this.state.players[playerId];
+    const ids = zone === 'DROP' ? p.drop : zone === 'DAMAGE' ? p.damage : p.soul;
+    return ids.filter((id) => this.getPlayableActAbilities(playerId, id).length > 0);
   }
 
   private getPlayableActCircles(playerId: PlayerId): CircleId[] {
@@ -2119,16 +2158,30 @@ export class MinimalVanguardApp {
     const clan = vg ? getCardDef(CARD_REGISTRY, vg).clan : '';
     const flagUrl = this.getNationFlagUrl(clan);
 
-    // 6-pip visual Damage Gauge (glowing crimson = face-up CB ready, slate = face-down used CB)
-    let pipsHtml = '';
+    // 6-pip visual Damage Gauge (glowing crimson = face-up CB ready, slate = face-down used CB, gold pulse = playable Damage ACT)
+    const pipsEl = document.createElement('div');
+    pipsEl.className = 'damage-pips';
     for (let i = 0; i < 6; i++) {
       const dmgId = p.damage[i];
+      const pip = document.createElement('div');
       if (!dmgId) {
-        pipsHtml += `<div class="dmg-pip"></div>`;
+        pip.className = 'dmg-pip';
       } else {
         const cls = this.state.cards[dmgId].faceUp ? 'filled' : 'used';
-        pipsHtml += `<div class="dmg-pip ${cls}"></div>`;
+        const dmgActs =
+          !isOpponent && !this.isBotTurn() ? this.getPlayableActAbilities(playerId, dmgId) : [];
+        pip.className = `dmg-pip ${cls}${dmgActs.length > 0 ? ' has-playable-act' : ''}`;
+        if (dmgActs.length > 0) {
+          const dmgDef = getCardDef(CARD_REGISTRY, this.state.cards[dmgId]);
+          pip.title = `${dmgDef.name} — Activate Damage Zone Skill`;
+          pip.onclick = (e) => {
+            e.stopPropagation();
+            playCardClickSound();
+            this.triggerActSelection(playerId, dmgId);
+          };
+        }
       }
+      pipsEl.appendChild(pip);
     }
 
     plate.innerHTML = `
@@ -2136,8 +2189,8 @@ export class MinimalVanguardApp {
         <span class="plate-name">${p.name}</span>
         <span class="plate-clan">${flagUrl ? `<img class="plate-flag" src="${flagUrl}" alt="" />` : ''}${clan}</span>
       </div>
-      <div class="damage-pips">${pipsHtml}</div>
     `;
+    plate.appendChild(pipsEl);
     return plate;
   }
 
@@ -2936,6 +2989,18 @@ export class MinimalVanguardApp {
 
     let guideText = '';
     let guideAccent = false;
+    let triggerPromptBox: {
+      tone: 'power' | 'crit' | 'stand' | 'heal';
+      position: 'bottom' | 'top';
+      title: string;
+      effect: string;
+      effectIconUrl?: string;
+      effectIconClass?: string;
+      hint: string;
+      iconUrl?: string;
+    } | null = null;
+    const formatTriggerTitle = (t: string) =>
+      `${t.charAt(0).toUpperCase()}${t.slice(1).toLowerCase()} Trigger`;
 
     if (this.isPresentingReveal) {
       // Wait cleanly while the current reveal/animation finishes before showing ANY prompt or Game Over modal
@@ -3138,20 +3203,49 @@ export class MinimalVanguardApp {
         }
       } else if (prompt.type === 'TRIGGER_POWER_TARGET') {
         // Click directly on any eligible unit card on the field
-        guideText = `${prompt.triggerType} Trigger — Choose a unit to get +5000 Power`;
-        guideAccent = true;
+        triggerPromptBox = {
+          tone: 'power',
+          position: prompt.playerId === viewing ? 'bottom' : 'top',
+          title: formatTriggerTitle(prompt.triggerType),
+          effect: '+5000 Power',
+          effectIconUrl: 'icons/symbols/power.png',
+          hint: 'Select a unit',
+          iconUrl: TRIGGER_ICON_URLS[prompt.triggerType],
+        };
       } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL') {
         // Click directly on eligible field units for Critical (+1 Crit) or Stand (Stand a rested RG)
-        guideText =
+        triggerPromptBox =
           prompt.triggerType === 'STAND'
-            ? 'STAND Trigger — Choose a rested Rear-guard to Stand'
-            : 'CRITICAL Trigger — Choose a unit to get +1 Critical';
-        guideAccent = true;
+            ? {
+                tone: 'stand',
+                position: prompt.playerId === viewing ? 'bottom' : 'top',
+                title: formatTriggerTitle(prompt.triggerType),
+                effect: 'Stand a Rear-guard',
+                effectIconUrl: 'icons/symbols/stand.png',
+                hint: 'Select a rested unit',
+                iconUrl: TRIGGER_ICON_URLS.STAND,
+              }
+            : {
+                tone: 'crit',
+                position: prompt.playerId === viewing ? 'bottom' : 'top',
+                title: formatTriggerTitle(prompt.triggerType),
+                effect: '+1 Critical',
+                effectIconUrl: 'icons/symbols/critical.png',
+                effectIconClass: 'vg-sym-gold',
+                hint: 'Select a unit',
+                iconUrl: TRIGGER_ICON_URLS.CRITICAL,
+              };
       } else if (prompt.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType === 'HEAL') {
         if (this.viewMode === '3D') {
           // 3D camera pans directly to your Damage Zone so you can tap a card to heal on the mat
-          guideText = 'HEAL Trigger — Tap a card in your Damage Zone to heal';
-          guideAccent = true;
+          triggerPromptBox = {
+            tone: 'heal',
+            position: prompt.playerId === viewing ? 'bottom' : 'top',
+            title: formatTriggerTitle(prompt.triggerType),
+            effect: 'Heal 1 Damage',
+            hint: 'Select a damage card',
+            iconUrl: TRIGGER_ICON_URLS.HEAL,
+          };
         } else {
           // 2D fallback: compact frameless Heal Damage strip
           const backdrop = document.createElement('div');
@@ -3440,18 +3534,13 @@ export class MinimalVanguardApp {
           guideText = canCallSel
             ? `${handDef.name} — Activate skill or tap a Rear-guard circle to Call`
             : `${handDef.name} — Activate skill`;
-          for (const ab of handActs) {
-            dock.appendChild(
-              this.makeBtn('Activate Skill', 'gold', () =>
-                this.dispatch({
-                  type: 'ACTIVATE_ACT',
-                  playerId: viewing,
-                  sourceInstanceId: this.selectedHandCardId!,
-                  abilityId: ab.id,
-                })
-              )
-            );
-          }
+          dock.appendChild(
+            this.makeBtn(
+              handActs.length > 1 ? `Activate Skill (${handActs.length})` : 'Activate Skill',
+              'gold',
+              () => this.triggerActSelection(viewing, this.selectedHandCardId!)
+            )
+          );
         } else {
           guideText = 'Tap a Rear-guard circle to Call (calling over a unit retires it)';
         }
@@ -3486,19 +3575,17 @@ export class MinimalVanguardApp {
         if (selActs.length > 0 || hasSoul) {
           const buttons: HTMLButtonElement[] = [];
 
-          for (const ab of selActs) {
+          if (selActs.length > 0) {
             const btn = document.createElement('button');
             btn.className = 'field-menu-btn gold';
-            btn.innerHTML = '<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill';
-            btn.title = ab.description;
+            btn.innerHTML =
+              selActs.length > 1
+                ? `<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill (${selActs.length})`
+                : '<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill';
+            btn.title = selActs.map((a) => a.description).join('\n');
             btn.onclick = (e) => {
               e.stopPropagation();
-              this.dispatch({
-                type: 'ACTIVATE_ACT',
-                playerId: viewing,
-                sourceInstanceId: selUnitId,
-                abilityId: ab.id,
-              });
+              this.triggerActSelection(viewing, selUnitId);
             };
             buttons.push(btn);
           }
@@ -3520,7 +3607,39 @@ export class MinimalVanguardApp {
         }
       }
 
-      if (this.state.turnNumber > 1) {
+          const playableDropActs = this.getPlayableZoneActCardIds(viewing, 'DROP');
+          const playableSoulActs = this.getPlayableZoneActCardIds(viewing, 'SOUL');
+          const playableDmgActs = this.getPlayableZoneActCardIds(viewing, 'DAMAGE');
+          if (!mobilePortrait && playableDropActs.length > 0) {
+            dock.appendChild(
+              this.makeBtn(`Drop Skill (${playableDropActs.length})`, 'gold', () => {
+                this.viewingDropOf = viewing;
+                this.viewingSoulOf = null;
+                this.render();
+              })
+            );
+          }
+          if (!mobilePortrait && playableSoulActs.length > 0) {
+            dock.appendChild(
+              this.makeBtn(`Soul Skill (${playableSoulActs.length})`, 'gold', () => {
+                this.viewingSoulOf = viewing;
+                this.viewingDropOf = null;
+                this.render();
+              })
+            );
+          }
+          if (this.viewMode === '2D' && playableDmgActs.length > 0) {
+            for (const dId of playableDmgActs) {
+              const dDef = getCardDef(CARD_REGISTRY, this.state.cards[dId]);
+              dock.appendChild(
+                this.makeBtn(`${dDef.name} (DMG)`, 'gold', () =>
+                  this.triggerActSelection(viewing, dId)
+                )
+              );
+            }
+          }
+
+          if (this.state.turnNumber > 1) {
         dock.appendChild(
           this.makeBtn('Battle Phase', 'crimson', () =>
             this.dispatch({ type: 'ENTER_BATTLE', playerId: viewing })
@@ -3574,21 +3693,89 @@ export class MinimalVanguardApp {
       );
     }
 
-    const isTriggerTargetPrompt =
-      prompt?.type === 'TRIGGER_POWER_TARGET' || prompt?.type === 'TRIGGER_EFFECT_TARGET';
-    if (guideText && (!mobilePortrait || isTriggerTargetPrompt)) {
+    if (triggerPromptBox) {
+      const box = document.createElement('div');
+      box.className = `trigger-prompt-box is-${triggerPromptBox.position} is-${triggerPromptBox.tone}`;
+      const paletteByTone = {
+        power: { outer: '#f59e0b', mid: '#fbbf24', bright: '#fef08a', sub: '#38bdf8' },
+        crit: { outer: '#ea580c', mid: '#fb923c', bright: '#fed7aa', sub: '#fde047' },
+        stand: { outer: '#0284c7', mid: '#38bdf8', bright: '#bae6fd', sub: '#a5f3fc' },
+        heal: { outer: '#059669', mid: '#34d399', bright: '#a7f3d0', sub: '#6ee7b7' },
+      } as const;
+      const pal = paletteByTone[triggerPromptBox.tone];
+      const gradId = `tpBeam_${triggerPromptBox.tone}`;
+      const subId = `tpSub_${triggerPromptBox.tone}`;
+      const iconHtml = triggerPromptBox.iconUrl
+        ? `<img class="trigger-prompt-icon" src="${triggerPromptBox.iconUrl}" alt="" aria-hidden="true" />`
+        : '';
+      const effectIconHtml = triggerPromptBox.effectIconUrl
+        ? `<img class="trigger-prompt-effect-icon${triggerPromptBox.effectIconClass ? ` ${triggerPromptBox.effectIconClass}` : ''}" src="${triggerPromptBox.effectIconUrl}" alt="" aria-hidden="true" />`
+        : '';
+      box.innerHTML = `
+        <div class="trigger-prompt-crest-border" aria-hidden="true">
+          <svg class="trigger-prompt-crest-svg" viewBox="0 0 600 22" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="${pal.outer}" stop-opacity="0" />
+                <stop offset="16%" stop-color="${pal.mid}" stop-opacity="0.9" />
+                <stop offset="44%" stop-color="${pal.bright}" stop-opacity="1" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="56%" stop-color="${pal.bright}" stop-opacity="1" />
+                <stop offset="84%" stop-color="${pal.mid}" stop-opacity="0.9" />
+                <stop offset="100%" stop-color="${pal.outer}" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="${subId}" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="${pal.sub}" stop-opacity="0" />
+                <stop offset="30%" stop-color="${pal.sub}" stop-opacity="0.65" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="0.85" />
+                <stop offset="70%" stop-color="${pal.sub}" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="${pal.sub}" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <polyline points="0,16 186,16 204,7 272,7 284,16 316,16 328,7 396,7 414,16 600,16" fill="none" stroke="url(#${gradId})" stroke-width="2.2" />
+            <line x1="115" y1="19.5" x2="485" y2="19.5" stroke="url(#${subId})" stroke-width="1" />
+            <polygon points="214,11 262,11 258,14.5 218,14.5" fill="${pal.bright}" opacity="0.82" />
+            <polygon points="338,11 386,11 382,14.5 342,14.5" fill="${pal.bright}" opacity="0.82" />
+          </svg>
+          <span class="trigger-prompt-crest-diamond">
+            <span class="trigger-prompt-crest-core"></span>
+          </span>
+        </div>
+        <div class="trigger-prompt-rune-wrap" aria-hidden="true">
+          <img class="trigger-prompt-rune-img${triggerPromptBox.position === 'top' ? ' is-opp' : ''}" src="mat/vc_circle_rune.png" alt="" />
+        </div>
+        <div class="trigger-prompt-inner">
+          ${iconHtml}
+          <div class="trigger-prompt-content">
+            <div class="trigger-prompt-title">${triggerPromptBox.title}</div>
+            <div class="trigger-prompt-sub">
+              <span class="trigger-prompt-effect">${effectIconHtml}${triggerPromptBox.effect}</span>
+              <span class="trigger-prompt-dot" aria-hidden="true">·</span>
+              <span class="trigger-prompt-hint">${triggerPromptBox.hint}</span>
+            </div>
+          </div>
+        </div>
+      `;
+      this.hudLayer.appendChild(box);
+      const subEl = box.querySelector<HTMLElement>('.trigger-prompt-sub');
+      if (subEl && typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          if (subEl.scrollWidth > subEl.clientWidth + 1) {
+            subEl.classList.add('is-stacked');
+          }
+        });
+      }
+    }
+
+    if (guideText && !mobilePortrait) {
       const guide = document.createElement('div');
       guide.className = `guide-banner ${guideAccent ? 'accent' : ''}`;
-      if (isTriggerTargetPrompt) {
-        guide.textContent = guideText;
-      } else {
-        guide.innerHTML = this.formatSkillHtml(guideText);
-      }
+      guide.innerHTML = this.formatSkillHtml(guideText);
       topCenter.appendChild(guide);
     }
 
     // Mobile portrait: simple glowing phase label centered inside the Guardian Circle
-    if (mobilePortrait && this.state.phase !== 'GAME_OVER') {
+    if (mobilePortrait && this.state.phase !== 'GAME_OVER' && !triggerPromptBox) {
       const hasPlacedGuards =
         this.state.prompt?.type === 'GUARD_ACTION' &&
         (this.state.battle?.guardIds.length ?? 0) > 0;
@@ -3768,13 +3955,32 @@ export class MinimalVanguardApp {
         const card = this.state.cards[sId];
         if (!card) continue;
         const def = getCardDef(CARD_REGISTRY, card);
+        const playableActs =
+          viewingPile.playerId === viewing && !this.isBotTurn()
+            ? this.getPlayableActAbilities(viewing, sId)
+            : [];
         const tile = document.createElement('div');
-        tile.className = 'picker-card';
+        tile.className = `picker-card${playableActs.length > 0 ? ' has-playable-act' : ''}`;
         const thumb = document.createElement('div');
         thumb.className = 'picker-card-thumb';
         thumb.appendChild(createCardFaceCanvas(def, def.basePower, def.baseCritical));
         tile.appendChild(thumb);
         this.attachHoldToInspect(tile, sId);
+        if (playableActs.length > 0) {
+          const actBtn = document.createElement('button');
+          actBtn.type = 'button';
+          actBtn.className = 'field-menu-btn gold pile-act-btn';
+          actBtn.innerHTML =
+            playableActs.length > 1
+              ? `<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill (${playableActs.length})`
+              : '<img class="vg-inline-icon" src="icons/symbols/act.png" alt="ACT" /> Activate Skill';
+          actBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            playCardClickSound();
+            this.triggerActSelection(viewing, sId);
+          };
+          tile.appendChild(actBtn);
+        }
         row.appendChild(tile);
       }
       modal.appendChild(row);
@@ -3783,6 +3989,107 @@ export class MinimalVanguardApp {
       closeBtn.classList.add('soul-viewer-close-btn');
       modal.appendChild(closeBtn);
       this.hudLayer.appendChild(modal);
+    }
+
+    // Skill-Box Multi-ACT Chooser (when a unit has 2+ playable ACT abilities simultaneously)
+    if (this.actSkillPickerCardId && !this.isBotTurn() && !this.state.prompt) {
+      const cardId = this.actSkillPickerCardId;
+      const card = this.state.cards[cardId];
+      const playableActs = card ? this.getPlayableActAbilities(viewing, cardId) : [];
+      if (!card || playableActs.length < 2) {
+        this.actSkillPickerCardId = null;
+      } else {
+        const def = getCardDef(CARD_REGISTRY, card);
+        const stats = getEffectiveStats(this.state, CARD_REGISTRY, cardId);
+        const closePicker = () => {
+          this.actSkillPickerCardId = null;
+          this.render();
+        };
+
+        const backdrop = document.createElement('div');
+        backdrop.className = 'soul-viewer-backdrop';
+        backdrop.onclick = closePicker;
+        this.hudLayer.appendChild(backdrop);
+
+        const cutin = document.createElement('div');
+        cutin.className = 'ability-cutin is-act-picker';
+        cutin.onclick = (e) => e.stopPropagation();
+
+        const topBorder = document.createElement('div');
+        topBorder.className = 'ability-cutin-top-border';
+        topBorder.innerHTML = `
+          <svg class="ability-cutin-top-svg" viewBox="0 0 600 20" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="acActBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+                <stop offset="16%" stop-color="#fbbf24" stop-opacity="0.88" />
+                <stop offset="44%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="56%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="84%" stop-color="#fbbf24" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#acActBeam)" stroke-width="2" />
+            <polygon points="214,11 262,11 258,14 218,14" fill="#fde047" opacity="0.78" />
+            <polygon points="338,11 386,11 382,14 342,14" fill="#fde047" opacity="0.78" />
+          </svg>
+        `;
+        cutin.appendChild(topBorder);
+
+        const runeWrap = document.createElement('div');
+        runeWrap.className = 'ability-cutin-rune-wrap';
+        runeWrap.setAttribute('aria-hidden', 'true');
+        runeWrap.innerHTML = `<img class="ability-cutin-rune-img" src="mat/vc_circle_rune.png" alt="" />`;
+        cutin.appendChild(runeWrap);
+
+        const inner = document.createElement('div');
+        inner.className = 'ability-cutin-inner';
+
+        const cardCanvas = createCardFaceCanvas(def, stats.power, stats.critical);
+        cardCanvas.classList.add('ability-cutin-card');
+        inner.appendChild(cardCanvas);
+
+        const content = document.createElement('div');
+        content.className = 'ability-cutin-content';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'ability-cutin-title';
+        titleEl.textContent = `${def.name} — Choose Skill`;
+        content.appendChild(titleEl);
+
+        const list = document.createElement('div');
+        list.className = 'act-picker-list';
+        for (const ab of playableActs) {
+          const item = document.createElement('div');
+          item.className = 'act-picker-item';
+          const desc = document.createElement('div');
+          desc.className = 'act-picker-desc';
+          desc.innerHTML = this.formatSkillHtml(ab.description);
+          const btn = this.makeBtn('Activate', 'gold', () => {
+            this.actSkillPickerCardId = null;
+            this.dispatch({
+              type: 'ACTIVATE_ACT',
+              playerId: viewing,
+              sourceInstanceId: cardId,
+              abilityId: ab.id,
+            });
+          });
+          btn.classList.add('act-picker-btn');
+          item.append(desc, btn);
+          list.appendChild(item);
+        }
+        content.appendChild(list);
+
+        const actions = document.createElement('div');
+        actions.className = 'ability-cutin-actions';
+        actions.appendChild(this.makeBtn('Cancel', 'ghost', closePicker));
+        content.appendChild(actions);
+
+        inner.appendChild(content);
+        cutin.appendChild(inner);
+        this.hudLayer.appendChild(cutin);
+      }
     }
 
     const hasMobileActions = mobilePortrait && dock.childElementCount > 0;
@@ -4179,6 +4486,9 @@ export class MinimalVanguardApp {
           selectedAttackerCircle: this.selectedAttackerCircle,
           selectedMoveCircle: this.selectedFieldCircle,
           playableActCircles: this.getPlayableActCircles(viewing),
+          playableDamageActIds: this.getPlayableZoneActCardIds(viewing, 'DAMAGE'),
+          hasPlayableDropAct:
+            !this.isBotTurn() && this.getPlayableZoneActCardIds(viewing, 'DROP').length > 0,
           disabledHandCardIds: this.getDisabledHandCardIds(viewing),
           redrawSelection: this.redrawSelection,
           guardSelection: this.guardSelection,
@@ -4275,8 +4585,8 @@ export class MinimalVanguardApp {
           }
         },
         onDamageCardClick: (cId) => {
+          if (this.isBotTurn()) return;
           if (
-            !this.isBotTurn() &&
             this.state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
             this.state.prompt.triggerType === 'HEAL' &&
             this.state.prompt.validTargetIds.includes(cId)
@@ -4287,6 +4597,13 @@ export class MinimalVanguardApp {
               playerId: this.state.prompt.playerId,
               selectedIds: [cId],
             });
+            return;
+          }
+          const viewerId = this.getViewingPlayer();
+          const dmgActs = this.getPlayableActAbilities(viewerId, cId);
+          if (!this.state.prompt && dmgActs.length > 0) {
+            playCardClickSound();
+            this.triggerActSelection(viewerId, cId);
           }
         },
         onDropZoneClick: (pid) => {
