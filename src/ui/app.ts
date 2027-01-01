@@ -5,7 +5,7 @@ import {
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
-import { DeckBuilderOverlay } from './deckBuilder.ts';
+import { DeckBuilderOverlay, pickRandomPresetDeck } from './deckBuilder.ts';
 import { fitButtonsIn } from './fitButtons.ts';
 import {
   applyInput,
@@ -146,6 +146,8 @@ export class MinimalVanguardApp {
   private startupAssetsReady = false;
   private p1Deck: DeckConfig = getRoyalPaladinStarterDeck();
   private p2Deck: DeckConfig = getKageroStarterDeck();
+  private p1Random = false;
+  private p2Random = false;
   private deckBuilder: DeckBuilderOverlay | null = null;
   private isDeckSetupOpen = false;
   private cameraPan: CameraPanMode = 'CENTER';
@@ -184,8 +186,13 @@ export class MinimalVanguardApp {
         } else if (next) {
           // Re-layout portrait hand sizing & HUD when viewport height/width changes (e.g. fullscreen / address bar)
           this.render(false);
+        } else {
+          fitButtonsIn(this.root);
         }
       });
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        void document.fonts.ready.then(() => fitButtonsIn(this.root));
+      }
 
       const dismissHoldInspector = () => {
         if (this.isLongPressInspecting) {
@@ -232,18 +239,22 @@ export class MinimalVanguardApp {
     this.deckBuilder = new DeckBuilderOverlay({
       p1Deck: this.p1Deck,
       p2Deck: this.p2Deck,
+      p1Random: this.p1Random,
+      p2Random: this.p2Random,
       vsBot: this.vsBot,
       allowCancel,
-      onStart: ({ p1Deck, p2Deck, vsBot }) => {
+      onStart: ({ p1Deck, p2Deck, p1Random, p2Random, vsBot }) => {
         this.p1Deck = p1Deck;
         this.p2Deck = p2Deck;
+        this.p1Random = p1Random;
+        this.p2Random = p2Random;
         this.vsBot = vsBot;
         this.closeDeckBuilder();
         if (this.scene3d) {
           this.scene3d.dispose();
           this.scene3d = null;
         }
-        this.newGame();
+        this.newGame(false);
       },
       onCancel: allowCancel
         ? () => {
@@ -360,7 +371,15 @@ export class MinimalVanguardApp {
     );
   }
 
-  private newGame(): void {
+  private newGame(rerollRandom = true): void {
+    if (rerollRandom) {
+      if (this.p1Random) {
+        this.p1Deck = pickRandomPresetDeck(this.p1Deck);
+      }
+      if (this.p2Random) {
+        this.p2Deck = pickRandomPresetDeck(this.p2Deck);
+      }
+    }
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
       this.botTimer = null;
@@ -3653,6 +3672,9 @@ export class MinimalVanguardApp {
     this.hudLayer.append(topCenter, dock);
 
     fitButtonsIn(this.hudLayer);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => fitButtonsIn(this.hudLayer));
+    }
 
     if (mobilePortrait) {
       this.renderMobilePortraitHand(viewing, hasMobileActions);

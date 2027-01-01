@@ -8217,17 +8217,23 @@ body {
 }
 
 .vg-btn.is-wrapped,
+.mobile-portrait .action-dock .vg-btn.is-wrapped,
+.mobile-portrait .ability-cutin-actions .vg-btn.is-wrapped,
 .db-btn.is-wrapped,
+.db-lobby-player-actions .db-btn.is-wrapped,
 .field-menu-btn.is-wrapped,
+.mobile-portrait .field-menu-btn.is-wrapped,
 .mobile-drawer-btn.is-wrapped,
 .vg-setting-action-btn.is-wrapped {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   white-space: normal;
+  text-overflow: clip;
   line-height: 1.12;
-  padding: 4px 8px;
+  padding: 4px 6px;
   overflow-wrap: break-word;
+  text-align: center;
 }
 
 .mobile-portrait .action-dock .boost-toggle {
@@ -9099,11 +9105,11 @@ body {
 
 .db-lobby-head {
   position: relative;
-  padding: clamp(2px, 1.2dvh, 14px) clamp(42px, 12vw, 56px);
+  padding: clamp(4px, 1.4dvh, 16px) clamp(36px, 10vw, 52px);
 }
 
 .db-lobby-logo {
-  height: clamp(32px, 7.5dvh, 74px);
+  height: clamp(56px, 12.5dvh, 128px);
   max-width: 100%;
 }
 
@@ -9348,6 +9354,10 @@ body {
 
 /* Short landscape phones: keep side-by-side so each player has ample vertical room */
 @media (max-width: 760px) and (orientation: landscape) and (max-height: 500px) {
+  .db-lobby-logo {
+    height: clamp(36px, 10dvh, 54px);
+  }
+
   .db-lobby-players {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);

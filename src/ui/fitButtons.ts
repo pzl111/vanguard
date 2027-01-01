@@ -20,6 +20,22 @@ const BUTTON_GROUP_SPECS: Array<{ container: string; button: string; minSize?: n
 const STANDALONE_BUTTON_SELECTOR =
   '.vg-btn, .db-btn, .field-menu-btn, .mobile-drawer-btn, .vg-setting-action-btn';
 
+function isButtonOverflowing(btn: HTMLButtonElement): boolean {
+  if (btn.scrollWidth > btn.clientWidth + 1) return true;
+  const style = getComputedStyle(btn);
+  const padL = parseFloat(style.paddingLeft) || 0;
+  const padR = parseFloat(style.paddingRight) || 0;
+  const available = btn.clientWidth - padL - padR;
+  if (available <= 0) return false;
+  if (typeof document.createRange === 'function') {
+    const range = document.createRange();
+    range.selectNodeContents(btn);
+    const rect = range.getBoundingClientRect();
+    if (rect.width > available + 1) return true;
+  }
+  return false;
+}
+
 function fitButtonGroup(buttons: HTMLButtonElement[], minUniformSize = 10.5): void {
   const visible = buttons.filter((b) => b.clientWidth > 0);
   if (visible.length === 0) return;
@@ -29,30 +45,38 @@ function fitButtonGroup(buttons: HTMLButtonElement[], minUniformSize = 10.5): vo
     b.classList.remove('is-wrapped');
     b.style.fontSize = '';
     b.style.letterSpacing = '';
+    b.style.paddingLeft = '';
+    b.style.paddingRight = '';
   }
 
   const baseSize = parseFloat(getComputedStyle(visible[0]).fontSize) || 15;
   let size = baseSize;
 
   // Step down uniformly across sibling buttons only while at least one overflows
-  while (size > minUniformSize && visible.some((b) => b.scrollWidth > b.clientWidth + 1)) {
+  while (size > minUniformSize && visible.some((b) => isButtonOverflowing(b))) {
     size = Math.max(minUniformSize, size - 0.5);
     for (const b of visible) {
       b.style.fontSize = `${size}px`;
       if (size <= 12.5) {
         b.style.letterSpacing = '0.015em';
-      } else if (size <= 15) {
+        b.style.paddingLeft = '6px';
+        b.style.paddingRight = '6px';
+      } else if (size <= 14.5) {
         b.style.letterSpacing = '0.03em';
+        b.style.paddingLeft = '8px';
+        b.style.paddingRight = '8px';
       }
     }
   }
 
   // Fallback: if an unusually long label still overflows at minUniformSize, wrap cleanly to 2 lines
   for (const b of visible) {
-    if (b.scrollWidth > b.clientWidth + 1) {
+    if (isButtonOverflowing(b)) {
       b.classList.add('is-wrapped');
       b.style.fontSize = `${minUniformSize}px`;
       b.style.letterSpacing = '0.015em';
+      b.style.paddingLeft = '6px';
+      b.style.paddingRight = '6px';
     }
   }
 }

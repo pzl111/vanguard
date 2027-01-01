@@ -14,9 +14,17 @@ import { playMenuClickSound } from './sound.ts';
 export interface DeckBuilderOptions {
   p1Deck: DeckConfig;
   p2Deck: DeckConfig;
+  p1Random?: boolean;
+  p2Random?: boolean;
   vsBot: boolean;
   allowCancel?: boolean;
-  onStart: (result: { p1Deck: DeckConfig; p2Deck: DeckConfig; vsBot: boolean }) => void;
+  onStart: (result: {
+    p1Deck: DeckConfig;
+    p2Deck: DeckConfig;
+    p1Random: boolean;
+    p2Random: boolean;
+    vsBot: boolean;
+  }) => void;
   onCancel?: () => void;
 }
 
@@ -107,6 +115,18 @@ function matchPreset(d: DeckConfig): DeckPreset | null {
   return DECK_PRESETS.find((p) => deckSignature(p.getDeck()) === sig) ?? null;
 }
 
+export function pickRandomPresetDeck(excludeDeck?: DeckConfig): DeckConfig {
+  const excludeSig = excludeDeck ? deckSignature(excludeDeck) : null;
+  const candidates =
+    excludeSig && DECK_PRESETS.length > 1
+      ? DECK_PRESETS.filter((p) => deckSignature(p.getDeck()) !== excludeSig)
+      : DECK_PRESETS;
+  const pool = candidates.length > 0 ? candidates : DECK_PRESETS;
+  const idx = Math.floor(Math.random() * pool.length);
+  const preset = pool[idx] ?? DECK_PRESETS[0];
+  return cloneDeck(preset.getDeck());
+}
+
 function getDeckCoverCard(d: DeckConfig): CardDefinition | null {
   const preset = matchPreset(d);
   if (preset && CARD_REGISTRY[preset.coverCardId]) {
@@ -183,6 +203,10 @@ export class DeckBuilderOverlay {
     this.options = options;
     this.p1Deck = cloneDeck(options.p1Deck);
     this.p2Deck = cloneDeck(options.p2Deck);
+    this.randomPlayers = {
+      P1: Boolean(options.p1Random),
+      P2: Boolean(options.p2Random),
+    };
     this.vsBot = options.vsBot;
     this.el = document.createElement('div');
     this.el.className = 'deck-builder-overlay';
@@ -209,15 +233,9 @@ export class DeckBuilderOverlay {
     else this.p2Deck = deck;
   }
 
-  private pickRandomPresetDeck(): DeckConfig {
-    const idx = Math.floor(Math.random() * DECK_PRESETS.length);
-    const preset = DECK_PRESETS[idx] ?? DECK_PRESETS[0];
-    return cloneDeck(preset.getDeck());
-  }
-
   private resolveDeckForStart(pid: PlayerId): DeckConfig {
     if (this.randomPlayers[pid] && DECK_PRESETS.length > 0) {
-      return this.pickRandomPresetDeck();
+      return pickRandomPresetDeck();
     }
     return cloneDeck(this.getDeck(pid));
   }
@@ -499,6 +517,8 @@ export class DeckBuilderOverlay {
       this.options.onStart({
         p1Deck: this.resolveDeckForStart('P1'),
         p2Deck: this.resolveDeckForStart('P2'),
+        p1Random: this.randomPlayers.P1,
+        p2Random: this.randomPlayers.P2,
         vsBot: this.vsBot,
       });
     };
@@ -806,6 +826,8 @@ export class DeckBuilderOverlay {
       this.options.onStart({
         p1Deck: this.resolveDeckForStart('P1'),
         p2Deck: this.resolveDeckForStart('P2'),
+        p1Random: this.randomPlayers.P1,
+        p2Random: this.randomPlayers.P2,
         vsBot: this.vsBot,
       });
     };

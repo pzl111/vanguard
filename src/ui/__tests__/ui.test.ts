@@ -280,6 +280,8 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     const started = onStart.mock.calls[0][0];
     expect(started.p2Deck.deck.length).toBe(49);
     expect(started.p2Deck.starter).toBeTruthy();
+    expect(started.p1Random).toBe(false);
+    expect(started.p2Random).toBe(true);
 
     // Selecting a preset clears Random mode
     updatedP2Card.querySelector<HTMLButtonElement>('[data-preset-player="P2"]')!.click();
@@ -293,6 +295,40 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     );
 
     el.remove();
+  });
+
+  it('picks a different random preset deck when clicking New Game in settings', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+      skipDeckSetup: false,
+    });
+
+    // Enable Random for P2 and start the game
+    root.querySelector<HTMLButtonElement>('[data-random-player="P2"]')!.click();
+    findButton(root, 'Start Game')!.click();
+
+    const firstDeckSig = (deck: { starter: string; deck: string[] }) =>
+      `${deck.starter}|${[...deck.deck].sort().join(',')}`;
+    const appInternal = app as unknown as {
+      p2Deck: { starter: string; deck: string[] };
+      p2Random: boolean;
+    };
+    expect(appInternal.p2Random).toBe(true);
+    const deckBeforeNewGame = firstDeckSig(appInternal.p2Deck);
+
+    // Trigger New Game from the HUD / settings button
+    const newGameBtn = findButton(root, '↻ New')!;
+    expect(newGameBtn).toBeTruthy();
+    newGameBtn.click();
+
+    const deckAfterNewGame = firstDeckSig(appInternal.p2Deck);
+    expect(deckAfterNewGame).not.toBe(deckBeforeNewGame);
+
+    root.remove();
   });
 
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
