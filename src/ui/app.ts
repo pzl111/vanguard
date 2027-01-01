@@ -6,7 +6,15 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { DeckBuilderOverlay } from './deckBuilder.ts';
-import { applyInput, canActivateAct, createInitialState } from '../engine/engine.ts';
+import {
+  applyInput,
+  canActivateAct,
+  canCallFromHand,
+  canGuardFromHand,
+  canRideFromHand,
+  createInitialState,
+  isHandCardUsable,
+} from '../engine/engine.ts';
 import { BEHIND_CIRCLE, getCardDef, opponentOf } from '../engine/state.ts';
 import { getEffectiveStats } from '../engine/stats.ts';
 import {
@@ -1728,13 +1736,18 @@ export class MinimalVanguardApp {
       }
 
       if (this.selectedHandCardId && circleId !== 'VC') {
-        this.dispatch({
-          type: 'CALL',
-          playerId: viewing,
-          cardInstanceId: this.selectedHandCardId,
-          circleId: circleId as RearguardCircleId,
-        });
-        return;
+        if (canCallFromHand(this.state, CARD_REGISTRY, viewing, this.selectedHandCardId)) {
+          this.dispatch({
+            type: 'CALL',
+            playerId: viewing,
+            cardInstanceId: this.selectedHandCardId,
+            circleId: circleId as RearguardCircleId,
+          });
+          return;
+        }
+        // Selected hand card can only use a hand skill (cannot be called at current VG grade);
+        // deselect it and allow normal field interaction.
+        this.selectedHandCardId = null;
       }
 
       if (!this.selectedHandCardId) {
@@ -1840,54 +1853,11 @@ export class MinimalVanguardApp {
   private getDisabledHandCardIds(playerId: PlayerId): Set<string> {
     const disabled = new Set<string>();
     const player = this.state.players[playerId];
-    const prompt = this.state.prompt;
-    const vgId = player.circles.VC;
-    const vgGrade = vgId ? getEffectiveStats(this.state, CARD_REGISTRY, vgId).grade : 0;
-
-    if (prompt) {
-      if (prompt.playerId !== playerId) return disabled;
-      if (prompt.type === 'REDRAW') return disabled; // all hand cards selectable
-      if (prompt.type === 'GUARD_ACTION') {
-        for (const id of player.hand) {
-          const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
-          const illegalGrade = def.grade > vgGrade;
-          const zeroShieldG3 =
-            def.grade === 3 && def.baseShield === 0 && !def.tags?.includes('SENTINEL');
-          if (illegalGrade || zeroShieldG3) disabled.add(id);
-        }
-        return disabled;
-      }
-      if (prompt.type === 'CHOOSE_CARD') {
-        const anyInHand = prompt.validCardIds.some((id) => player.hand.includes(id));
-        if (anyInHand) {
-          const valid = new Set(prompt.validCardIds);
-          for (const id of player.hand) {
-            if (!valid.has(id)) disabled.add(id);
-          }
-        }
-        return disabled;
-      }
-      return disabled;
-    }
-
-    if (this.state.activePlayer !== playerId) return disabled;
-
-    if (this.state.phase === 'RIDE') {
-      for (const id of player.hand) {
-        const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
-        if (def.grade !== vgGrade && def.grade !== vgGrade + 1) {
-          disabled.add(id);
-        }
-      }
-    } else if (this.state.phase === 'MAIN') {
-      for (const id of player.hand) {
-        const def = getCardDef(CARD_REGISTRY, this.state.cards[id]);
-        if (def.grade > vgGrade) {
-          disabled.add(id);
-        }
+    for (const id of player.hand) {
+      if (!isHandCardUsable(this.state, CARD_REGISTRY, playerId, id)) {
+        disabled.add(id);
       }
     }
-
     return disabled;
   }
 
@@ -2840,15 +2810,11 @@ export class MinimalVanguardApp {
         const isSafe = isNullified || totalDef > totalAtk;
 
         const defender = this.state.players[prompt.playerId];
-        const defVgId = defender.circles.VC;
-        const defVgGrade = defVgId
-          ? getEffectiveStats(this.state, CARD_REGISTRY, defVgId).grade
-          : 0;
-        const canAddHandGuard = defender.hand.some((id) => {
-          if (this.guardSelection.has(id)) return false;
-          const d = getCardDef(CARD_REGISTRY, this.state.cards[id]);
-          return d.grade <= defVgGrade && (d.baseShield > 0 || !!d.tags?.includes('SENTINEL'));
-        });
+        const canAddHandGuard = defender.hand.some(
+          (id) =>
+            !this.guardSelection.has(id) &&
+            canGuardFromHand(this.state, CARD_REGISTRY, prompt.playerId, id)
+        );
         const canIntercept = (['FL', 'FR'] as const).some((c) => {
           if (this.interceptSelection.has(c)) return false;
           const uid = defender.circles[c];
@@ -3132,7 +3098,9 @@ export class MinimalVanguardApp {
       const vgGrade = vgId ? getEffectiveStats(this.state, CARD_REGISTRY, vgId).grade : 0;
       const selCard = this.selectedHandCardId ? this.state.cards[this.selectedHandCardId] : null;
       const selDef = selCard ? getCardDef(CARD_REGISTRY, selCard) : null;
-      const canRideSel = !!selDef && (selDef.grade === vgGrade || selDef.grade === vgGrade + 1);
+      const canRideSel =
+        !!this.selectedHandCardId &&
+        canRideFromHand(this.state, CARD_REGISTRY, viewing, this.selectedHandCardId);
 
       if (selDef && canRideSel) {
         guideText = `Click your Vanguard circle to ride ${selDef.name}`;
@@ -3182,9 +3150,17 @@ export class MinimalVanguardApp {
 
       if (this.selectedHandCardId) {
         const handActs = this.getPlayableActAbilities(viewing, this.selectedHandCardId);
+        const canCallSel = canCallFromHand(
+          this.state,
+          CARD_REGISTRY,
+          viewing,
+          this.selectedHandCardId
+        );
         if (handActs.length > 0) {
           const handDef = getCardDef(CARD_REGISTRY, this.state.cards[this.selectedHandCardId]);
-          guideText = `${handDef.name} — Activate hand skill or tap a Rear-guard circle to Call`;
+          guideText = canCallSel
+            ? `${handDef.name} — Activate hand skill or tap a Rear-guard circle to Call`
+            : `${handDef.name} — Activate hand skill`;
           for (const ab of handActs) {
             dock.appendChild(
               this.makeBtn('Activate Hand Skill', 'gold', () =>
@@ -3214,9 +3190,14 @@ export class MinimalVanguardApp {
         guideAccent = true;
       } else {
         const hasAnyAct = this.getPlayableActCircles(viewing).length > 0;
+        const hasAnyHandAct = this.state.players[viewing].hand.some(
+          (id) => this.getPlayableActAbilities(viewing, id).length > 0
+        );
         guideText = hasAnyAct
           ? 'Call units, click a glowing unit on the field to use its skill, or advance to Battle'
-          : 'Call units to Rear-guard circles, click a side Rear-guard to move/swap, or advance to Battle';
+          : hasAnyHandAct
+            ? 'Call units, select a hand card to use its skill, or advance to Battle'
+            : 'Call units to Rear-guard circles, click a side Rear-guard to move/swap, or advance to Battle';
       }
 
       // Field card HUD: compact 1-line action buttons on the right of the clicked card
@@ -3314,15 +3295,6 @@ export class MinimalVanguardApp {
         ? 'Select an opponent front-row unit to attack'
         : 'Select one of your standing front-row units to attack';
       guideAccent = !!this.selectedAttackerCircle;
-
-      if (this.selectedAttackerCircle === 'VC' && this.state.players[viewing].soul.length > 0) {
-        dock.appendChild(
-          this.makeBtn(`View Soul (${this.state.players[viewing].soul.length})`, 'cyan', () => {
-            this.viewingSoulOf = viewing;
-            this.render();
-          })
-        );
-      }
 
       const boostLabel = document.createElement('label');
       boostLabel.className = 'boost-toggle';
@@ -3908,6 +3880,14 @@ export class MinimalVanguardApp {
 
     const viewing = this.getViewingPlayer();
     const opp = opponentOf(viewing);
+
+    if (
+      this.selectedHandCardId &&
+      (!this.state.players[viewing].hand.includes(this.selectedHandCardId) ||
+        this.getDisabledHandCardIds(viewing).has(this.selectedHandCardId))
+    ) {
+      this.selectedHandCardId = null;
+    }
 
     // Fast path: keep WebGL canvas alive in 3D mode without rebuilding DOM!
     if (this.viewMode === '3D' && this.scene3d && !forceRebuild) {

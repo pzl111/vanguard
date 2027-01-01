@@ -6,7 +6,15 @@ import {
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../../cards/starterDecks.ts';
-import { applyInput, canActivateAct, createInitialState } from '../engine.ts';
+import {
+  applyInput,
+  canActivateAct,
+  canCallFromHand,
+  canRideFromHand,
+  createInitialState,
+  hasPlayableHandAbility,
+  isHandCardUsable,
+} from '../engine.ts';
 import { getEffectiveStats } from '../stats.ts';
 import { CircleId, GameState, PlayerId } from '../types.ts';
 
@@ -1073,5 +1081,55 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     // Miracle Beauty stood AND automatically stood its same-column partner (BL)!
     expect(res.state.cards[beautyId].orientation).toBe('STAND');
     expect(res.state.cards[backPartnerId].orientation).toBe('STAND');
+  });
+
+  it('treats higher-grade hand cards as usable when they have an activatable ACT [Hand] skill (Gancelot & Edel Rose)', () => {
+    const state = startBlankGame(88);
+    state.activePlayer = 'P1';
+    state.turnNumber = 1;
+    state.phase = 'MAIN';
+
+    // Grade 1 Vanguard on VC
+    spawnCard(state, 'P1', 'rp_g1_vanilla', 'VC');
+    const gancelotId = spawnCard(state, 'P1', 'rp_g3_gancelot_lb4', 'HAND');
+    const alfredId = spawnCard(state, 'P1', 'rp_g3_alfred_breakride', 'HAND');
+    const edelRoseId = spawnCard(state, 'P1', 'di_g3_edel_rose', 'HAND');
+    spawnCard(state, 'P1', 'rp_g2_blaster_blade', 'DECK');
+    spawnCard(state, 'P1', 'di_g2_werwolf_sieger', 'DECK');
+
+    // Gancelot & Edel Rose cannot be called on G1 VG, but CAN activate their ACT [Hand] skill -> usable!
+    expect(canCallFromHand(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(false);
+    expect(hasPlayableHandAbility(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
+
+    expect(canCallFromHand(state, CARD_REGISTRY, 'P1', edelRoseId)).toBe(false);
+    expect(hasPlayableHandAbility(state, CARD_REGISTRY, 'P1', edelRoseId)).toBe(true);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', edelRoseId)).toBe(true);
+
+    // Alfred has no hand skill and cannot be called on G1 VG -> truly unusable
+    expect(canCallFromHand(state, CARD_REGISTRY, 'P1', alfredId)).toBe(false);
+    expect(hasPlayableHandAbility(state, CARD_REGISTRY, 'P1', alfredId)).toBe(false);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', alfredId)).toBe(false);
+
+    // During RIDE phase on G1 VG, Gancelot cannot be ridden and ACT [Hand] only works in MAIN -> unusable
+    state.phase = 'RIDE';
+    expect(canRideFromHand(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(false);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(false);
+
+    // Back to MAIN: remove all Blaster Blades & Werwolf Siegers from deck -> now their ACT [Hand] cannot resolve -> unusable!
+    state.phase = 'MAIN';
+    state.players.P1.deck = state.players.P1.deck.filter((id) => {
+      const name = CARD_REGISTRY[state.cards[id].cardDefId].name;
+      return name !== 'Blaster Blade' && name !== 'Werwolf Sieger';
+    });
+    expect(hasPlayableHandAbility(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(false);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(false);
+    expect(hasPlayableHandAbility(state, CARD_REGISTRY, 'P1', edelRoseId)).toBe(false);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', edelRoseId)).toBe(false);
+
+    // Once VG reaches Grade 3, Gancelot can be called normally even with no Blaster Blade in deck
+    spawnCard(state, 'P1', 'rp_g3_alfred_breakride', 'VC');
+    expect(canCallFromHand(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
+    expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
   });
 });

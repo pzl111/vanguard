@@ -466,4 +466,85 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     ).toBe(true);
     root.remove();
   });
+
+  it('keeps Grade 3 cards with activatable ACT [Hand] skills enabled on a Grade 0 VG and allows activating them', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+      skipDeckSetup: true,
+    }) as any;
+
+    // Finish redraws & skip ride so P1 is in MAIN phase with a Grade 0 Vanguard
+    findButton(root, 'Confirm Redraw')!.click();
+    findButton(root, 'Confirm Redraw')!.click();
+    findButton(root, 'Skip Ride')!.click();
+    expect(app.state.phase).toBe('MAIN');
+
+    // Place a Grade 3 Gancelot (has ACT [Hand]) and a Grade 3 Alfred (no hand skill) in the active player's hand,
+    // and ensure a Blaster Blade exists in their deck.
+    const state = app.state;
+    const activePid = state.activePlayer;
+    const activePlayer = state.players[activePid];
+    const gancelotId = 'test_gancelot_hand';
+    const alfredId = 'test_alfred_hand';
+    const bbId = 'test_bb_deck';
+    state.cards[gancelotId] = {
+      instanceId: gancelotId,
+      cardDefId: 'rp_g3_gancelot_lb4',
+      ownerId: activePid,
+      zone: 'HAND',
+      orientation: 'STAND',
+      faceUp: true,
+    };
+    state.cards[alfredId] = {
+      instanceId: alfredId,
+      cardDefId: 'rp_g3_alfred_breakride',
+      ownerId: activePid,
+      zone: 'HAND',
+      orientation: 'STAND',
+      faceUp: true,
+    };
+    state.cards[bbId] = {
+      instanceId: bbId,
+      cardDefId: 'rp_g2_blaster_blade',
+      ownerId: activePid,
+      zone: 'DECK',
+      orientation: 'STAND',
+      faceUp: false,
+    };
+    activePlayer.hand.push(gancelotId, alfredId);
+    activePlayer.deck.push(bbId);
+    app.render(true);
+
+    const handCards = [...root.querySelectorAll<HTMLElement>('.hand-dock-2d .hand-card')];
+    const gancelotEl = handCards.find((el) =>
+      el.querySelector('img')?.getAttribute('alt')?.includes('Solitary Knight, Gancelot')
+    )!;
+    const alfredEl = handCards.find((el) =>
+      el.querySelector('img')?.getAttribute('alt')?.includes('King of Knights, Alfred')
+    )!;
+    expect(gancelotEl).toBeTruthy();
+    expect(alfredEl).toBeTruthy();
+
+    // Gancelot is usable (ACT [Hand] available), while Alfred is disabled (G3 > G0 VG and no hand skill)
+    expect(gancelotEl.classList.contains('disabled')).toBe(false);
+    expect(alfredEl.classList.contains('disabled')).toBe(true);
+
+    // Clicking Gancelot selects it and offers "Activate Hand Skill" without misleading Call guidance
+    gancelotEl.click();
+    const activateBtn = findButton(root, 'Activate Hand Skill');
+    expect(activateBtn).toBeTruthy();
+    expect(root.querySelector('.guide-banner')?.textContent).toContain('Activate hand skill');
+    expect(root.querySelector('.guide-banner')?.textContent).not.toContain('Rear-guard circle to Call');
+
+    // Activating Gancelot's hand skill returns it to deck and prompts/searches for Blaster Blade
+    activateBtn!.click();
+    expect(app.state.cards[gancelotId].zone).toBe('DECK');
+
+    root.remove();
+  });
 });

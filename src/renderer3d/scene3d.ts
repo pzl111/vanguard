@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canCallFromHand, canRideFromHand } from '../engine/engine.ts';
 import { getCardDef, opponentOf } from '../engine/state.ts';
 import { getEffectiveStats } from '../engine/stats.ts';
 import { CardDefinition, CircleId, GameEvent, GameState, PlayerId, Zone } from '../engine/types.ts';
@@ -2573,23 +2574,14 @@ export class Vanguard3DScene {
         ? prompt.validCircles
         : [];
 
-    const canRideSelectedOnVc = (() => {
-      if (prompt || state.phase !== 'RIDE' || state.activePlayer !== viewing) return false;
-      if (!selection.selectedHandCardId) return false;
-      const card = state.cards[selection.selectedHandCardId];
-      const vgId = state.players[viewing].circles.VC;
-      if (!card || !vgId) return false;
-      const cardGrade = getCardDef(this.latestRegistry, card).grade;
-      const vgGrade = getEffectiveStats(state, this.latestRegistry, vgId).grade;
-      return cardGrade === vgGrade || cardGrade === vgGrade + 1;
-    })();
+    const canRideSelectedOnVc =
+      !!selection.selectedHandCardId &&
+      canRideFromHand(state, this.latestRegistry, viewing, selection.selectedHandCardId);
 
     // Highlight all 5 Rear-guard circles with floating glowing green rune circles when calling a card from hand!
     const isCallingFromHand =
-      !prompt &&
-      state.phase === 'MAIN' &&
-      state.activePlayer === viewing &&
-      selection.selectedHandCardId !== null;
+      !!selection.selectedHandCardId &&
+      canCallFromHand(state, this.latestRegistry, viewing, selection.selectedHandCardId);
 
     // Highlight opponent's front-row targets when an attacker is selected in Battle Phase
     const isChoosingAttackTarget =

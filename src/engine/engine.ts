@@ -480,6 +480,123 @@ export function canActivateAct(
   return true;
 }
 
+export function hasPlayableHandAbility(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  cardInstanceId: string
+): boolean {
+  const card = state.cards[cardInstanceId];
+  if (!card || card.ownerId !== playerId || card.zone !== 'HAND') return false;
+  if (!state.players[playerId].hand.includes(cardInstanceId)) return false;
+  const def = getCardDef(registry, card);
+  return def.abilities.some(
+    (ab) =>
+      ab.type === 'ACT' &&
+      ab.zones.includes('HAND') &&
+      canActivateAct(state, registry, playerId, cardInstanceId, ab.id)
+  );
+}
+
+export function canRideFromHand(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  cardInstanceId: string
+): boolean {
+  if (state.prompt || state.phase !== 'RIDE' || state.activePlayer !== playerId) return false;
+  const player = state.players[playerId];
+  if (!player.hand.includes(cardInstanceId)) return false;
+  const card = state.cards[cardInstanceId];
+  const vg = getVanguard(state, playerId);
+  if (!card || !vg) return false;
+  const cardGrade = getEffectiveStats(state, registry, card.instanceId).grade;
+  const vgGrade = getEffectiveStats(state, registry, vg.instanceId).grade;
+  return cardGrade === vgGrade || cardGrade === vgGrade + 1;
+}
+
+export function canCallFromHand(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  cardInstanceId: string
+): boolean {
+  if (state.prompt || state.phase !== 'MAIN' || state.activePlayer !== playerId) return false;
+  const player = state.players[playerId];
+  if (!player.hand.includes(cardInstanceId)) return false;
+  const card = state.cards[cardInstanceId];
+  const vg = getVanguard(state, playerId);
+  if (!card || !vg) return false;
+  const cardGrade = getEffectiveStats(state, registry, card.instanceId).grade;
+  const vgGrade = getEffectiveStats(state, registry, vg.instanceId).grade;
+  return cardGrade <= vgGrade;
+}
+
+export function canGuardFromHand(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  cardInstanceId: string
+): boolean {
+  if (state.prompt?.type !== 'GUARD_ACTION' || state.prompt.playerId !== playerId) return false;
+  if (!state.battle || state.battle.step !== 'GUARD') return false;
+  if (getEffectiveStats(state, registry, state.battle.targetId).cannotHit) return false;
+  const player = state.players[playerId];
+  if (!player.hand.includes(cardInstanceId)) return false;
+  const card = state.cards[cardInstanceId];
+  if (!card) return false;
+  const def = getCardDef(registry, card);
+  const vg = getVanguard(state, playerId);
+  const vgGrade = vg ? getEffectiveStats(state, registry, vg.instanceId).grade : 0;
+  const cardStats = getEffectiveStats(state, registry, card.instanceId);
+  if (cardStats.grade > vgGrade) return false;
+  if (cardStats.grade === 3 && cardStats.shield === 0 && !def.tags?.includes('SENTINEL')) {
+    return false;
+  }
+  return true;
+}
+
+export function isHandCardUsable(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  cardInstanceId: string
+): boolean {
+  const player = state.players[playerId];
+  if (!player.hand.includes(cardInstanceId)) return false;
+  const prompt = state.prompt;
+
+  if (prompt) {
+    if (prompt.playerId !== playerId) return true;
+    if (prompt.type === 'REDRAW') return true;
+    if (prompt.type === 'GUARD_ACTION') {
+      return canGuardFromHand(state, registry, playerId, cardInstanceId);
+    }
+    if (prompt.type === 'CHOOSE_CARD') {
+      const anyInHand = prompt.validCardIds.some((id) => player.hand.includes(id));
+      return anyInHand ? prompt.validCardIds.includes(cardInstanceId) : true;
+    }
+    return true;
+  }
+
+  if (state.activePlayer !== playerId) return true;
+
+  if (state.phase === 'RIDE') {
+    return (
+      canRideFromHand(state, registry, playerId, cardInstanceId) ||
+      hasPlayableHandAbility(state, registry, playerId, cardInstanceId)
+    );
+  }
+  if (state.phase === 'MAIN') {
+    return (
+      canCallFromHand(state, registry, playerId, cardInstanceId) ||
+      hasPlayableHandAbility(state, registry, playerId, cardInstanceId)
+    );
+  }
+
+  return true;
+}
+
 function canPayCosts(
   state: GameState,
   registry: Record<string, CardDefinition>,
@@ -2141,12 +2258,13 @@ export function applyInput(
         const def = getCardDef(registry, card);
         const vg = getVanguard(state, input.playerId);
         const vgGrade = vg ? getEffectiveStats(state, registry, vg.instanceId).grade : 0;
-        if (def.grade > vgGrade) {
+        const cardStats = getEffectiveStats(state, registry, card.instanceId);
+        if (cardStats.grade > vgGrade) {
           return fail(
-            `Cannot guard with Grade ${def.grade} when your Vanguard is Grade ${vgGrade}.`
+            `Cannot guard with Grade ${cardStats.grade} when your Vanguard is Grade ${vgGrade}.`
           );
         }
-        if (def.grade === 3 && def.baseShield === 0 && !def.tags?.includes('SENTINEL')) {
+        if (cardStats.grade === 3 && cardStats.shield === 0 && !def.tags?.includes('SENTINEL')) {
           return fail('Grade 3 units cannot be called to the Guardian Circle.');
         }
         defender.hand.splice(idx, 1);
@@ -2628,10 +2746,11 @@ export function applyInput(
       const currentVg = getVanguard(state, state.activePlayer);
       if (!currentVg) return fail('No current Vanguard.');
       const currentGrade = getEffectiveStats(state, registry, currentVg.instanceId).grade;
+      const newGrade = getEffectiveStats(state, registry, newCard.instanceId).grade;
 
-      if (newDef.grade !== currentGrade && newDef.grade !== currentGrade + 1) {
+      if (newGrade !== currentGrade && newGrade !== currentGrade + 1) {
         return fail(
-          `Cannot ride Grade ${newDef.grade} over Grade ${currentGrade} (must be same grade or +1).`
+          `Cannot ride Grade ${newGrade} over Grade ${currentGrade} (must be same grade or +1).`
         );
       }
 
@@ -2682,9 +2801,10 @@ export function applyInput(
       const vg = getVanguard(state, state.activePlayer);
       if (!vg) return fail('No Vanguard.');
       const vgGrade = getEffectiveStats(state, registry, vg.instanceId).grade;
+      const cardGrade = getEffectiveStats(state, registry, card.instanceId).grade;
 
-      if (def.grade > vgGrade) {
-        return fail(`Cannot call Grade ${def.grade} when your Vanguard is Grade ${vgGrade}.`);
+      if (cardGrade > vgGrade) {
+        return fail(`Cannot call Grade ${cardGrade} when your Vanguard is Grade ${vgGrade}.`);
       }
 
       const circle: RearguardCircleId = input.circleId;
