@@ -2940,22 +2940,104 @@ export class MinimalVanguardApp {
     if (this.isPresentingReveal) {
       // Wait cleanly while the current reveal/animation finishes before showing ANY prompt or Game Over modal
     } else if (this.state.phase === 'GAME_OVER') {
+      const viewing = this.getViewingPlayer();
+      const opp = opponentOf(viewing);
+      const viewingPlayer = this.state.players[viewing];
+      const oppPlayer = this.state.players[opp];
       const winnerName = this.state.winner ? this.state.players[this.state.winner].name : '';
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop';
-      backdrop.addEventListener('pointerdown', (e) => e.stopPropagation());
-      backdrop.addEventListener('click', (e) => e.stopPropagation());
-      this.hudLayer.appendChild(backdrop);
+      const isVictory = this.vsBot ? this.state.winner === viewing : true;
+      const verdictTitle = this.vsBot
+        ? isVictory
+          ? 'VICTORY'
+          : 'DEFEAT'
+        : `${winnerName} WINS`;
 
-      const modal = document.createElement('div');
-      modal.className = 'picker-modal';
-      modal.innerHTML = `
-        <div class="picker-title">${winnerName} Wins!</div>
-        <div class="picker-sub">${this.state.winReason ?? ''}</div>
+      const aceOwnerId = this.state.winner ?? viewing;
+      const aceCardId =
+        this.state.players[aceOwnerId].circles.VC ?? viewingPlayer.circles.VC ?? null;
+      const aceInst = aceCardId ? this.state.cards[aceCardId] : null;
+      const aceDef = aceInst ? getCardDef(CARD_REGISTRY, aceInst) : null;
+      const aceStats = aceCardId ? getEffectiveStats(this.state, CARD_REGISTRY, aceCardId) : null;
+
+      const buildDamagePips = (count: number, tone: 'cyan' | 'crimson'): string => {
+        let html = '';
+        for (let i = 0; i < 6; i++) {
+          html += `<span class="gameover-pip${i < count ? ` is-filled is-${tone}` : ''}"></span>`;
+        }
+        return html;
+      };
+
+      const yourDmg = viewingPlayer.damage.length;
+      const oppDmg = oppPlayer.damage.length;
+      const yourLabel = this.vsBot ? 'YOU' : viewingPlayer.name;
+      const oppLabel = this.vsBot ? 'BOT' : oppPlayer.name;
+
+      const overlay = document.createElement('div');
+      overlay.className = `gameover-overlay ${isVictory ? 'is-victory' : 'is-defeat'}`;
+      overlay.addEventListener('pointerdown', (e) => e.stopPropagation());
+      overlay.addEventListener('click', (e) => e.stopPropagation());
+
+      const stage = document.createElement('div');
+      stage.className = 'gameover-stage';
+
+      // Left / Top: Hero Ace Vanguard Card with Vanguard Magic Circle Rune behind it (no outer card border)
+      if (aceDef && aceStats) {
+        const cardWrap = document.createElement('div');
+        cardWrap.className = 'gameover-card-wrap';
+        cardWrap.innerHTML = `
+          <div class="gameover-rune-aura" aria-hidden="true"></div>
+          <img class="gameover-rune-img" src="mat/vc_circle_rune.png" alt="" aria-hidden="true" />
+        `;
+        const cardFrame = document.createElement('div');
+        cardFrame.className = 'gameover-card-frame';
+        const cardCanvas = createCardFaceCanvas(aceDef, aceStats.power, aceStats.critical);
+        cardCanvas.classList.add('gameover-card-canvas');
+        cardFrame.appendChild(cardCanvas);
+        cardWrap.appendChild(cardFrame);
+        stage.appendChild(cardWrap);
+      }
+
+      // Right / Bottom: Verdict, Mirrored VS Damage Board, Neutral White Actions
+      const details = document.createElement('div');
+      details.className = 'gameover-details';
+      details.innerHTML = `
+        <div class="gameover-header">
+          <div class="gameover-verdict">${verdictTitle}</div>
+        </div>
+        <div class="gameover-scoreboard">
+          <div class="gameover-score-side is-you">
+            <div class="gameover-score-top">
+              <span class="gameover-player-label is-you">${yourLabel}</span>
+              <span class="gameover-score-num is-you">${yourDmg}</span>
+            </div>
+            <div class="gameover-pips">${buildDamagePips(yourDmg, 'cyan')}</div>
+          </div>
+          <div class="gameover-score-divider" aria-hidden="true">
+            <span class="gameover-score-divider-tag">DMG</span>
+          </div>
+          <div class="gameover-score-side is-opp">
+            <div class="gameover-score-top">
+              <span class="gameover-score-num is-opp">${oppDmg}</span>
+              <span class="gameover-player-label is-opp">${oppLabel}</span>
+            </div>
+            <div class="gameover-pips is-reversed">${buildDamagePips(oppDmg, 'crimson')}</div>
+          </div>
+        </div>
       `;
-      modal.appendChild(this.makeBtn('Play Again', 'gold', () => this.newGame()));
-      modal.appendChild(this.makeBtn('Exit', 'cyan', () => this.exitToMainMenu()));
-      this.hudLayer.appendChild(modal);
+
+      const actions = document.createElement('div');
+      actions.className = 'gameover-actions';
+      const playAgainBtn = this.makeBtn('Play Again', 'ghost', () => this.newGame());
+      playAgainBtn.classList.add('gameover-btn', 'is-primary');
+      const exitBtn = this.makeBtn('Exit', 'ghost', () => this.exitToMainMenu());
+      exitBtn.classList.add('gameover-btn');
+      actions.appendChild(playAgainBtn);
+      actions.appendChild(exitBtn);
+      details.appendChild(actions);
+
+      stage.appendChild(details);
+      overlay.appendChild(stage);
+      this.hudLayer.appendChild(overlay);
     } else if (this.isBotTurn()) {
       // Keep human action controls hidden while the opponent acts (no status prompt banner)
     } else if (this.isPresentingReveal) {

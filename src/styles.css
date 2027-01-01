@@ -9637,3 +9637,475 @@ body {
     font-size: 12px;
   }
 }
+
+/* ==========================================
+   GAME OVER — ACE VANGUARD SHOWCASE
+   ========================================== */
+@keyframes gameoverFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gameoverCardIn {
+  0% {
+    opacity: 0;
+    transform: perspective(760px) rotateY(26deg) translateX(-24px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(760px) rotateY(9deg) rotateX(2deg) translateX(0) scale(1);
+  }
+}
+
+@keyframes gameoverCardFloat {
+  0%,
+  100% {
+    transform: perspective(760px) rotateY(9deg) rotateX(2deg) translateY(0);
+  }
+  50% {
+    transform: perspective(760px) rotateY(11deg) rotateX(1deg) translateY(-6px);
+  }
+}
+
+@keyframes gameoverSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gameoverSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gameoverShimmer {
+  0% {
+    transform: translateX(-150%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+.gameover-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  backdrop-filter: blur(5px);
+  animation: gameoverFadeIn 320ms ease-out both;
+}
+
+.gameover-overlay.is-victory {
+  background: radial-gradient(
+    circle at 32% 50%,
+    rgba(245, 185, 66, 0.2),
+    rgba(5, 8, 17, 0.92) 68%
+  );
+}
+
+.gameover-overlay.is-defeat {
+  background: radial-gradient(
+    circle at 32% 50%,
+    rgba(239, 68, 68, 0.2),
+    rgba(5, 8, 17, 0.93) 68%
+  );
+}
+
+.gameover-stage {
+  position: relative;
+  width: min(100%, 720px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+}
+
+.gameover-card-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(165px, 24vw, 220px);
+  aspect-ratio: 400 / 580;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gameover-rune-aura {
+  position: absolute;
+  width: 155%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gameover-overlay.is-victory .gameover-rune-aura {
+  background: radial-gradient(circle, rgba(245, 185, 66, 0.28) 0%, rgba(56, 189, 248, 0.08) 48%, transparent 72%);
+}
+
+.gameover-overlay.is-defeat .gameover-rune-aura {
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.28) 0%, rgba(185, 28, 28, 0.08) 48%, transparent 72%);
+}
+
+.gameover-rune-img {
+  position: absolute;
+  width: 170%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.44;
+  animation: gameoverSpin 28s linear infinite;
+}
+
+.gameover-overlay.is-victory .gameover-rune-img {
+  filter: sepia(1) saturate(3.2) hue-rotate(-10deg) brightness(1.05) drop-shadow(0 0 14px rgba(245, 185, 66, 0.45));
+}
+
+.gameover-overlay.is-defeat .gameover-rune-img {
+  filter: sepia(1) saturate(4.2) hue-rotate(-52deg) brightness(0.95) drop-shadow(0 0 14px rgba(239, 68, 68, 0.45));
+}
+
+.gameover-card-frame {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  animation:
+    gameoverCardIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    gameoverCardFloat 4.6s ease-in-out 520ms infinite;
+}
+
+.gameover-card-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gameover-overlay.is-victory .gameover-card-canvas {
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.78))
+    drop-shadow(0 0 18px rgba(245, 185, 66, 0.32));
+}
+
+.gameover-overlay.is-defeat .gameover-card-canvas {
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.82))
+    drop-shadow(0 0 18px rgba(239, 68, 68, 0.3));
+}
+
+.gameover-details {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: gameoverSlideUp 420ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.gameover-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gameover-verdict {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 5.4vw, 58px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.02;
+  color: #ffffff;
+}
+
+.gameover-overlay.is-victory .gameover-verdict {
+  background: linear-gradient(180deg, #ffffff 18%, #fde047 68%, #f5b942 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 24px rgba(245, 185, 66, 0.45));
+}
+
+.gameover-overlay.is-defeat .gameover-verdict {
+  background: linear-gradient(180deg, #ffffff 18%, #fca5a5 68%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 24px rgba(239, 68, 68, 0.5));
+}
+
+/* Mirrored Split VS Damage Scoreboard */
+.gameover-scoreboard {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.08) 0%,
+    rgba(10, 18, 36, 0.62) 50%,
+    rgba(244, 63, 94, 0.08) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.gameover-score-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gameover-score-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gameover-player-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gameover-player-label.is-you {
+  color: #7dd3fc;
+}
+
+.gameover-player-label.is-opp {
+  color: #fda4af;
+}
+
+.gameover-score-num {
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  color: #f8fafc;
+}
+
+.gameover-score-num.is-you {
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+}
+
+.gameover-score-num.is-opp {
+  text-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
+}
+
+.gameover-score-divider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.gameover-score-divider::before,
+.gameover-score-divider::after {
+  content: '';
+  width: 1px;
+  height: 12px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+}
+
+.gameover-score-divider-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(226, 232, 240, 0.62);
+}
+
+.gameover-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gameover-pips.is-reversed {
+  flex-direction: row-reverse;
+}
+
+.gameover-pip {
+  flex: 1 1 0;
+  height: 7px;
+  transform: skewX(-18deg);
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.gameover-pip.is-filled.is-cyan {
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+  border-color: #e0f2fe;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+}
+
+.gameover-pip.is-filled.is-crimson {
+  background: linear-gradient(180deg, #fecdd3 0%, #f43f5e 100%);
+  border-color: #ffe4e6;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.65);
+}
+
+/* Neutral White Cut-Corner Buttons */
+.gameover-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  padding-top: 4px;
+  animation: gameoverSlideUp 420ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+}
+
+.gameover-actions .vg-btn.gameover-btn {
+  --btn-outline: rgba(241, 245, 249, 0.85);
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  height: 46px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.gameover-actions .vg-btn.gameover-btn.is-primary {
+  --btn-outline: rgba(255, 255, 255, 0.96);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.gameover-actions .vg-btn.gameover-btn:hover,
+.gameover-actions .vg-btn.gameover-btn:active {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.mobile-portrait .gameover-overlay.is-victory {
+  background: radial-gradient(
+    circle at 50% 24%,
+    rgba(245, 185, 66, 0.2),
+    rgba(5, 8, 17, 0.93) 68%
+  );
+}
+
+.mobile-portrait .gameover-overlay.is-defeat {
+  background: radial-gradient(
+    circle at 50% 24%,
+    rgba(239, 68, 68, 0.2),
+    rgba(5, 8, 17, 0.94) 68%
+  );
+}
+
+.mobile-portrait .gameover-stage {
+  flex-direction: column;
+  text-align: center;
+  gap: 20px;
+  max-width: 340px;
+}
+
+.mobile-portrait .gameover-card-wrap {
+  width: clamp(136px, 38vw, 172px);
+}
+
+.mobile-portrait .gameover-details {
+  width: 100%;
+  gap: 16px;
+}
+
+.mobile-portrait .gameover-verdict {
+  font-size: 38px;
+}
+
+.mobile-portrait .gameover-actions {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-portrait .gameover-actions .vg-btn.gameover-btn {
+  flex: none;
+  width: 100%;
+  height: 46px;
+}
+
+@media (max-width: 680px) {
+  .gameover-overlay.is-victory {
+    background: radial-gradient(
+      circle at 50% 24%,
+      rgba(245, 185, 66, 0.2),
+      rgba(5, 8, 17, 0.93) 68%
+    );
+  }
+
+  .gameover-overlay.is-defeat {
+    background: radial-gradient(
+      circle at 50% 24%,
+      rgba(239, 68, 68, 0.2),
+      rgba(5, 8, 17, 0.94) 68%
+    );
+  }
+
+  .gameover-stage {
+    flex-direction: column;
+    text-align: center;
+    gap: 20px;
+    max-width: 360px;
+  }
+
+  .gameover-card-wrap {
+    width: clamp(136px, 36vw, 172px);
+  }
+
+  .gameover-details {
+    width: 100%;
+    gap: 16px;
+  }
+
+  .gameover-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .gameover-actions .vg-btn.gameover-btn {
+    flex: none;
+    width: 100%;
+    height: 46px;
+  }
+}
