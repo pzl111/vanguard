@@ -6,6 +6,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { DeckBuilderOverlay } from './deckBuilder.ts';
+import { fitButtonsIn } from './fitButtons.ts';
 import {
   applyInput,
   canActivateAct,
@@ -3644,6 +3645,8 @@ export class MinimalVanguardApp {
     const hasMobileActions = mobilePortrait && dock.childElementCount > 0;
     this.shellEl?.classList.toggle('has-mobile-actions', hasMobileActions);
     this.hudLayer.append(topCenter, dock);
+
+    fitButtonsIn(this.hudLayer);
 
     if (mobilePortrait) {
       this.renderMobilePortraitHand(viewing, hasMobileActions);

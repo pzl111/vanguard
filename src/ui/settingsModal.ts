@@ -1,3 +1,4 @@
+import { fitButtonsIn } from './fitButtons.ts';
 import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
 import {
   getMusicVolume,
@@ -248,4 +249,5 @@ export function openAudioSettingsModal(container: HTMLElement = document.body): 
   backdrop.appendChild(modal);
   container.appendChild(backdrop);
   activeBackdrop = backdrop;
+  fitButtonsIn(modal);
 }

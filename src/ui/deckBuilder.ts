@@ -7,6 +7,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
+import { fitButtonsIn } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
 
@@ -292,6 +293,10 @@ export class DeckBuilderOverlay {
       this.renderPresetPicker(this.view.playerId, this.view.selectedClan);
     } else {
       this.renderEditor(this.view.playerId);
+    }
+    fitButtonsIn(this.el);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => fitButtonsIn(this.el));
     }
   }
 

@@ -1,0 +1,83 @@
+/**
+ * Auto-fits UI button labels so they stay large when space allows and scale down
+ * (or cleanly wrap as a last resort) instead of truncating with an ellipsis.
+ */
+
+const BUTTON_GROUP_SPECS: Array<{ container: string; button: string; minSize?: number }> = [
+  { container: '.action-dock', button: '.vg-btn', minSize: 11 },
+  { container: '.ability-cutin-actions', button: '.vg-btn', minSize: 11 },
+  { container: '.picker-footer', button: '.vg-btn', minSize: 11 },
+  { container: '.modal-actions', button: '.vg-btn', minSize: 11 },
+  { container: '.vg-settings-footer', button: '.vg-btn', minSize: 11 },
+  { container: '.field-card-menu', button: '.field-menu-btn', minSize: 10.5 },
+  { container: '.mobile-drawer', button: '.mobile-drawer-btn', minSize: 11 },
+  { container: '.db-lobby-player-actions', button: '.db-btn', minSize: 10 },
+  { container: '.db-lobby-right-btns', button: '.db-btn', minSize: 10.5 },
+  { container: '.db-lobby-footer', button: '.db-btn', minSize: 10.5 },
+  { container: '.db-header', button: '.db-btn', minSize: 10.5 },
+];
+
+const STANDALONE_BUTTON_SELECTOR =
+  '.vg-btn, .db-btn, .field-menu-btn, .mobile-drawer-btn, .vg-setting-action-btn';
+
+function fitButtonGroup(buttons: HTMLButtonElement[], minUniformSize = 10.5): void {
+  const visible = buttons.filter((b) => b.clientWidth > 0);
+  if (visible.length === 0) return;
+
+  // Reset prior inline adjustments so we always start from the CSS base size
+  for (const b of visible) {
+    b.classList.remove('is-wrapped');
+    b.style.fontSize = '';
+    b.style.letterSpacing = '';
+  }
+
+  const baseSize = parseFloat(getComputedStyle(visible[0]).fontSize) || 15;
+  let size = baseSize;
+
+  // Step down uniformly across sibling buttons only while at least one overflows
+  while (size > minUniformSize && visible.some((b) => b.scrollWidth > b.clientWidth + 1)) {
+    size = Math.max(minUniformSize, size - 0.5);
+    for (const b of visible) {
+      b.style.fontSize = `${size}px`;
+      if (size <= 12.5) {
+        b.style.letterSpacing = '0.015em';
+      } else if (size <= 15) {
+        b.style.letterSpacing = '0.03em';
+      }
+    }
+  }
+
+  // Fallback: if an unusually long label still overflows at minUniformSize, wrap cleanly to 2 lines
+  for (const b of visible) {
+    if (b.scrollWidth > b.clientWidth + 1) {
+      b.classList.add('is-wrapped');
+      b.style.fontSize = `${minUniformSize}px`;
+      b.style.letterSpacing = '0.015em';
+    }
+  }
+}
+
+export function fitButtonsIn(root: ParentNode | null | undefined): void {
+  if (!root) return;
+  const handled = new Set<HTMLButtonElement>();
+
+  for (const spec of BUTTON_GROUP_SPECS) {
+    const containers = root.querySelectorAll<HTMLElement>(spec.container);
+    for (const container of containers) {
+      const btns = Array.from(container.querySelectorAll<HTMLButtonElement>(spec.button)).filter(
+        (b) => !handled.has(b)
+      );
+      if (btns.length === 0) continue;
+      fitButtonGroup(btns, spec.minSize ?? 10.5);
+      for (const b of btns) handled.add(b);
+    }
+  }
+
+  // Fit any remaining standalone UI buttons individually
+  const standalone = root.querySelectorAll<HTMLButtonElement>(STANDALONE_BUTTON_SELECTOR);
+  for (const btn of standalone) {
+    if (handled.has(btn)) continue;
+    fitButtonGroup([btn], 10.5);
+    handled.add(btn);
+  }
+}
