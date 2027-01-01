@@ -9,6 +9,23 @@ const holoTextureCache = new Map<string, THREE.Texture>();
 const imageCache = new Map<string, HTMLImageElement>();
 const imageLoading = new Map<string, (() => void)[]>();
 let cachedCardBack: THREE.CanvasTexture | null = null;
+let textureRevision = 0;
+
+/**
+ * Incremented whenever any async image/font finishes loading and repaints a 3D texture,
+ * so the 3D scene knows to re-render dirty layers.
+ */
+export function bumpTextureRevision(): void {
+  textureRevision++;
+}
+
+export function getTextureRevision(): number {
+  return textureRevision;
+}
+
+export function getCachedCardImage(url: string): HTMLImageElement | undefined {
+  return imageCache.get(url);
+}
 
 /**
  * Registers an already-loaded HTMLImageElement into the 3D card texture image cache
@@ -134,7 +151,10 @@ export function getCardBackTexture(maxAnisotropy = 16): THREE.CanvasTexture {
   const backUrl = 'cards/card_back.webp';
   const loaded = loadArtImage(backUrl, () => {
     paintCardBack(canvas, imageCache.get(backUrl) ?? null);
-    if (cachedCardBack) cachedCardBack.needsUpdate = true;
+    if (cachedCardBack) {
+      cachedCardBack.needsUpdate = true;
+      bumpTextureRevision();
+    }
   });
   paintCardBack(canvas, loaded);
   cachedCardBack.needsUpdate = true;
@@ -715,6 +735,7 @@ export function getCardFrontTexture(
     const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
     paintCardFront(canvas, def, effectivePower, effectiveCritical, loadedArt, mode, gatherIcons());
     tex.needsUpdate = true;
+    bumpTextureRevision();
   };
 
   const cachedImg = def.imageUrl ? loadArtImage(def.imageUrl, repaint) : null;
@@ -943,6 +964,7 @@ export function getPowerBadgeTexture(
     }
 
     tex.needsUpdate = true;
+    bumpTextureRevision();
   };
 
   loadArtImage(CRIT_SYMBOL_URL, paint);
@@ -1001,6 +1023,7 @@ export function getGradeBadgeTexture(
       drawGoldBevelGradeHex(ctx, cw / 2, ch / 2, 68, grade);
     }
     tex.needsUpdate = true;
+    bumpTextureRevision();
   };
 
   loadArtImage(url, paint);
@@ -1090,6 +1113,7 @@ export function getPowerGainTexture(
 
     ctx.restore();
     tex.needsUpdate = true;
+    bumpTextureRevision();
   };
 
   loadArtImage(POWER_SYMBOL_URL, paint);

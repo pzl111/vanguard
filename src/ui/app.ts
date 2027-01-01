@@ -225,6 +225,7 @@ export class MinimalVanguardApp {
     }
     this.closeDeckBuilder();
     this.isDeckSetupOpen = true;
+    this.scene3d?.setPaused(true);
     this.deckBuilder = new DeckBuilderOverlay({
       p1Deck: this.p1Deck,
       p2Deck: this.p2Deck,
@@ -262,6 +263,7 @@ export class MinimalVanguardApp {
 
   private closeDeckBuilder(): void {
     this.isDeckSetupOpen = false;
+    this.scene3d?.setPaused(false);
     stopLobbyMusic();
     if (this.deckBuilder) {
       this.deckBuilder.getElement().remove();

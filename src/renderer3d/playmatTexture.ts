@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CircleId } from '../engine/types.ts';
+import { bumpTextureRevision, getCachedCardImage } from './cardTexture.ts';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -230,19 +231,38 @@ export function getPlaymatTexture(maxAnisotropy = 16): THREE.CanvasTexture {
   cachedPlaymat.generateMipmaps = true;
 
   const loaded: Partial<Record<MatPartKey, HTMLImageElement>> = {};
-  paintPlaymat(canvas, loaded);
-  cachedPlaymat.needsUpdate = true;
+  let repaintScheduled = false;
+  const scheduleRepaint = () => {
+    if (repaintScheduled) return;
+    repaintScheduled = true;
+    queueMicrotask(() => {
+      repaintScheduled = false;
+      paintPlaymat(canvas, loaded);
+      if (cachedPlaymat) {
+        cachedPlaymat.needsUpdate = true;
+        bumpTextureRevision();
+      }
+    });
+  };
 
   for (const [key, url] of Object.entries(MAT_PARTS) as [MatPartKey, string][]) {
+    const existing = getCachedCardImage(url);
+    if (existing) {
+      loaded[key] = existing;
+      continue;
+    }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       loaded[key] = img;
-      paintPlaymat(canvas, loaded);
-      if (cachedPlaymat) cachedPlaymat.needsUpdate = true;
+      scheduleRepaint();
     };
     img.src = url;
   }
+
+  paintPlaymat(canvas, loaded);
+  cachedPlaymat.needsUpdate = true;
+  bumpTextureRevision();
 
   return cachedPlaymat;
 }

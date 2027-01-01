@@ -12,6 +12,7 @@ import {
   getHologramCutoutTexture,
   getPowerBadgeTexture,
   getPowerGainTexture,
+  getTextureRevision,
   PowerBadgeBattleInfo,
   TRIGGER_ICON_URLS,
 } from './cardTexture.ts';
@@ -300,6 +301,23 @@ export class Vanguard3DScene {
   private hasAnnouncedReady = false;
   private lastFrameTime = performance.now();
   private resizeObserver: ResizeObserver;
+  private paused = false;
+  private boardDirty = true;
+  private handOverlayDirty = true;
+  private hexOverlayDirty = true;
+  private shadowMapDirty = true;
+  private badgesDirty = true;
+  private lastTextureRevision = -1;
+  private lastHoverMoveTime = 0;
+  private scratchVisibleMeshes: THREE.Mesh[] = [];
+  private _tmpDesiredCamPos = new THREE.Vector3();
+  private _tmpDesiredCamLook = new THREE.Vector3();
+  private _tmpWorldVec = new THREE.Vector3();
+  private _tmpLocalCam = new THREE.Vector3();
+  private _tmpPwrAnchor = new THREE.Vector3();
+  private _tmpGrdAnchor = new THREE.Vector3();
+  private _tmpRay = new THREE.Vector3();
+  private _tmpSavedCamPos = new THREE.Vector3();
 
   constructor(container: HTMLElement, callbacks: Scene3DCallbacks) {
     this.container = container;
@@ -322,6 +340,8 @@ export class Vanguard3DScene {
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     container.appendChild(this.renderer.domElement);
 
     this.raycaster.layers.enableAll();
@@ -369,8 +389,54 @@ export class Vanguard3DScene {
     this.resizeObserver.observe(container);
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', this.onFullscreenChange);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     this.animate();
+  }
+
+  private markSceneDirty(includeShadow = true): void {
+    this.boardDirty = true;
+    this.handOverlayDirty = true;
+    this.hexOverlayDirty = true;
+    this.badgesDirty = true;
+    if (includeShadow) {
+      this.shadowMapDirty = true;
+    }
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      if (this.hasAnnouncedReady && this.rafId !== 0) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+    } else {
+      this.resumeLoopIfNeeded();
+    }
+  }
+
+  private onVisibilityChange = (): void => {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) {
+      if (this.hasAnnouncedReady && this.rafId !== 0) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+    } else {
+      this.resumeLoopIfNeeded();
+    }
+  };
+
+  private resumeLoopIfNeeded(): void {
+    if (this.paused) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.markSceneDirty(true);
+    if (this.rafId === 0) {
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame(this.animate);
+    }
   }
 
   private setupLighting(): void {
@@ -668,6 +734,7 @@ export class Vanguard3DScene {
   }
 
   public playEventEffects(events: GameEvent[], state: GameState): void {
+    this.markSceneDirty(true);
     const viewing: PlayerId =
       this.fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
 
@@ -1288,6 +1355,7 @@ export class Vanguard3DScene {
     selection: Scene3DSelection,
     fixedPerspective: PlayerId | null = null
   ): void {
+    this.markSceneDirty(true);
     this.latestState = state;
     this.latestRegistry = registry;
     this.latestSelection = selection;
@@ -2805,6 +2873,12 @@ export class Vanguard3DScene {
         this.clearLongPress();
       }
     }
+    // Touch pointers have no hover state — skip expensive raycasting on touch drag
+    if (ev.pointerType === 'touch') return;
+    const now = performance.now();
+    if (now - this.lastHoverMoveTime < 24) return;
+    this.lastHoverMoveTime = now;
+
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
@@ -2816,7 +2890,11 @@ export class Vanguard3DScene {
     const handIds = new Set(this.latestState.players[viewing].hand);
 
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const meshes = [...this.cardEntries.values()].filter((e) => e.mesh.visible).map((e) => e.mesh);
+    const meshes = this.scratchVisibleMeshes;
+    meshes.length = 0;
+    for (const e of this.cardEntries.values()) {
+      if (e.mesh.visible) meshes.push(e.mesh);
+    }
     const hits = this.raycaster.intersectObjects(meshes, false);
     const hitHand = hits.find((h) => handIds.has(h.object.userData.instanceId));
     const nextHovered = hitHand ? (hitHand.object.userData.instanceId as string) : null;
@@ -3010,6 +3088,7 @@ export class Vanguard3DScene {
     if (w <= 0 || h <= 0) return;
     this.applyCameraTransform();
     this.renderer.setSize(w, h);
+    this.markSceneDirty(true);
     if (this.latestState) {
       this.syncState(
         this.latestState,
@@ -3027,7 +3106,9 @@ export class Vanguard3DScene {
   }
 
   public setCameraPan(mode: CameraPanMode): void {
+    if (this.cameraPan === mode) return;
     this.cameraPan = mode;
+    this.markSceneDirty(false);
   }
 
   public setPortraitSafeInsets(insets: PortraitSafeInsets | null, immediate = false): void {
@@ -3043,6 +3124,7 @@ export class Vanguard3DScene {
     if (unchanged) return;
     this.portraitSafeInsets = insets ? { ...insets } : null;
     this.applyCameraTransform(immediate);
+    this.markSceneDirty(false);
   }
 
   private applyCameraTransform(snapCamera = true): void {
@@ -3114,11 +3196,27 @@ export class Vanguard3DScene {
   }
 
   private animate = (): void => {
+    if (
+      this.hasAnnouncedReady &&
+      (this.paused || (typeof document !== 'undefined' && document.hidden))
+    ) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.animate);
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
     this.elapsedClock += dt;
+
+    // Pick up any async texture/font repaints so cached layers refresh immediately
+    const texRev = getTextureRevision();
+    if (texRev !== this.lastTextureRevision) {
+      this.lastTextureRevision = texRev;
+      this.boardDirty = true;
+      this.handOverlayDirty = true;
+      this.hexOverlayDirty = true;
+    }
 
     // Smooth camera pan to Damage Zone during Heal Trigger selection (and back when done)
     const camLerp = 1 - Math.exp(-dt * 8.5);
@@ -3127,14 +3225,14 @@ export class Vanguard3DScene {
     if (this.focusDamageZone) {
       this.matGroup.updateMatrixWorld();
       const midZ = 0.72 + (Math.max(1, this.focusDamageCount) - 1) * 0.36;
-      const dmgWorld = this.matGroup.localToWorld(new THREE.Vector3(-3.85, 0.08, midZ));
+      const dmgWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(-3.85, 0.08, midZ));
       const isPort = this.isPortraitViewport();
-      desiredCamLook = new THREE.Vector3(
+      desiredCamLook = this._tmpDesiredCamLook.set(
         dmgWorld.x + (isPort ? 0.2 : 0.45),
         dmgWorld.y,
         dmgWorld.z
       );
-      desiredCamPos = new THREE.Vector3(
+      desiredCamPos = this._tmpDesiredCamPos.set(
         dmgWorld.x + (isPort ? 0.35 : 0.85),
         dmgWorld.y + (isPort ? 8.6 : 6.4),
         dmgWorld.z + (isPort ? 2.8 : 3.0)
@@ -3143,13 +3241,13 @@ export class Vanguard3DScene {
       // Pan camera to the left side (Damage Zone & Opponent Deck/Drop)
       this.matGroup.updateMatrixWorld();
       const isPort = this.isPortraitViewport();
-      const leftWorld = this.matGroup.localToWorld(new THREE.Vector3(-3.65, 0.08, 1.55));
-      desiredCamLook = new THREE.Vector3(
+      const leftWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(-3.65, 0.08, 1.55));
+      desiredCamLook = this._tmpDesiredCamLook.set(
         leftWorld.x + (isPort ? 0.25 : 0.55),
         leftWorld.y,
         leftWorld.z
       );
-      desiredCamPos = new THREE.Vector3(
+      desiredCamPos = this._tmpDesiredCamPos.set(
         leftWorld.x + (isPort ? 0.4 : 0.85),
         leftWorld.y + (isPort ? 8.8 : 6.8),
         leftWorld.z + (isPort ? 3.1 : 3.3)
@@ -3158,13 +3256,13 @@ export class Vanguard3DScene {
       // Pan camera to the right side (Deck & Drop Zone & Opponent Damage Zone)
       this.matGroup.updateMatrixWorld();
       const isPort = this.isPortraitViewport();
-      const rightWorld = this.matGroup.localToWorld(new THREE.Vector3(3.65, 0.08, 1.75));
-      desiredCamLook = new THREE.Vector3(
+      const rightWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(3.65, 0.08, 1.75));
+      desiredCamLook = this._tmpDesiredCamLook.set(
         rightWorld.x - (isPort ? 0.25 : 0.55),
         rightWorld.y,
         rightWorld.z
       );
-      desiredCamPos = new THREE.Vector3(
+      desiredCamPos = this._tmpDesiredCamPos.set(
         rightWorld.x - (isPort ? 0.4 : 0.85),
         rightWorld.y + (isPort ? 8.8 : 6.8),
         rightWorld.z + (isPort ? 3.1 : 3.3)
@@ -3188,11 +3286,24 @@ export class Vanguard3DScene {
     }
     if (camChanged) {
       this.updateGuardianCircleCssVar();
+      this.boardDirty = true;
+      this.handOverlayDirty = true;
+      this.hexOverlayDirty = true;
+      this.badgesDirty = true;
     }
 
+    // Compute camera position in matGroup local space ONCE per frame (instead of per card)
+    this.matGroup.updateMatrixWorld();
+    const localCam = this.matGroup.worldToLocal(this._tmpLocalCam.copy(this.camera.position));
+    const needGlobalBadgeRefresh = camChanged || this.badgesDirty;
+
     // Smooth cubic ease-in-out + parabolic arc + multi-stage waypoint queue for every card
+    let anyBoardCardMoved = false;
+    let anyHandCardMoved = false;
     for (const entry of this.cardEntries.values()) {
+      let entryMoved = false;
       if (entry.standUpStartTimeMs !== undefined) {
+        entryMoved = true;
         const elapsedMs = now - entry.standUpStartTimeMs;
         const flipDurMs = 500;
         const landAtMs = 2400;
@@ -3239,17 +3350,20 @@ export class Vanguard3DScene {
           entry.startDelay = Math.max(0, entry.startDelay - dt);
           if (entry.startDelay <= 0 && entry.isTriggerReveal) {
             setObjectLayer(entry.mesh, LAYER_TRIGGER_OVERLAY);
+            this.boardDirty = true;
           }
           continue;
         }
         if (entry.isTriggerReveal && !entry.mesh.layers.isEnabled(LAYER_TRIGGER_OVERLAY)) {
           setObjectLayer(entry.mesh, LAYER_TRIGGER_OVERLAY);
+          this.boardDirty = true;
         }
         if (entry.playMoveSoundOnStart) {
           entry.playMoveSoundOnStart = false;
           this.callbacks.onCardMove?.();
         }
         if (entry.animElapsed < entry.animDuration) {
+          entryMoved = true;
           entry.animElapsed = Math.min(entry.animDuration, entry.animElapsed + dt);
           const t = entry.animElapsed / entry.animDuration;
           const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -3293,14 +3407,20 @@ export class Vanguard3DScene {
               }
               if (entry.isTriggerReveal) {
                 entry.isTriggerReveal = false;
-                setObjectLayer(
-                  entry.mesh,
-                  entry.lastZone === 'HAND' ? LAYER_HAND_OVERLAY : LAYER_BOARD
-                );
+                const destLayer =
+                  entry.lastZone === 'HAND' ? LAYER_HAND_OVERLAY : LAYER_BOARD;
+                setObjectLayer(entry.mesh, destLayer);
+                if (destLayer === LAYER_HAND_OVERLAY) {
+                  anyHandCardMoved = true;
+                } else {
+                  anyBoardCardMoved = true;
+                }
               }
               if (entry.hideAfterAnim) {
                 entry.hideAfterAnim = false;
                 entry.mesh.visible = false;
+                anyBoardCardMoved = true;
+                anyHandCardMoved = true;
                 const arrivedId = entry.mesh.userData.instanceId as string | undefined;
                 if (arrivedId) {
                   this.callbacks.onDriveCardArrived?.(arrivedId);
@@ -3311,13 +3431,25 @@ export class Vanguard3DScene {
         }
       }
 
+      if (entryMoved) {
+        if (entry.mesh.layers.isEnabled(LAYER_HAND_OVERLAY)) {
+          anyHandCardMoved = true;
+        } else {
+          anyBoardCardMoved = true;
+        }
+      }
+
       // Position upright camera-facing Grade & Power sprites anchored directly to the card's frame
       // Pulling along the camera ray gives ZERO perspective parallax at every board position (near & far)!
-      if (entry.showBadges && !entry.hideBadgesUntilLand) {
+      if (
+        entry.showBadges &&
+        !entry.hideBadgesUntilLand &&
+        (entryMoved || needGlobalBadgeRefresh)
+      ) {
         const p = entry.mesh.position;
         const s = entry.mesh.scale.x;
-        const pwrAnchor = new THREE.Vector3();
-        const grdAnchor = new THREE.Vector3();
+        const pwrAnchor = this._tmpPwrAnchor;
+        const grdAnchor = this._tmpGrdAnchor;
 
         if (entry.isRested) {
           // Rotated card footprint: CARD_HEIGHT wide (X) x CARD_WIDTH tall (Z)
@@ -3339,12 +3471,10 @@ export class Vanguard3DScene {
           grdAnchor.set(p.x - CARD_WIDTH * 0.4 * s, p.y + 0.02, p.z - topEdgeZ);
         }
 
-        this.matGroup.updateMatrixWorld();
-        const localCam = this.matGroup.worldToLocal(this.camera.position.clone());
-        const pwrRay = localCam.clone().sub(pwrAnchor).normalize();
+        const pwrRay = this._tmpRay.copy(localCam).sub(pwrAnchor).normalize();
         entry.powerSprite.position.copy(pwrAnchor).addScaledVector(pwrRay, 0.22);
 
-        const grdRay = localCam.clone().sub(grdAnchor).normalize();
+        const grdRay = this._tmpRay.copy(localCam).sub(grdAnchor).normalize();
         entry.gradeSprite.position.copy(grdAnchor).addScaledVector(grdRay, 0.28);
 
         // Scale Grade & Power badges directly to the card's 3D scale so every unit on the field
@@ -3369,6 +3499,15 @@ export class Vanguard3DScene {
         entry.gradeSprite.scale.set(grdW, grdW * (160 / 168), 1);
       }
     }
+    this.badgesDirty = false;
+
+    if (anyBoardCardMoved) {
+      this.boardDirty = true;
+      this.shadowMapDirty = true;
+    }
+    if (anyHandCardMoved) {
+      this.handOverlayDirty = true;
+    }
 
     // Animate floating 3D character holograms (smooth materialize, gentle hover bob, spinning base ring)
     for (const [id, holo] of this.holoEntries.entries()) {
@@ -3386,6 +3525,7 @@ export class Vanguard3DScene {
         holo.group.visible = false;
         continue;
       }
+      this.boardDirty = true;
       holo.group.scale.set(holo.currentScale, holo.currentScale, holo.currentScale);
       holo.standee.position.y =
         holo.baseY + Math.sin(this.elapsedClock * 2.2 + holo.phase) * 0.025;
@@ -3405,11 +3545,17 @@ export class Vanguard3DScene {
     for (const entry of this.cardEntries.values()) {
       if (entry.pulseSelectionGlow && entry.selectionGlow.visible) {
         (entry.selectionGlow.material as THREE.MeshBasicMaterial).opacity = actGlowOpacity;
+        if (entry.mesh.layers.isEnabled(LAYER_HAND_OVERLAY)) {
+          this.handOverlayDirty = true;
+        } else {
+          this.boardDirty = true;
+        }
       }
     }
 
     // Expanded & brightened pulsing radial aura on active mat-circle highlights
     if (this.activeGlowRings.size > 0) {
+      this.boardDirty = true;
       const wave = 0.5 - 0.5 * Math.cos(this.elapsedClock * 4.2);
       const runeOpacity = 0.38 + wave * 0.62;
       const auraOpacity = 0.26 + wave * 0.34;
@@ -3426,6 +3572,7 @@ export class Vanguard3DScene {
 
     // Animate 0.8s brisk 6-chevron anime arrow stream & auto-disappear
     if (this.attackArrowGroup && this.attackCurve) {
+      this.boardDirty = true;
       this.attackArrowAge += dt;
       if (this.attackArrowAge >= this.attackArrowDuration) {
         this.clearAttackArrow();
@@ -3476,6 +3623,7 @@ export class Vanguard3DScene {
     const stepBattleHex = (hex: BattleClashHex | null): BattleClashHex | null => {
       if (!hex) return null;
       if (hex.closing) {
+        this.hexOverlayDirty = true;
         hex.closeAge += dt;
         const ct = Math.min(1, hex.closeAge / 0.18);
         if (ct >= 1) {
@@ -3487,6 +3635,9 @@ export class Vanguard3DScene {
         hex.sprite.material.opacity = Math.pow(1 - ct, 1.4);
         return hex;
       }
+
+      const wasAnimating =
+        hex.appearAge < 1 || hex.pulseAge < 1 || hex.rollElapsed < hex.rollDuration;
 
       // Crisp pop-in overshoot (0 -> 1.12 -> 1.0 over 0.18s)
       hex.appearAge = Math.min(1, hex.appearAge + dt / 0.18);
@@ -3526,6 +3677,9 @@ export class Vanguard3DScene {
         hex.texture.needsUpdate = true;
         hex.lastPaintedPower = roundedPower;
         hex.lastPaintedNullified = hex.isNullified;
+        this.hexOverlayDirty = true;
+      } else if (wasAnimating) {
+        this.hexOverlayDirty = true;
       }
       return hex;
     };
@@ -3554,6 +3708,11 @@ export class Vanguard3DScene {
           }
         }
         continue;
+      }
+      if (r.mesh.userData.isPowerGain) {
+        this.hexOverlayDirty = true;
+      } else if (!r.mesh.userData.isTriggerBurst) {
+        this.boardDirty = true;
       }
       r.age += dt;
       const t = Math.min(1, r.age / r.maxAge);
@@ -3689,7 +3848,7 @@ export class Vanguard3DScene {
     }
 
     let didShake = false;
-    const savedCamPos = this.camera.position.clone();
+    const savedCamPos = this._tmpSavedCamPos.copy(this.camera.position);
     if (this.shakeRemaining > 0) {
       this.shakeRemaining = Math.max(0, this.shakeRemaining - dt);
       const progress = 1 - this.shakeRemaining / Math.max(0.001, this.shakeDuration);
@@ -3705,15 +3864,20 @@ export class Vanguard3DScene {
       this.camera.position.x += ox;
       this.camera.position.y += oy;
       didShake = true;
+      this.boardDirty = true;
+      this.handOverlayDirty = true;
+      this.hexOverlayDirty = true;
     }
 
     const srcCanvas = this.renderer.domElement;
+    let renderedAnyOverlay = false;
     const renderOverlay = (
       layer: number,
       canvas: HTMLCanvasElement,
       ctx: CanvasRenderingContext2D | null,
       active: boolean,
-      hadContent: boolean
+      hadContent: boolean,
+      dirty = true
     ): boolean => {
       if (!ctx) return false;
       if (!active) {
@@ -3722,10 +3886,19 @@ export class Vanguard3DScene {
         }
         return false;
       }
-      if (canvas.width !== srcCanvas.width || canvas.height !== srcCanvas.height) {
+      const sizeMismatch =
+        canvas.width !== srcCanvas.width || canvas.height !== srcCanvas.height;
+      if (!dirty && hadContent && !sizeMismatch) {
+        return true;
+      }
+      if (sizeMismatch) {
         canvas.width = srcCanvas.width;
         canvas.height = srcCanvas.height;
       }
+      if (!renderedAnyOverlay) {
+        this.scene.background = null;
+      }
+      renderedAnyOverlay = true;
       this.camera.layers.set(layer);
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.render(this.scene, this.camera);
@@ -3752,35 +3925,47 @@ export class Vanguard3DScene {
       }
     }
 
-    if (hasHexOverlay || hasHandOverlay || hasTriggerOverlay) {
-      this.scene.background = null;
-    }
     this.hexOverlayHasContent = renderOverlay(
       LAYER_HEX_OVERLAY,
       this.hexOverlayCanvas,
       this.hexOverlayCtx,
       hasHexOverlay,
-      this.hexOverlayHasContent
+      this.hexOverlayHasContent,
+      this.hexOverlayDirty
     );
+    this.hexOverlayDirty = false;
     this.handOverlayHasContent = renderOverlay(
       LAYER_HAND_OVERLAY,
       this.handOverlayCanvas,
       this.handOverlayCtx,
       hasHandOverlay,
-      this.handOverlayHasContent
+      this.handOverlayHasContent,
+      this.handOverlayDirty
     );
+    this.handOverlayDirty = false;
     this.triggerOverlayHasContent = renderOverlay(
       LAYER_TRIGGER_OVERLAY,
       this.triggerOverlayCanvas,
       this.triggerOverlayCtx,
       hasTriggerOverlay,
-      this.triggerOverlayHasContent
+      this.triggerOverlayHasContent,
+      true
     );
 
-    this.scene.background = this.sceneBgColor;
-    this.renderer.setClearColor(this.sceneBgColor, 1);
-    this.camera.layers.set(LAYER_BOARD);
-    this.renderer.render(this.scene, this.camera);
+    // Only render the main 3D board when something on the board changed or an overlay overwrote srcCanvas.
+    // Shadow map is updated ONLY for the board layer and ONLY when board cards moved/synced.
+    if (this.boardDirty || renderedAnyOverlay || !this.hasAnnouncedReady) {
+      if (this.shadowMapDirty) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.shadowMapDirty = false;
+      }
+      this.scene.background = this.sceneBgColor;
+      this.renderer.setClearColor(this.sceneBgColor, 1);
+      this.camera.layers.set(LAYER_BOARD);
+      this.renderer.render(this.scene, this.camera);
+      this.boardDirty = false;
+    }
+
     if (didShake) {
       this.camera.position.copy(savedCamPos);
       if (this.shakeRemaining <= 0) {
@@ -3790,6 +3975,10 @@ export class Vanguard3DScene {
     if (!this.hasAnnouncedReady) {
       this.hasAnnouncedReady = true;
       this.callbacks.onReady?.();
+      if (this.paused || (typeof document !== 'undefined' && document.hidden)) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
     }
   };
 
@@ -3800,6 +3989,7 @@ export class Vanguard3DScene {
   public setViewTuning(partial: Partial<ViewTuning>): void {
     this.viewTuning = { ...this.viewTuning, ...partial };
     this.applyCameraTransform();
+    this.markSceneDirty(true);
 
     if (this.latestState) {
       this.syncState(
@@ -3909,6 +4099,7 @@ export class Vanguard3DScene {
     this.resizeObserver.disconnect();
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', this.onFullscreenChange);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.renderer.domElement.removeEventListener('pointercancel', this.onPointerUp);
