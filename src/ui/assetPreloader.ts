@@ -1,4 +1,3 @@
-import { CARD_REGISTRY } from '../cards/starterDecks.ts';
 import {
   GRADE_HEX_ICON_URLS,
   seedCardImageCache,
@@ -102,14 +101,6 @@ function collectCriticalImageUrls(): string[] {
   return Array.from(urls);
 }
 
-function collectCardArtUrls(): string[] {
-  const urls = new Set<string>();
-  for (const def of Object.values(CARD_REGISTRY)) {
-    if (def.imageUrl) urls.add(def.imageUrl);
-  }
-  return Array.from(urls);
-}
-
 function loadSingleImage(url: string, forceDecode = true): Promise<void> {
   if (decodedImages.has(url)) return Promise.resolve();
   return new Promise((resolve) => {
@@ -144,21 +135,9 @@ function warmUpBackgroundAssets(): void {
   if (backgroundWarmupStarted) return;
   backgroundWarmupStarted = true;
 
-  // Warm up one battle track in the background without blocking startup
+  // Warm up one battle track in the background without blocking startup.
+  // Card art is loaded on-demand per active deck / visible catalog so mobile RAM stays low.
   preloadBattleMusic();
-
-  // Gently warm up card art into the shared cardTexture imageCache in the background
-  const cardArtUrls = collectCardArtUrls();
-  const concurrency = 4;
-  let nextIdx = 0;
-  for (let i = 0; i < Math.min(concurrency, cardArtUrls.length); i++) {
-    void (async () => {
-      while (nextIdx < cardArtUrls.length) {
-        const url = cardArtUrls[nextIdx++];
-        await loadSingleImage(url, false);
-      }
-    })();
-  }
 }
 
 async function preloadFonts(): Promise<void> {

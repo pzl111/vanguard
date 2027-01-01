@@ -4242,6 +4242,31 @@ export class Vanguard3DScene {
     this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
     this.renderer.domElement.removeEventListener('click', this.onClick);
     this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenu);
+
+    // Dispose scene geometries, materials, and local textures to free GPU VRAM
+    for (const tex of this.triggerIconTextures.values()) {
+      tex.dispose();
+    }
+    this.triggerIconTextures.clear();
+    this.shockwaveRingTex?.dispose();
+    this.energyArcTex?.dispose();
+    this.cardGlowTex?.dispose();
+
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry?.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) m?.dispose();
+      } else if (obj instanceof THREE.Sprite) {
+        obj.material?.dispose();
+      }
+    });
+    this.cardEntries.clear();
+    this.holoEntries.clear();
+    this.circlePads.clear();
+    this.baseCirclePlanes.clear();
+    this.circleRings.clear();
+
     this.renderer.dispose();
     for (const el of [
       this.renderer.domElement,
@@ -4249,6 +4274,8 @@ export class Vanguard3DScene {
       this.handOverlayCanvas,
       this.triggerOverlayCanvas,
     ]) {
+      el.width = 0;
+      el.height = 0;
       if (el.parentElement === this.container) {
         this.container.removeChild(el);
       }

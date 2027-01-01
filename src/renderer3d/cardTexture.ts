@@ -24,6 +24,97 @@ export function getTextureRevision(): number {
   return textureRevision;
 }
 
+const MAX_HAND_CANVAS_CACHE = 48;
+const MAX_CARD_IMAGE_CACHE = 80;
+
+function isCardArtUrl(url: string): boolean {
+  return url.startsWith('cards/non-cutouts/') || url.startsWith('cards/cutouts/');
+}
+
+function releaseCanvas(canvas: HTMLCanvasElement | undefined | null): void {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+function evictExcessCardImages(): void {
+  let cardCount = 0;
+  for (const key of imageCache.keys()) {
+    if (isCardArtUrl(key)) cardCount++;
+  }
+  if (cardCount <= MAX_CARD_IMAGE_CACHE) return;
+  for (const key of imageCache.keys()) {
+    if (cardCount <= MAX_CARD_IMAGE_CACHE) break;
+    if (isCardArtUrl(key)) {
+      imageCache.delete(key);
+      cardCount--;
+    }
+  }
+}
+
+/**
+ * Releases all cached Deck Builder / Preset card canvases so their backing bitmaps
+ * are immediately reclaimed when entering gameplay.
+ */
+export function clearDeckBuilderCanvasCache(): void {
+  for (const canvas of handCardCanvasCache.values()) {
+    releaseCanvas(canvas);
+  }
+  handCardCanvasCache.clear();
+}
+
+/**
+ * Disposes all cached 3D WebGL card/badge/holo textures and zeroes their backing canvases.
+ * Call when leaving gameplay to the Main Menu or tearing down the 3D scene.
+ */
+export function clearGameplayTextureCaches(): void {
+  for (const tex of textureCache.values()) {
+    releaseCanvas(tex.image as HTMLCanvasElement | undefined);
+    tex.dispose();
+  }
+  textureCache.clear();
+
+  for (const tex of powerBadgeCache.values()) {
+    releaseCanvas(tex.image as HTMLCanvasElement | undefined);
+    tex.dispose();
+  }
+  powerBadgeCache.clear();
+
+  for (const tex of powerGainCache.values()) {
+    releaseCanvas(tex.image as HTMLCanvasElement | undefined);
+    tex.dispose();
+  }
+  powerGainCache.clear();
+
+  for (const tex of gradeBadgeCache.values()) {
+    releaseCanvas(tex.image as HTMLCanvasElement | undefined);
+    tex.dispose();
+  }
+  gradeBadgeCache.clear();
+
+  for (const tex of holoTextureCache.values()) {
+    tex.dispose();
+  }
+  holoTextureCache.clear();
+
+  if (cachedCardBack) {
+    releaseCanvas(cachedCardBack.image as HTMLCanvasElement | undefined);
+    cachedCardBack.dispose();
+    cachedCardBack = null;
+  }
+}
+
+/**
+ * Evicts decoded card-art images not in `keepUrls` (always retains static UI icons & mat textures).
+ */
+export function pruneUnusedCardImages(keepUrls?: Set<string>): void {
+  for (const key of [...imageCache.keys()]) {
+    if (!isCardArtUrl(key)) continue;
+    if (keepUrls && keepUrls.has(key)) continue;
+    imageCache.delete(key);
+  }
+}
+
 export function getCachedCardImage(url: string): HTMLImageElement | undefined {
   return imageCache.get(url);
 }
@@ -35,6 +126,9 @@ export function getCachedCardImage(url: string): HTMLImageElement | undefined {
 export function seedCardImageCache(url: string, img: HTMLImageElement): void {
   if (!imageCache.has(url)) {
     imageCache.set(url, img);
+    if (isCardArtUrl(url)) {
+      evictExcessCardImages();
+    }
   }
   const callbacks = imageLoading.get(url);
   if (callbacks) {
@@ -777,7 +871,23 @@ export function getCardFrontTexture(
  */
 export function getHandCardCanvas(def: CardDefinition): HTMLCanvasElement {
   const existing = handCardCanvasCache.get(def.id);
-  if (existing) return existing;
+  if (existing) {
+    // Refresh LRU order
+    handCardCanvasCache.delete(def.id);
+    handCardCanvasCache.set(def.id, existing);
+    return existing;
+  }
+
+  if (handCardCanvasCache.size >= MAX_HAND_CANVAS_CACHE) {
+    const oldestKey = handCardCanvasCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const oldest = handCardCanvasCache.get(oldestKey);
+      handCardCanvasCache.delete(oldestKey);
+      if (oldest && !oldest.isConnected) {
+        releaseCanvas(oldest);
+      }
+    }
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W;

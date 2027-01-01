@@ -30,8 +30,11 @@ import {
   RearguardCircleId,
 } from '../engine/types.ts';
 import {
+  clearDeckBuilderCanvasCache,
+  clearGameplayTextureCaches,
   createCardFaceCanvas,
   GRADE_HEX_ICON_URLS,
+  pruneUnusedCardImages,
   TRIGGER_ICON_URLS,
 } from '../renderer3d/cardTexture.ts';
 import {
@@ -280,6 +283,18 @@ export class MinimalVanguardApp {
     }
   }
 
+  private collectActiveDeckImageUrls(): Set<string> {
+    const keep = new Set<string>();
+    for (const deck of [this.p1Deck, this.p2Deck]) {
+      const ids = [deck.starter, ...deck.deck];
+      for (const id of ids) {
+        const def = CARD_REGISTRY[id];
+        if (def?.imageUrl) keep.add(def.imageUrl);
+      }
+    }
+    return keep;
+  }
+
   private closeDeckBuilder(): void {
     this.isDeckSetupOpen = false;
     this.scene3d?.setPaused(false);
@@ -288,6 +303,9 @@ export class MinimalVanguardApp {
       this.deckBuilder.dispose();
       this.deckBuilder = null;
     }
+    // Free Deck Builder / Preset canvases and prune browsed-clan images not in active decks
+    clearDeckBuilderCanvasCache();
+    pruneUnusedCardImages(this.collectActiveDeckImageUrls());
   }
 
   private exitToMainMenu(): void {
@@ -314,6 +332,8 @@ export class MinimalVanguardApp {
       this.scene3d.dispose();
       this.scene3d = null;
     }
+    clearGameplayTextureCaches();
+    pruneUnusedCardImages();
     this.openDeckBuilder(false);
   }
 

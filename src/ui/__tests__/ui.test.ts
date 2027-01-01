@@ -638,7 +638,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     p2PresetBtn.click();
     expect(root.querySelector('.deck-builder-overlay.is-presets')).toBeTruthy();
     const amberCard = root.querySelector<HTMLElement>('.db-preset-card[data-preset-id="kg_amber"]')!;
-    expect(amberCard.querySelector('img')?.getAttribute('src')).toContain('kg_g3_amber_eclipse');
+    expect(amberCard.querySelector('canvas.db-preset-art')?.getAttribute('aria-label')).toContain('Amber Dragon, Eclipse');
     const selectAmberBtn = amberCard.querySelector<HTMLButtonElement>('button[data-select-preset="kg_amber"]')!;
     selectAmberBtn.click();
     expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
