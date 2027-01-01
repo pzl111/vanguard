@@ -10,6 +10,21 @@ const imageCache = new Map<string, HTMLImageElement>();
 const imageLoading = new Map<string, (() => void)[]>();
 let cachedCardBack: THREE.CanvasTexture | null = null;
 
+/**
+ * Registers an already-loaded HTMLImageElement into the 3D card texture image cache
+ * so preloaded images are reused immediately without creating duplicate Image loads.
+ */
+export function seedCardImageCache(url: string, img: HTMLImageElement): void {
+  if (!imageCache.has(url)) {
+    imageCache.set(url, img);
+  }
+  const callbacks = imageLoading.get(url);
+  if (callbacks) {
+    imageLoading.delete(url);
+    for (const cb of callbacks) cb();
+  }
+}
+
 export function getHologramCutoutTexture(
   url: string,
   maxAnisotropy = 16

@@ -472,7 +472,7 @@ export function playSkillActivateSound(): void {
   playSoundUrl(SKILL_ACTIVATE_SOUND_URL);
 }
 
-const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';
+export const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';
 const NORMAL_BGM_URLS = [
   'sounds/bgm/normal/normal_1.wav',
   'sounds/bgm/normal/normal_2.wav',
@@ -601,6 +601,7 @@ function ensureLobbyBgm(): HTMLAudioElement | null {
  */
 export async function preloadBgmAsset(url: string): Promise<void> {
   if (!isMediaAvailable() || preloadedBgmAudio.has(url)) return;
+  if (url === LOBBY_BGM_URL && lobbyBgmAudio) return;
   let srcUrl = url;
   if (typeof fetch !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
     try {
@@ -614,6 +615,9 @@ export async function preloadBgmAsset(url: string): Promise<void> {
     } catch {
       // Fall back to direct URL if fetch fails
     }
+  }
+  if (preloadedBgmAudio.has(url) || (url === LOBBY_BGM_URL && lobbyBgmAudio)) {
+    return;
   }
   try {
     const audio = new Audio(srcUrl);

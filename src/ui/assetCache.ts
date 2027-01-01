@@ -24,6 +24,7 @@ export interface SyncAssetCacheResult {
   repairedCount: number;
   removedCount: number;
   failedCount: number;
+  deferredCount?: number;
 }
 
 export interface SyncAssetCacheOptions {
@@ -32,6 +33,11 @@ export interface SyncAssetCacheOptions {
   baseUrl?: string;
   cacheStorage?: CacheStorage;
   fetchImpl?: typeof fetch;
+  /**
+   * Optional predicate for large/non-critical assets (e.g. battle BGM, hologram cutouts)
+   * that should be synced into Cache Storage in the background instead of blocking startup.
+   */
+  deferPredicate?: (relPath: string) => boolean;
 }
 
 function getDefaultBaseUrl(): string {
@@ -121,7 +127,7 @@ export async function registerAssetServiceWorker(): Promise<boolean> {
       return true;
     }
 
-    // Give clients.claim() a brief moment to take control on first load without stalling startup
+    // Give clients.claim() a brief moment on first load without stalling startup
     await new Promise<void>((resolve) => {
       let settled = false;
       const done = () => {
@@ -131,7 +137,7 @@ export async function registerAssetServiceWorker(): Promise<boolean> {
         navigator.serviceWorker.removeEventListener('controllerchange', done);
         resolve();
       };
-      const timer = window.setTimeout(done, 1500);
+      const timer = window.setTimeout(done, 250);
       navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });
       void navigator.serviceWorker.ready.then(() => {
         if (navigator.serviceWorker.controller) done();
@@ -217,8 +223,12 @@ export async function syncAssetCache(
   }
 
   const cache = await cacheStorage.open(ASSET_CACHE_NAME);
-  const savedManifest = await readSavedManifest(cache, manifestKeyUrl);
+  const [savedManifest, existingRequests] = await Promise.all([
+    readSavedManifest(cache, manifestKeyUrl),
+    cache.keys().catch(() => [] as readonly Request[]),
+  ]);
 
+  const existingUrls = new Set<string>(existingRequests.map((req) => req.url));
   const serverEntries = Object.entries(serverManifest.files);
   const validUrls = new Set<string>([manifestKeyUrl]);
   const nextSavedFiles: Record<string, string> = {};
@@ -230,39 +240,70 @@ export async function syncAssetCache(
     isRepair: boolean;
   }
   const toFetch: FetchTask[] = [];
+  const deferredToFetch: FetchTask[] = [];
+  const deferPredicate = options.deferPredicate;
 
   for (const [relPath, serverHash] of serverEntries) {
     const fileUrl = resolveAssetUrl(relPath, baseUrl);
     validUrls.add(fileUrl);
 
     const savedHash = savedManifest.files[relPath];
-    const cachedRes = await cache.match(fileUrl, { ignoreVary: true });
-    const hasValidCache = Boolean(cachedRes && cachedRes.ok);
+    const hasValidCache = existingUrls.has(fileUrl);
 
     if (savedHash === serverHash && hasValidCache) {
       nextSavedFiles[relPath] = serverHash;
     } else {
-      toFetch.push({
+      const task: FetchTask = {
         relPath,
         fileUrl,
         hash: serverHash,
         isRepair: savedHash === serverHash && !hasValidCache,
-      });
+      };
+      if (deferPredicate?.(relPath)) {
+        deferredToFetch.push(task);
+      } else {
+        toFetch.push(task);
+      }
     }
   }
 
   // Delete obsolete files that are no longer in the server manifest
   let removedCount = 0;
-  try {
-    const existingRequests = await cache.keys();
-    for (const req of existingRequests) {
-      if (!validUrls.has(req.url)) {
-        const deleted = await cache.delete(req);
-        if (deleted) removedCount++;
-      }
+  const obsoleteRequests = existingRequests.filter((req) => !validUrls.has(req.url));
+  if (obsoleteRequests.length > 0) {
+    try {
+      const results = await Promise.all(obsoleteRequests.map((req) => cache.delete(req)));
+      removedCount = results.filter(Boolean).length;
+    } catch {
+      // Ignore cache enumeration errors
     }
-  } catch {
-    // Ignore cache enumeration errors
+  }
+
+  // Fast path: everything is already cached and manifest version matches — zero disk writes
+  if (
+    toFetch.length === 0 &&
+    deferredToFetch.length === 0 &&
+    removedCount === 0 &&
+    savedManifest.version === serverManifest.version
+  ) {
+    onProgress?.({
+      phase: 'done',
+      completed: 0,
+      total: 0,
+      updatedCount: 0,
+      repairedCount: 0,
+      removedCount: 0,
+    });
+    return {
+      status: 'up-to-date',
+      version: serverManifest.version,
+      totalFiles: serverEntries.length,
+      updatedCount: 0,
+      repairedCount: 0,
+      removedCount: 0,
+      failedCount: 0,
+      deferredCount: 0,
+    };
   }
 
   let updatedCount = 0;
@@ -325,10 +366,48 @@ export async function syncAssetCache(
   }
 
   const nextManifest: AssetManifest = {
-    version: failedCount === 0 ? serverManifest.version : '',
+    version:
+      failedCount === 0 && deferredToFetch.length === 0 ? serverManifest.version : '',
     files: nextSavedFiles,
   };
   await writeSavedManifest(cache, manifestKeyUrl, nextManifest);
+
+  // Sync deferred heavy assets (e.g. battle BGM WAVs, hologram cutouts) in the background
+  // so they never stall startup while still getting persisted to Cache Storage.
+  if (deferredToFetch.length > 0) {
+    void (async () => {
+      let bgFailed = 0;
+      let bgIdx = 0;
+      const bgConcurrency = 2;
+      const bgWorkers = Array.from(
+        { length: Math.min(bgConcurrency, deferredToFetch.length) },
+        async () => {
+          while (bgIdx < deferredToFetch.length) {
+            const task = deferredToFetch[bgIdx++];
+            try {
+              const res = await fetchImpl(task.fileUrl, {
+                cache: 'reload',
+                headers: { [BYPASS_CACHE_HEADER]: '1' },
+              });
+              if (!res.ok) {
+                bgFailed++;
+              } else {
+                await cache.put(task.fileUrl, res.clone());
+                nextSavedFiles[task.relPath] = task.hash;
+              }
+            } catch {
+              bgFailed++;
+            }
+          }
+        }
+      );
+      await Promise.all(bgWorkers);
+      await writeSavedManifest(cache, manifestKeyUrl, {
+        version: failedCount === 0 && bgFailed === 0 ? serverManifest.version : '',
+        files: nextSavedFiles,
+      });
+    })();
+  }
 
   const hadChanges = updatedCount > 0 || repairedCount > 0 || removedCount > 0;
   onProgress?.({
@@ -348,6 +427,7 @@ export async function syncAssetCache(
     repairedCount,
     removedCount,
     failedCount,
+    deferredCount: deferredToFetch.length,
   };
 }
 

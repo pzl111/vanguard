@@ -269,4 +269,51 @@ describe('Asset Cache Sync & Repair', () => {
     });
     expect(offlineRes.status).toBe('offline');
   });
+
+  it('defers heavy assets matched by deferPredicate to background sync without blocking return', async () => {
+    const cacheStorage = new FakeCacheStorage();
+    const manifest: AssetManifest = {
+      version: 'v1',
+      files: {
+        'icons/vg_logo.png': 'logo1',
+        'sounds/bgm/normal/normal_1.wav': 'bgm1',
+        'cards/cutouts/kg_g0_heal.png': 'cutout1',
+      },
+    };
+    const server = makeServer(manifest, {
+      'icons/vg_logo.png': 'LOGO',
+      'sounds/bgm/normal/normal_1.wav': 'BGM',
+      'cards/cutouts/kg_g0_heal.png': 'CUTOUT',
+    });
+
+    const res = await syncAssetCache({
+      baseUrl: BASE_URL,
+      cacheStorage: cacheStorage as unknown as CacheStorage,
+      fetchImpl: server.fetchImpl,
+      deferPredicate: (p) => p.startsWith('sounds/bgm/') || p.startsWith('cards/cutouts/'),
+    });
+
+    expect(res.status).toBe('updated');
+    expect(res.updatedCount).toBe(1);
+    expect(res.deferredCount).toBe(2);
+
+    // Wait a tick for the background sync promise to settle
+    await new Promise((r) => setTimeout(r, 20));
+    const raw = cacheStorage.getRaw(ASSET_CACHE_NAME)!;
+    expect(raw.store.has(`${BASE_URL}icons/vg_logo.png`)).toBe(true);
+    expect(raw.store.has(`${BASE_URL}sounds/bgm/normal/normal_1.wav`)).toBe(true);
+    expect(raw.store.has(`${BASE_URL}cards/cutouts/kg_g0_heal.png`)).toBe(true);
+
+    // Subsequent reload should be completely up-to-date with zero fetches
+    const server2 = makeServer(manifest, {});
+    const res2 = await syncAssetCache({
+      baseUrl: BASE_URL,
+      cacheStorage: cacheStorage as unknown as CacheStorage,
+      fetchImpl: server2.fetchImpl,
+      deferPredicate: (p) => p.startsWith('sounds/bgm/') || p.startsWith('cards/cutouts/'),
+    });
+    expect(res2.status).toBe('up-to-date');
+    expect(res2.deferredCount).toBe(0);
+    expect(server2.fetchedUrls).toEqual([`${BASE_URL}asset-manifest.json`]);
+  });
 });

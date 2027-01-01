@@ -1,8 +1,18 @@
 import { CARD_REGISTRY } from '../cards/starterDecks.ts';
-import { GRADE_HEX_ICON_URLS, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
+import {
+  GRADE_HEX_ICON_URLS,
+  seedCardImageCache,
+  TRIGGER_ICON_URLS,
+} from '../renderer3d/cardTexture.ts';
 import { registerAssetServiceWorker, syncAssetCache } from './assetCache.ts';
 import { CLAN_ICON_URLS } from './deckBuilder.ts';
-import { ALL_BGM_URLS, ALL_SFX_URLS, preloadBgmAsset, preloadSfxAsset } from './sound.ts';
+import {
+  ALL_SFX_URLS,
+  LOBBY_BGM_URL,
+  preloadBattleMusic,
+  preloadBgmAsset,
+  preloadSfxAsset,
+} from './sound.ts';
 
 const STATIC_IMAGE_URLS = [
   'icons/vg_logo.png',
@@ -68,10 +78,15 @@ const FONT_PRELOAD_SPECS = [
   '900 48px VGImpact',
 ] as const;
 
-// Retain decoded Image objects in memory so textures & DOM <img> render instantly
+// Retain loaded Image objects in memory so textures & DOM <img> render instantly
 const decodedImages = new Map<string, HTMLImageElement>();
+let backgroundWarmupStarted = false;
 
-function collectImageUrls(): string[] {
+function isDeferredCacheAsset(relPath: string): boolean {
+  return relPath.startsWith('sounds/bgm/') || relPath.startsWith('cards/cutouts/');
+}
+
+function collectCriticalImageUrls(): string[] {
   const urls = new Set<string>(STATIC_IMAGE_URLS);
 
   for (const url of Object.values(GRADE_HEX_ICON_URLS)) {
@@ -83,15 +98,19 @@ function collectImageUrls(): string[] {
   for (const url of Object.values(CLAN_ICON_URLS)) {
     if (url) urls.add(url);
   }
-  for (const def of Object.values(CARD_REGISTRY)) {
-    if (def.imageUrl) urls.add(def.imageUrl);
-    if (def.cutoutUrl) urls.add(def.cutoutUrl);
-  }
 
   return Array.from(urls);
 }
 
-function loadSingleImage(url: string): Promise<void> {
+function collectCardArtUrls(): string[] {
+  const urls = new Set<string>();
+  for (const def of Object.values(CARD_REGISTRY)) {
+    if (def.imageUrl) urls.add(def.imageUrl);
+  }
+  return Array.from(urls);
+}
+
+function loadSingleImage(url: string, forceDecode = true): Promise<void> {
   if (decodedImages.has(url)) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
@@ -106,10 +125,11 @@ function loadSingleImage(url: string): Promise<void> {
     img.crossOrigin = 'anonymous';
     const done = () => {
       decodedImages.set(url, img);
+      seedCardImageCache(url, img);
       finish();
     };
     img.onload = () => {
-      if (typeof img.decode === 'function') {
+      if (forceDecode && typeof img.decode === 'function') {
         img.decode().then(done, done);
       } else {
         done();
@@ -118,6 +138,27 @@ function loadSingleImage(url: string): Promise<void> {
     img.onerror = finish;
     img.src = url;
   });
+}
+
+function warmUpBackgroundAssets(): void {
+  if (backgroundWarmupStarted) return;
+  backgroundWarmupStarted = true;
+
+  // Warm up one battle track in the background without blocking startup
+  preloadBattleMusic();
+
+  // Gently warm up card art into the shared cardTexture imageCache in the background
+  const cardArtUrls = collectCardArtUrls();
+  const concurrency = 4;
+  let nextIdx = 0;
+  for (let i = 0; i < Math.min(concurrency, cardArtUrls.length); i++) {
+    void (async () => {
+      while (nextIdx < cardArtUrls.length) {
+        const url = cardArtUrls[nextIdx++];
+        await loadSingleImage(url, false);
+      }
+    })();
+  }
 }
 
 async function preloadFonts(): Promise<void> {
@@ -143,10 +184,12 @@ export async function preloadAllGameAssets(
     return;
   }
 
-  // Register Service Worker and check/sync browser Cache Storage against asset-manifest.json
+  // Register Service Worker and check/sync browser Cache Storage against asset-manifest.json.
+  // Heavy battle BGM WAVs and hologram cutout PNGs sync in the background so startup stays fast.
   const [, syncResult] = await Promise.all([
     registerAssetServiceWorker(),
     syncAssetCache({
+      deferPredicate: isDeferredCacheAsset,
       onProgress: (p) => {
         if (p.phase === 'checking') {
           onProgress?.(0, 0, 'Checking for updates...');
@@ -163,11 +206,15 @@ export async function preloadAllGameAssets(
     }),
   ]);
 
-  const imageUrls = collectImageUrls();
+  // Prime lobby BGM in the background so it never stalls the startup screen
+  void preloadBgmAsset(LOBBY_BGM_URL);
+
+  // Only block startup on lightweight critical assets (UI/mat/symbol icons, small SFX, fonts).
+  // Card art & battle BGM warm up asynchronously right after startup completes.
+  const imageUrls = collectCriticalImageUrls();
   const tasks: Array<() => Promise<void>> = [
-    ...ALL_BGM_URLS.map((url) => () => preloadBgmAsset(url)),
     ...ALL_SFX_URLS.map((url) => () => preloadSfxAsset(url)),
-    ...imageUrls.map((url) => () => loadSingleImage(url)),
+    ...imageUrls.map((url) => () => loadSingleImage(url, true)),
   ];
 
   const hasFonts = typeof document !== 'undefined' && Boolean(document.fonts);
@@ -186,7 +233,7 @@ export async function preloadAllGameAssets(
 
   const fontPromise = hasFonts ? preloadFonts().then(tick, tick) : Promise.resolve();
 
-  const concurrency = 12;
+  const concurrency = 16;
   let nextIdx = 0;
   const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
     while (nextIdx < tasks.length) {
@@ -197,4 +244,7 @@ export async function preloadAllGameAssets(
   });
 
   await Promise.all([fontPromise, ...workers]);
+
+  // Kick off non-blocking background warmup for card art and battle music
+  warmUpBackgroundAssets();
 }
