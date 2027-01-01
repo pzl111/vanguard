@@ -2960,10 +2960,7 @@ export class MinimalVanguardApp {
       modal.appendChild(this.makeBtn('Exit', 'cyan', () => this.exitToMainMenu()));
       this.hudLayer.appendChild(modal);
     } else if (this.isBotTurn()) {
-      guideText =
-        prompt?.type === 'REDRAW'
-          ? `${this.state.players[this.state.activePlayer].name} goes first — ${this.state.players.P2.name} is redrawing…`
-          : `${this.state.players.P2.name} is making a move…`;
+      // Keep human action controls hidden while the opponent acts (no status prompt banner)
     } else if (this.isPresentingReveal) {
       // Wait cleanly while the current card flip / trigger / ride reveal finishes before showing the next prompt
     } else if (prompt) {
