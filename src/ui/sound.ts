@@ -10,6 +10,9 @@ const CARD_ROTATE_SOUND_URL = 'sounds/rotatecard.mp3';
 const TRIGGER_SOUND_URL = 'sounds/trigger.mp3';
 const BOOST_SOUND_URL = 'sounds/boost.wav';
 const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.wav';
+const POWERUP_SOUND_URL = 'sounds/powerup.wav';
+const GUARD_SOUND_URL = 'sounds/guard.wav';
+const RETIRE_SOUND_URL = 'sounds/retire.wav';
 const MENU_CLICK_SOUND_URL = 'sounds/menu_click.wav';
 const STAND_UP_VANGUARD_SOUND_URL = 'sounds/standupvanguard.mp3';
 const SKILL_ACTIVATE_SOUND_URL = 'sounds/skill_activate.wav';
@@ -27,6 +30,9 @@ export const ALL_SFX_URLS = [
   TRIGGER_SOUND_URL,
   BOOST_SOUND_URL,
   STATS_GAIN_SOUND_URL,
+  POWERUP_SOUND_URL,
+  GUARD_SOUND_URL,
+  RETIRE_SOUND_URL,
   MENU_CLICK_SOUND_URL,
   STAND_UP_VANGUARD_SOUND_URL,
   SKILL_ACTIVATE_SOUND_URL,
@@ -98,6 +104,7 @@ let lastMoveSoundTime = 0;
 let lastRotateSoundTime = 0;
 let lastBoostSoundTime = 0;
 let lastStatsGainSoundTime = 0;
+let lastRetireSoundTime = 0;
 let lastSkillActivateSoundTime = 0;
 let lastCardClickSoundTime = 0;
 
@@ -393,6 +400,31 @@ export function playStatsGainSound(): void {
   if (now - lastStatsGainSoundTime < 60) return;
   lastStatsGainSoundTime = now;
   playSoundUrl(STATS_GAIN_SOUND_URL);
+}
+
+/**
+ * Plays powerup.wav when the battle clash power hexagons appear.
+ */
+export function playPowerupSound(): void {
+  playSoundUrl(POWERUP_SOUND_URL);
+}
+
+/**
+ * Plays guard.wav when an attack is blocked/guarded.
+ */
+export function playGuardSound(): void {
+  playSoundUrl(GUARD_SOUND_URL);
+}
+
+/**
+ * Plays retire.wav when a unit on the field is retired by an opponent.
+ * Lightly throttled (60ms) so simultaneous multi-retire effects don't clip.
+ */
+export function playRetireSound(): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastRetireSoundTime < 60) return;
+  lastRetireSoundTime = now;
+  playSoundUrl(RETIRE_SOUND_URL);
 }
 
 /**

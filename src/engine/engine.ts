@@ -295,7 +295,8 @@ function retireUnit(
   state: GameState,
   registry: Record<string, CardDefinition>,
   events: GameEvent[],
-  instanceId: string
+  instanceId: string,
+  byOpponent = false
 ): void {
   const card = state.cards[instanceId];
   if (!card || !card.circleId) return;
@@ -311,7 +312,10 @@ function retireUnit(
   state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== instanceId);
   state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== instanceId);
   state.endOfTurnReturnToDeck = state.endOfTurnReturnToDeck.filter((id) => id !== instanceId);
-  emit(state, events, 'UNIT_RETIRED', card.ownerId, { cardInstanceId: instanceId });
+  emit(state, events, 'UNIT_RETIRED', card.ownerId, {
+    cardInstanceId: instanceId,
+    byOpponent,
+  });
 
   if (wasRg) {
     const opp = opponentOf(card.ownerId);
@@ -1485,7 +1489,7 @@ function continueEffectResolution(
       if (oppRgs.length > 0) {
         if (oppRgs.length <= eff.count) {
           for (const id of oppRgs) {
-            retireUnit(state, registry, events, id);
+            retireUnit(state, registry, events, id, true);
           }
           continue;
         }
@@ -1616,7 +1620,7 @@ function continueEffectResolution(
       if (validTargets.length > 0) {
         if (eff.all || validTargets.length <= eff.count) {
           for (const id of validTargets) {
-            retireUnit(state, registry, events, id);
+            retireUnit(state, registry, events, id, true);
           }
           continue;
         }
@@ -2091,7 +2095,7 @@ function advanceGame(
           }
 
           if (battle.targetCircle !== 'VC') {
-            retireUnit(state, registry, events, battle.targetId);
+            retireUnit(state, registry, events, battle.targetId, true);
             battle.step = 'CLOSE';
             continue;
           } else {
@@ -2513,7 +2517,7 @@ export function applyInput(
         }
       } else if (pe.step === 'SELECT_RETIRE_TARGET' || pe.step === 'SELECT_OPPONENT_OWN_RETIRE') {
         for (const id of chosen) {
-          retireUnit(state, registry, events, id);
+          retireUnit(state, registry, events, id, true);
         }
       } else if (pe.step === 'SELECT_STIL_VAMPIR_TARGET') {
         const rgId = chosen[0];

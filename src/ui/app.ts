@@ -58,8 +58,11 @@ import {
   playCardMoveSound,
   playCardRotateSound,
   playFinalTurnMusic,
+  playGuardSound,
   playLobbyMusic,
   playMenuClickSound,
+  playPowerupSound,
+  playRetireSound,
   playSkillActivateSound,
   playStandUpVanguardSound,
   playStatsGainSound,
@@ -1431,6 +1434,15 @@ export class MinimalVanguardApp {
       }
       if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
         playAttackSound();
+      } else if (res.events.some((e) => e.type === 'ATTACK_MISSED')) {
+        playGuardSound();
+      }
+      if (
+        res.events.some(
+          (e) => e.type === 'UNIT_RETIRED' && Boolean(e.payload.byOpponent)
+        )
+      ) {
+        playRetireSound();
       }
       if (res.events.some((e) => e.type === 'UNIT_BOOSTED')) {
         playBoostSound();
@@ -1695,7 +1707,7 @@ export class MinimalVanguardApp {
         });
         return;
       }
-      if (this.state.players[playerId].soul.length > 0) {
+      if (!isTopPlayer && this.state.players[playerId].soul.length > 0) {
         this.viewingSoulOf = this.viewingSoulOf === playerId ? null : playerId;
         this.render();
         return;
@@ -1725,13 +1737,9 @@ export class MinimalVanguardApp {
       return;
     }
 
-    // 3. MAIN phase: Call from hand, select a field unit (for ACT skill / Soul / column swap), or view opponent Soul
+    // 3. MAIN phase: Call from hand or select a field unit (for ACT skill / Soul / column swap)
     if (!prompt && this.state.phase === 'MAIN') {
       if (isTopPlayer) {
-        if (circleId === 'VC' && this.state.players[playerId].soul.length > 0) {
-          this.viewingSoulOf = this.viewingSoulOf === playerId ? null : playerId;
-          this.render();
-        }
         return;
       }
 
@@ -3009,17 +3017,9 @@ export class MinimalVanguardApp {
         } else {
           const modal = document.createElement('div');
           modal.className = 'picker-modal is-card-select';
-          const countPill = isMulti
-            ? `<span class="picker-count-pill">${this.chooseCardSelection.size} / ${prompt.max} selected</span>`
-            : '';
           modal.innerHTML = `
             <div class="picker-header">
-              <div class="picker-title-row">
-                <div class="picker-title">Select Card${prompt.max > 1 ? 's' : ''}</div>
-                ${countPill}
-              </div>
-              <div class="picker-sub">${prompt.reason}</div>
-              <div class="picker-hint">Tap to select · Hold any card to view skill</div>
+              <div class="picker-title">Choose Cards</div>
             </div>
           `;
           modal.appendChild(
@@ -4111,6 +4111,7 @@ export class MinimalVanguardApp {
           }
         },
         onTriggerBurst: (tType, cardId) => this.showTriggerAlertNow(tType, cardId),
+        onBattleHexShow: () => playPowerupSound(),
       });
       this.scene3d.setCameraPan(this.cameraPan);
       this.scene3d.setViewTuning(this.viewTuning);

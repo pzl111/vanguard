@@ -51,6 +51,7 @@ export interface Scene3DCallbacks {
   onCardRotate?: () => void;
   onDriveCardArrived?: (cardInstanceId: string) => void;
   onTriggerBurst?: (triggerType: string, cardInstanceId: string) => void;
+  onBattleHexShow?: () => void;
 }
 
 export type CameraPanMode = 'CENTER' | 'LEFT' | 'RIGHT';
@@ -823,6 +824,8 @@ export class Vanguard3DScene {
             );
           }
         }
+      } else if (ev.type === 'UNIT_RETIRED' && Boolean(ev.payload.byOpponent)) {
+        this.triggerScreenShake(0.17, 0.28);
       } else if (ev.type === 'GUARD_CALLED' || ev.type === 'INTERCEPTED') {
         const cid = String(ev.payload.cardInstanceId ?? '');
         const guards = state.battle?.guardIds ?? [];
@@ -1581,6 +1584,7 @@ export class Vanguard3DScene {
       nextScale: number;
     }[] = [];
     const pendingGuardToDrop: CardMeshEntry[] = [];
+    const pendingSoulToDrop: { entry: CardMeshEntry; dropIndex: number }[] = [];
 
     // Precompute active battle totals so Attacker & Defender cards display live clash stats on-card
     const activeBattle = state.battle;
@@ -2015,6 +2019,14 @@ export class Vanguard3DScene {
             if (entry.lastZone === 'GC' && inst.zone === 'DROP') {
               pendingGuardToDrop.push(entry);
             }
+            const isSoulToDrop = entry.lastZone === 'SOUL' && inst.zone === 'DROP';
+            if (isSoulToDrop) {
+              pendingSoulToDrop.push({
+                entry,
+                dropIndex: state.players[inst.ownerId].drop.indexOf(id),
+              });
+              entry.playMoveSoundOnStart = true;
+            }
             const isPlacingOnField =
               (inst.zone === 'VC' || inst.zone === 'RC' || inst.zone === 'GC') &&
               entry.lastZone !== null &&
@@ -2035,7 +2047,7 @@ export class Vanguard3DScene {
               yRotDist > 0.4;
             if (isFieldRotateInPlace) {
               this.callbacks.onCardRotate?.();
-            } else if (isZoneChange || (isFieldSlide && posDist > 0.05)) {
+            } else if (!isSoulToDrop && (isZoneChange || (isFieldSlide && posDist > 0.05))) {
               this.callbacks.onCardMove?.();
             }
             if (inst.zone === 'HAND' && entry.lastZone === 'HAND') {
@@ -2175,6 +2187,17 @@ export class Vanguard3DScene {
         }
       }
     }
+    // Stagger Soul Blast cards leaving Soul -> Drop one by one, each with its own card move sound
+    if (pendingSoulToDrop.length > 0) {
+      pendingSoulToDrop.sort((a, b) => a.dropIndex - b.dropIndex);
+      pendingSoulToDrop.forEach(({ entry }, idx) => {
+        entry.startDelay = idx * 0.22;
+        entry.animDuration = 0.42;
+        entry.arcHeight = 0.65;
+        entry.playMoveSoundOnStart = true;
+      });
+    }
+
     this.revealOrder = [];
     this.announcedPowerGain.clear();
     this.lastEventSeq = state.eventSeq;
@@ -2584,6 +2607,7 @@ export class Vanguard3DScene {
       this.activeBattleKey = key;
       this.battleAtkHex = this.createBattleClashHex('ATTACKER', atkPos, totalAtk, false);
       this.battleDefHex = this.createBattleClashHex('DEFENDER', tgtPos, totalDef, isNullified);
+      this.callbacks.onBattleHexShow?.();
       return;
     }
 
