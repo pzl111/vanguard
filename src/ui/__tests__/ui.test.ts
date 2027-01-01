@@ -534,11 +534,11 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(gancelotEl.classList.contains('disabled')).toBe(false);
     expect(alfredEl.classList.contains('disabled')).toBe(true);
 
-    // Clicking Gancelot selects it and offers "Activate Hand Skill" without misleading Call guidance
+    // Clicking Gancelot selects it and offers "Activate Skill" without misleading Call guidance
     gancelotEl.click();
-    const activateBtn = findButton(root, 'Activate Hand Skill');
+    const activateBtn = findButton(root, 'Activate Skill');
     expect(activateBtn).toBeTruthy();
-    expect(root.querySelector('.guide-banner')?.textContent).toContain('Activate hand skill');
+    expect(root.querySelector('.guide-banner')?.textContent).toContain('Activate skill');
     expect(root.querySelector('.guide-banner')?.textContent).not.toContain('Rear-guard circle to Call');
 
     // Activating Gancelot's hand skill returns it to deck and prompts/searches for Blaster Blade

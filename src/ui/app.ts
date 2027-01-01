@@ -1926,6 +1926,75 @@ export class MinimalVanguardApp {
     return btn;
   }
 
+  private appendFieldCardMenu(
+    circleId: CircleId,
+    mobilePortrait: boolean,
+    buttons: HTMLButtonElement[]
+  ): void {
+    if (!this.hudLayer || buttons.length === 0) return;
+    const rect = this.scene3d?.getCircleScreenRect(circleId, false) ?? null;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+
+    const menu = document.createElement('div');
+    menu.className = 'field-card-menu';
+    menu.append(...buttons);
+    this.hudLayer.appendChild(menu);
+
+    if (rect) {
+      const positionMenu = () => {
+        const containerW = this.hudLayer?.clientWidth || vw;
+        const containerH = this.hudLayer?.clientHeight || vh;
+        const gap = 8;
+        const margin = 8;
+
+        // Measure natural single-line width before constraining
+        menu.style.maxWidth = `${Math.max(80, containerW - margin * 2)}px`;
+        const naturalW = Math.max(menu.offsetWidth, menu.scrollWidth);
+
+        const rightEdge = Math.round(rect.right + gap);
+        const rightSpace = Math.max(0, containerW - margin - rightEdge);
+        const leftSpace = Math.max(0, Math.round(rect.left - gap) - margin);
+
+        let useLeft = false;
+        if (rightSpace >= naturalW) {
+          useLeft = false;
+        } else if (leftSpace >= naturalW) {
+          useLeft = true;
+        } else {
+          useLeft = leftSpace > rightSpace;
+        }
+
+        const chosenSpace = useLeft ? leftSpace : rightSpace;
+        const maxSideW = Math.max(
+          Math.min(72, containerW - margin * 2),
+          Math.min(chosenSpace, containerW - margin * 2)
+        );
+        menu.style.maxWidth = `${Math.round(maxSideW)}px`;
+        menu.classList.toggle('is-left', useLeft);
+
+        const finalW = Math.min(containerW - margin * 2, Math.max(menu.offsetWidth, menu.scrollWidth));
+        const finalH = menu.offsetHeight || 36;
+
+        const rawLeft = useLeft ? Math.round(rect.left - gap - finalW) : rightEdge;
+        const clampedLeft = Math.max(margin, Math.min(containerW - margin - finalW, rawLeft));
+        menu.style.left = `${Math.round(clampedLeft)}px`;
+
+        const halfH = finalH / 2;
+        const minTop = (mobilePortrait ? 90 : 72) + halfH;
+        const maxTop = Math.max(minTop, containerH - (mobilePortrait ? 150 : 96) - halfH);
+        const clampedY = Math.max(minTop, Math.min(maxTop, Math.round(rect.cy)));
+        menu.style.top = `${Math.round(clampedY)}px`;
+      };
+      positionMenu();
+      requestAnimationFrame(positionMenu);
+    } else {
+      menu.classList.add('is-centered');
+      menu.style.left = '50%';
+      menu.style.top = '56%';
+    }
+  }
+
   private renderPlayerPlate(playerId: PlayerId, isOpponent: boolean): HTMLElement {
     const p = this.state.players[playerId];
     const plate = document.createElement('div');
@@ -3159,11 +3228,11 @@ export class MinimalVanguardApp {
         if (handActs.length > 0) {
           const handDef = getCardDef(CARD_REGISTRY, this.state.cards[this.selectedHandCardId]);
           guideText = canCallSel
-            ? `${handDef.name} — Activate hand skill or tap a Rear-guard circle to Call`
-            : `${handDef.name} — Activate hand skill`;
+            ? `${handDef.name} — Activate skill or tap a Rear-guard circle to Call`
+            : `${handDef.name} — Activate skill`;
           for (const ab of handActs) {
             dock.appendChild(
-              this.makeBtn('Activate Hand Skill', 'gold', () =>
+              this.makeBtn('Activate Skill', 'gold', () =>
                 this.dispatch({
                   type: 'ACTIVATE_ACT',
                   playerId: viewing,
@@ -3205,12 +3274,7 @@ export class MinimalVanguardApp {
       if (selUnitId && selDef && this.selectedFieldCircle) {
         const hasSoul = this.selectedFieldCircle === 'VC' && this.state.players[viewing].soul.length > 0;
         if (selActs.length > 0 || hasSoul) {
-          const rect = this.scene3d?.getCircleScreenRect(this.selectedFieldCircle, false) ?? null;
-          const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
-          const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
-
-          const menu = document.createElement('div');
-          menu.className = 'field-card-menu';
+          const buttons: HTMLButtonElement[] = [];
 
           for (const ab of selActs) {
             const btn = document.createElement('button');
@@ -3226,7 +3290,7 @@ export class MinimalVanguardApp {
                 abilityId: ab.id,
               });
             };
-            menu.appendChild(btn);
+            buttons.push(btn);
           }
 
           if (hasSoul) {
@@ -3239,41 +3303,10 @@ export class MinimalVanguardApp {
               this.selectedFieldCircle = null;
               this.render();
             };
-            menu.appendChild(soulBtn);
+            buttons.push(soulBtn);
           }
 
-          this.hudLayer.appendChild(menu);
-
-          if (rect) {
-            const positionMenu = () => {
-              const containerW = this.hudLayer?.clientWidth || vw;
-              const containerH = this.hudLayer?.clientHeight || vh;
-              const menuW = Math.max(menu.offsetWidth, menu.scrollWidth);
-              const gap = 10;
-              const margin = 8;
-              const rightEdge = Math.round(rect.right + gap);
-
-              const minTop = mobilePortrait ? 120 : 84;
-              const maxTop = Math.max(minTop, containerH - (mobilePortrait ? 170 : 120));
-              const clampedY = Math.max(minTop, Math.min(maxTop, Math.round(rect.cy)));
-              menu.style.top = `${clampedY}px`;
-
-              if (menuW > 0 && rightEdge + menuW > containerW - margin) {
-                menu.classList.add('is-left');
-                const leftEdge = Math.round(rect.left - gap - menuW);
-                menu.style.left = `${Math.max(margin, leftEdge)}px`;
-              } else {
-                menu.classList.remove('is-left');
-                menu.style.left = `${rightEdge}px`;
-              }
-            };
-            positionMenu();
-            requestAnimationFrame(positionMenu);
-          } else {
-            menu.classList.add('is-centered');
-            menu.style.left = '50%';
-            menu.style.top = '56%';
-          }
+          this.appendFieldCardMenu(this.selectedFieldCircle, mobilePortrait, buttons);
         }
       }
 
@@ -3295,6 +3328,23 @@ export class MinimalVanguardApp {
         ? 'Select an opponent front-row unit to attack'
         : 'Select one of your standing front-row units to attack';
       guideAccent = !!this.selectedAttackerCircle;
+
+      if (
+        !this.state.battle &&
+        this.selectedAttackerCircle === 'VC' &&
+        this.state.players[viewing].soul.length > 0
+      ) {
+        const soulBtn = document.createElement('button');
+        soulBtn.className = 'field-menu-btn cyan';
+        soulBtn.textContent = `Soul (${this.state.players[viewing].soul.length})`;
+        soulBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.viewingSoulOf = viewing;
+          this.selectedAttackerCircle = null;
+          this.render();
+        };
+        this.appendFieldCardMenu('VC', mobilePortrait, [soulBtn]);
+      }
 
       const boostLabel = document.createElement('label');
       boostLabel.className = 'boost-toggle';
