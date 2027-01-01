@@ -1,4 +1,4 @@
-import { shuffleArray } from './rng.ts';
+import { nextRandom, shuffleArray } from './rng.ts';
 import {
   ALL_CIRCLES,
   BEHIND_CIRCLE,
@@ -31,6 +31,7 @@ import {
 
 export interface CreateGameOptions {
   seed?: number;
+  firstPlayer?: PlayerId;
   p1Name?: string;
   p2Name?: string;
   p1StarterDefId: string;
@@ -129,11 +130,20 @@ export function createInitialState(opts: CreateGameOptions): StepResult {
     opts.p2DeckDefIds
   );
 
+  let firstPlayer: PlayerId;
+  if (opts.firstPlayer) {
+    firstPlayer = opts.firstPlayer;
+  } else {
+    const firstRoll = nextRandom(rngState);
+    rngState = firstRoll.nextState;
+    firstPlayer = firstRoll.value < 0.5 ? 'P1' : 'P2';
+  }
+
   const state: GameState = {
     seed,
     rngState,
     turnNumber: 1,
-    activePlayer: 'P1',
+    activePlayer: firstPlayer,
     phase: 'SETUP',
     winner: null,
     winReason: null,
@@ -149,12 +159,12 @@ export function createInitialState(opts: CreateGameOptions): StepResult {
     pendingTrigger: null,
     pendingEffect: null,
     usedOncePerTurn: [],
-    prompt: { type: 'REDRAW', playerId: 'P1' },
+    prompt: { type: 'REDRAW', playerId: firstPlayer },
     eventSeq: 0,
   };
 
   const events: GameEvent[] = [];
-  emit(state, events, 'GAME_STARTED', undefined, { seed });
+  emit(state, events, 'GAME_STARTED', undefined, { seed, firstPlayer });
   return { state, events };
 }
 
@@ -2101,8 +2111,9 @@ export function applyInput(
       player.redrawDone = true;
       emit(state, events, 'REDRAW_DONE', input.playerId, { returnedCount });
 
-      if (!state.players.P2.redrawDone) {
-        state.prompt = { type: 'REDRAW', playerId: 'P2' };
+      const nextRedrawPlayer = opponentOf(input.playerId);
+      if (!state.players[nextRedrawPlayer].redrawDone) {
+        state.prompt = { type: 'REDRAW', playerId: nextRedrawPlayer };
       } else {
         // Stand Up! Vanguard!
         for (const pid of ['P1', 'P2'] as PlayerId[]) {
@@ -2112,7 +2123,7 @@ export function applyInput(
         emit(state, events, 'STAND_UP_VANGUARD', undefined, {});
         state.prompt = null;
         state.phase = 'STAND';
-        emit(state, events, 'PHASE_CHANGED', 'P1', { phase: 'STAND', turnNumber: 1 });
+        emit(state, events, 'PHASE_CHANGED', state.activePlayer, { phase: 'STAND', turnNumber: 1 });
         advanceGame(state, registry, events);
       }
       return { state, events };

@@ -2792,12 +2792,19 @@ export class MinimalVanguardApp {
       modal.appendChild(this.makeBtn('Edit Decks', 'cyan', () => this.openDeckBuilder(true)));
       this.hudLayer.appendChild(modal);
     } else if (this.isBotTurn()) {
-      guideText = `${this.state.players.P2.name} is making a move…`;
+      guideText =
+        prompt?.type === 'REDRAW'
+          ? `${this.state.players[this.state.activePlayer].name} goes first — ${this.state.players.P2.name} is redrawing…`
+          : `${this.state.players.P2.name} is making a move…`;
     } else if (this.isPresentingReveal) {
       // Wait cleanly while the current card flip / trigger / ride reveal finishes before showing the next prompt
     } else if (prompt) {
       if (prompt.type === 'REDRAW') {
-        guideText = 'Select cards to return to your deck, then confirm';
+        const firstLabel =
+          this.vsBot && this.state.activePlayer === 'P1'
+            ? 'You go first'
+            : `${this.state.players[this.state.activePlayer].name} goes first`;
+        guideText = `${firstLabel} — select cards to return to your deck, then confirm`;
         guideAccent = true;
         const label =
           this.redrawSelection.size > 0

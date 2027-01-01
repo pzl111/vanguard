@@ -11,11 +11,12 @@ import { applyInput, createInitialState } from '../engine.ts';
 import { getEffectiveStats } from '../stats.ts';
 import { GameState } from '../types.ts';
 
-function startStandardGame(seed = 42): GameState {
+function startStandardGame(seed = 42, firstPlayer: 'P1' | 'P2' = 'P1'): GameState {
   const rp = getRoyalPaladinStarterDeck();
   const kg = getKageroStarterDeck();
   let res = createInitialState({
     seed,
+    firstPlayer,
     p1Name: 'Aichi (RP)',
     p2Name: 'Kai (KG)',
     p1StarterDefId: rp.starter,
@@ -24,14 +25,15 @@ function startStandardGame(seed = 42): GameState {
     p2DeckDefIds: kg.deck,
     registry: CARD_REGISTRY,
   });
+  const secondPlayer = firstPlayer === 'P1' ? 'P2' : 'P1';
   res = applyInput(res.state, CARD_REGISTRY, {
     type: 'REDRAW',
-    playerId: 'P1',
+    playerId: firstPlayer,
     returnCardIds: [],
   });
   res = applyInput(res.state, CARD_REGISTRY, {
     type: 'REDRAW',
-    playerId: 'P2',
+    playerId: secondPlayer,
     returnCardIds: [],
   });
   return res.state;
@@ -81,6 +83,88 @@ describe('Deck Validation', () => {
 });
 
 describe('Core Turn Flow, Riding, Calling & First Turn Rule', () => {
+  it('randomly selects the first player deterministically from seed and supports P2 going first', () => {
+    const rp = getRoyalPaladinStarterDeck();
+    const kg = getKageroStarterDeck();
+    const counts = { P1: 0, P2: 0 };
+
+    for (let seed = 1; seed <= 100; seed++) {
+      const res = createInitialState({
+        seed,
+        p1StarterDefId: rp.starter,
+        p1DeckDefIds: rp.deck,
+        p2StarterDefId: kg.starter,
+        p2DeckDefIds: kg.deck,
+        registry: CARD_REGISTRY,
+      });
+      const first = res.state.activePlayer;
+      counts[first] += 1;
+      expect(res.state.prompt).toEqual({ type: 'REDRAW', playerId: first });
+      expect(res.events[0].payload.firstPlayer).toBe(first);
+
+      // Same seed always chooses the same first player
+      const replay = createInitialState({
+        seed,
+        p1StarterDefId: rp.starter,
+        p1DeckDefIds: rp.deck,
+        p2StarterDefId: kg.starter,
+        p2DeckDefIds: kg.deck,
+        registry: CARD_REGISTRY,
+      });
+      expect(replay.state.activePlayer).toBe(first);
+    }
+
+    expect(counts.P1).toBeGreaterThan(25);
+    expect(counts.P2).toBeGreaterThan(25);
+
+    // Full Turn 1 flow when P2 goes first
+    let res = createInitialState({
+      seed: 101,
+      firstPlayer: 'P2',
+      p1StarterDefId: rp.starter,
+      p1DeckDefIds: rp.deck,
+      p2StarterDefId: kg.starter,
+      p2DeckDefIds: kg.deck,
+      registry: CARD_REGISTRY,
+    });
+    expect(res.state.activePlayer).toBe('P2');
+    expect(res.state.prompt).toEqual({ type: 'REDRAW', playerId: 'P2' });
+
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'REDRAW',
+      playerId: 'P2',
+      returnCardIds: [],
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.prompt).toEqual({ type: 'REDRAW', playerId: 'P1' });
+
+    res = applyInput(res.state, CARD_REGISTRY, {
+      type: 'REDRAW',
+      playerId: 'P1',
+      returnCardIds: [],
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.state.activePlayer).toBe('P2');
+    expect(res.state.turnNumber).toBe(1);
+    expect(res.state.phase).toBe('RIDE');
+    expect(res.state.players.P2.hand.length).toBe(6);
+    expect(res.state.players.P1.hand.length).toBe(5);
+
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'SKIP_RIDE', playerId: 'P2' });
+    expect(res.error).toBeUndefined();
+    const battleAttempt = applyInput(res.state, CARD_REGISTRY, {
+      type: 'ENTER_BATTLE',
+      playerId: 'P2',
+    });
+    expect(battleAttempt.error).toContain('Turn 1');
+
+    res = applyInput(res.state, CARD_REGISTRY, { type: 'END_TURN', playerId: 'P2' });
+    expect(res.state.activePlayer).toBe('P1');
+    expect(res.state.turnNumber).toBe(2);
+    expect(res.state.phase).toBe('RIDE');
+    expect(res.state.players.P1.hand.length).toBe(6);
+  });
+
   it('progresses from Setup -> Redraw -> Stand -> Draw -> Ride and blocks Turn 1 attack', () => {
     let state = startStandardGame(101);
     expect(state.phase).toBe('RIDE');

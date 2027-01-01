@@ -15,6 +15,7 @@ function startBlankGame(seed = 777): GameState {
   const kg = getKageroStarterDeck();
   let res = createInitialState({
     seed,
+    firstPlayer: 'P1',
     p1Name: 'Aichi (RP)',
     p2Name: 'Kai (KG)',
     p1StarterDefId: rp.starter,
