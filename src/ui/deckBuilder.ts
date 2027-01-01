@@ -324,7 +324,7 @@ export class DeckBuilderOverlay {
     `;
     inner.appendChild(box);
     overlay.appendChild(inner);
-    this.el.appendChild(overlay);
+    document.body.appendChild(overlay);
     this.holdOverlayEl = overlay;
   }
 
@@ -563,14 +563,20 @@ export class DeckBuilderOverlay {
       const hero = document.createElement('div');
       hero.className = 'db-lobby-hero';
 
-      if (isRandom || cover?.imageUrl) {
+      if (isRandom || cover) {
         const coverWrap = document.createElement('div');
-        coverWrap.className = 'db-lobby-cover-wrap';
-        const img = document.createElement('img');
-        img.className = 'db-lobby-cover';
-        img.src = isRandom ? 'cards/card_back.webp' : cover!.imageUrl!;
-        img.alt = isRandom ? 'Cardfight!! Vanguard Card Back' : cover!.name;
-        coverWrap.appendChild(img);
+        coverWrap.className = `db-lobby-cover-wrap${!isRandom ? ' is-vg-card' : ''}`;
+        if (isRandom) {
+          const img = document.createElement('img');
+          img.className = 'db-lobby-cover';
+          img.src = 'cards/card_back.webp';
+          img.alt = 'Cardfight!! Vanguard Card Back';
+          coverWrap.appendChild(img);
+        } else if (cover) {
+          const canvas = getHandCardCanvas(cover);
+          canvas.classList.add('db-lobby-cover');
+          coverWrap.appendChild(canvas);
+        }
         hero.appendChild(coverWrap);
       }
 
@@ -890,13 +896,12 @@ export class DeckBuilderOverlay {
       item.dataset.presetId = preset.id;
 
       const artWrap = document.createElement('div');
-      artWrap.className = 'db-preset-art-wrap';
-      if (cover?.imageUrl) {
-        const img = document.createElement('img');
-        img.className = 'db-preset-art';
-        img.src = cover.imageUrl;
-        img.alt = cover.name;
-        artWrap.appendChild(img);
+      artWrap.className = `db-preset-art-wrap${cover ? ' is-vg-card' : ''}`;
+      if (cover) {
+        const canvas = getHandCardCanvas(cover);
+        canvas.classList.add('db-preset-art');
+        artWrap.appendChild(canvas);
+        this.attachHoldToInspect(artWrap, cover);
       }
 
       const content = document.createElement('div');

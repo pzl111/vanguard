@@ -10666,32 +10666,33 @@ body {
 }
 
 /* ==========================================
-   DECK EDITOR — HOLD CARD TO INSPECT SKILL (MATCHES GAMEPLAY SPOTLIGHT)
+   LOBBY & PRESET CARDS — GAMEPLAY CARD DESIGN
    ========================================== */
-.db-hold-inspector {
-  position: fixed;
-  inset: 0;
-  z-index: 9100;
+.db-lobby-cover-wrap.is-vg-card,
+.db-preset-art-wrap.is-vg-card {
+  aspect-ratio: 400 / 580;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.db-lobby-cover-wrap.is-vg-card .db-lobby-cover,
+.db-preset-art-wrap.is-vg-card .db-preset-art {
   width: 100%;
-  padding: 20px 0;
-  background: rgba(2, 6, 23, 0.78);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  animation: spotlightFadeIn 0.2s ease-out both;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: none;
 }
 
-.db-hold-inspector .ability-cutin-title {
-  font-size: clamp(18px, 5vw, 22px);
-  text-shadow: 0 2px 12px rgba(250, 204, 21, 0.28);
+.db-preset-card .db-card-ambient-bg {
+  display: none !important;
 }
 
-.db-hold-inspector .vg-insp-skill-line {
-  color: #f1f5f9;
-  font-size: clamp(13.5px, 3.7vw, 15px);
-  line-height: 1.46;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+.db-preset-clan-card,
+.db-preset-clan-card.is-selected,
+.db-preset-clan-card:hover {
+  box-shadow: none !important;
 }
