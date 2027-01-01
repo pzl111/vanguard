@@ -33,7 +33,30 @@ export const ALL_SFX_URLS = [
 
 const STORAGE_KEY_MUSIC_VOL = 'vg_music_volume';
 const STORAGE_KEY_SFX_VOL = 'vg_sfx_volume';
+const STORAGE_KEY_MUSIC_MUTED = 'vg_music_muted';
+const STORAGE_KEY_SFX_MUTED = 'vg_sfx_muted';
 const TARGET_SFX_RMS = 0.16;
+
+function loadStoredBool(key: string, fallback: boolean): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+function saveStoredBool(key: string, value: boolean): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadStoredVolume(key: string, fallback: number): number {
   if (typeof window === 'undefined' || !window.localStorage) return fallback;
@@ -59,6 +82,8 @@ function saveStoredVolume(key: string, value: number): void {
 
 let musicVolume = loadStoredVolume(STORAGE_KEY_MUSIC_VOL, 0.7);
 let sfxVolume = loadStoredVolume(STORAGE_KEY_SFX_VOL, 0.5);
+let musicMuted = loadStoredBool(STORAGE_KEY_MUSIC_MUTED, false);
+let sfxMuted = loadStoredBool(STORAGE_KEY_SFX_MUTED, false);
 
 let lastAttackSoundIdx = -1;
 
@@ -114,9 +139,11 @@ export function getMusicVolume(): number {
   return musicVolume;
 }
 
-export function setMusicVolume(volume: number): void {
-  musicVolume = Math.max(0, Math.min(1, volume));
-  saveStoredVolume(STORAGE_KEY_MUSIC_VOL, musicVolume);
+export function isMusicMuted(): boolean {
+  return musicMuted;
+}
+
+function applyActiveBgmVolume(): void {
   const effective = getEffectiveBgmVolume();
   if (activeBgmAudio && !activeBgmAudio.paused) {
     cancelFade(activeBgmAudio);
@@ -128,8 +155,29 @@ export function setMusicVolume(volume: number): void {
   }
 }
 
+export function setMusicMuted(muted: boolean): void {
+  musicMuted = muted;
+  saveStoredBool(STORAGE_KEY_MUSIC_MUTED, musicMuted);
+  applyActiveBgmVolume();
+}
+
+export function setMusicVolume(volume: number): void {
+  musicVolume = Math.max(0, Math.min(1, volume));
+  saveStoredVolume(STORAGE_KEY_MUSIC_VOL, musicVolume);
+  applyActiveBgmVolume();
+}
+
 export function getSfxVolume(): number {
   return sfxVolume;
+}
+
+export function isSfxMuted(): boolean {
+  return sfxMuted;
+}
+
+export function setSfxMuted(muted: boolean): void {
+  sfxMuted = muted;
+  saveStoredBool(STORAGE_KEY_SFX_MUTED, sfxMuted);
 }
 
 export function setSfxVolume(volume: number): void {
@@ -245,11 +293,11 @@ function startBuffer(ctx: AudioContext, buf: AudioBuffer, volume: number): void 
 }
 
 function playSoundUrl(url: string, gainMultiplier = 1.0): void {
-  if (sfxVolume <= 0.001) return;
+  if (sfxMuted || sfxVolume <= 0.001) return;
   const ctx = getAudioContext();
   if (ctx) {
     const playNow = (buf: AudioBuffer | null) => {
-      if (!buf || !audioCtx || sfxVolume <= 0.001) return;
+      if (!buf || !audioCtx || sfxMuted || sfxVolume <= 0.001) return;
       const gainVal = (normalizedGains.get(url) ?? 1.0) * sfxVolume * gainMultiplier;
       if (audioCtx.state === 'suspended') {
         void audioCtx
@@ -413,6 +461,7 @@ const BGM_FADE_IN_MS = 750;
 const BGM_FADE_OUT_MS = 650;
 
 function getEffectiveBgmVolume(): number {
+  if (musicMuted) return 0;
   return Math.max(0, Math.min(1, BGM_MAX_VOLUME * musicVolume));
 }
 

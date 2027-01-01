@@ -105,6 +105,8 @@ export class MinimalVanguardApp {
   private revealOpponentHand = false;
   private showViewTuner = false;
   private mobileDrawerOpen = false;
+  private abilityCutinMinimized = false;
+  private abilityCutinPromptKey: string | null = null;
   private lastMobilePortrait = false;
   private prevMobileHandIds = new Set<string>();
   private prevSelectedHandIds = new Set<string>();
@@ -2912,43 +2914,132 @@ export class MinimalVanguardApp {
           this.hudLayer.appendChild(modal);
         }
       } else if (prompt.type === 'ABILITY_CONFIRM') {
+        const promptKey = `${prompt.playerId}:${prompt.sourceInstanceId}:${prompt.abilityId}`;
+        if (this.abilityCutinPromptKey !== promptKey) {
+          this.abilityCutinPromptKey = promptKey;
+          this.abilityCutinMinimized = false;
+        }
         const card = this.state.cards[prompt.sourceInstanceId];
         const def = card ? getCardDef(CARD_REGISTRY, card) : null;
         const stats = card
           ? getEffectiveStats(this.state, CARD_REGISTRY, prompt.sourceInstanceId)
           : null;
+        const unitName = def?.name ?? 'Activate Skill';
         const cutin = document.createElement('div');
-        cutin.className = 'ability-cutin';
+        cutin.className = `ability-cutin${this.abilityCutinMinimized ? ' is-minimized' : ''}`;
 
-        const inner = document.createElement('div');
-        inner.className = 'ability-cutin-inner';
+        const toggleMinimize = (e: Event) => {
+          e.stopPropagation();
+          this.abilityCutinMinimized = !this.abilityCutinMinimized;
+          this.render();
+        };
 
-        if (def && stats) {
-          const cardCanvas = createCardFaceCanvas(def, stats.power, stats.critical);
-          cardCanvas.classList.add('ability-cutin-card');
-          inner.appendChild(cardCanvas);
-        }
-
-        const content = document.createElement('div');
-        content.className = 'ability-cutin-content';
-        content.innerHTML = `
-          <div class="ability-cutin-title">${def?.name ?? 'Activate Skill'}</div>
-          <div class="ability-cutin-desc">${this.formatSkillHtml(prompt.description)}</div>
+        const topBorder = document.createElement('div');
+        topBorder.className = 'ability-cutin-top-border';
+        topBorder.innerHTML = `
+          <svg class="ability-cutin-top-svg" viewBox="0 0 600 20" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="acGoldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+                <stop offset="16%" stop-color="#fbbf24" stop-opacity="0.88" />
+                <stop offset="44%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="56%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="84%" stop-color="#fbbf24" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="acCyanSub" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+                <stop offset="30%" stop-color="#67e8f9" stop-opacity="0.7" />
+                <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.9" />
+                <stop offset="70%" stop-color="#67e8f9" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <!-- Seamless navy fill inside the two raised beveled wings so no dark gap shows -->
+            <polygon points="186,15 204,7 272,7 284,15" fill="rgba(8, 21, 43, 0.68)" />
+            <polygon points="316,15 328,7 396,7 414,15" fill="rgba(8, 21, 43, 0.68)" />
+            <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#acGoldBeam)" stroke-width="2" />
+            <line x1="115" y1="18.5" x2="485" y2="18.5" stroke="url(#acCyanSub)" stroke-width="1" />
+            <polygon points="214,11 262,11 258,14 218,14" fill="#fde047" opacity="0.78" />
+            <polygon points="338,11 386,11 382,14 342,14" fill="#fde047" opacity="0.78" />
+          </svg>
         `;
 
-        const row = document.createElement('div');
-        row.className = 'ability-cutin-actions';
-        row.append(
-          this.makeBtn('Activate', 'gold', () =>
-            this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: true })
-          ),
-          this.makeBtn('Decline', 'ghost', () =>
-            this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: false })
-          )
+        const crestHandle = document.createElement('button');
+        crestHandle.type = 'button';
+        crestHandle.className = 'ability-cutin-crest-handle';
+        crestHandle.setAttribute(
+          'aria-label',
+          this.abilityCutinMinimized ? 'Expand skill prompt' : 'Minimize skill prompt'
         );
-        content.appendChild(row);
-        inner.appendChild(content);
-        cutin.appendChild(inner);
+        crestHandle.setAttribute('aria-expanded', String(!this.abilityCutinMinimized));
+        crestHandle.title = this.abilityCutinMinimized ? 'Expand skill' : 'Minimize skill';
+        crestHandle.innerHTML = `
+          <span class="ability-cutin-crest-diamond" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              ${
+                this.abilityCutinMinimized
+                  ? '<polyline points="6 15 12 9 18 15" />'
+                  : '<polyline points="6 9 12 15 18 9" />'
+              }
+            </svg>
+          </span>
+        `;
+        crestHandle.onclick = toggleMinimize;
+        topBorder.appendChild(crestHandle);
+        cutin.appendChild(topBorder);
+
+        if (this.abilityCutinMinimized) {
+          const mini = document.createElement('div');
+          mini.className = 'ability-cutin-mini';
+          mini.onclick = toggleMinimize;
+          mini.innerHTML = `
+            <span class="ability-cutin-mini-kicker">◆ SKILL</span>
+            <span class="ability-cutin-mini-name">${unitName}</span>
+          `;
+          cutin.appendChild(mini);
+        } else {
+          const runeWrap = document.createElement('div');
+          runeWrap.className = 'ability-cutin-rune-wrap';
+          runeWrap.setAttribute('aria-hidden', 'true');
+          runeWrap.innerHTML = `<img class="ability-cutin-rune-img" src="mat/vc_circle_rune.png" alt="" />`;
+          cutin.appendChild(runeWrap);
+
+          const inner = document.createElement('div');
+          inner.className = 'ability-cutin-inner';
+
+          if (def && stats) {
+            const cardCanvas = createCardFaceCanvas(def, stats.power, stats.critical);
+            cardCanvas.classList.add('ability-cutin-card');
+            inner.appendChild(cardCanvas);
+          }
+
+          const content = document.createElement('div');
+          content.className = 'ability-cutin-content';
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'ability-cutin-title';
+          titleEl.textContent = unitName;
+
+          const descEl = document.createElement('div');
+          descEl.className = 'ability-cutin-desc';
+          descEl.innerHTML = this.formatSkillHtml(prompt.description);
+
+          const row = document.createElement('div');
+          row.className = 'ability-cutin-actions';
+          row.append(
+            this.makeBtn('Activate', 'gold', () =>
+              this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: true })
+            ),
+            this.makeBtn('Decline', 'ghost', () =>
+              this.dispatch({ type: 'RESPOND_PROMPT', playerId: prompt.playerId, accept: false })
+            )
+          );
+          content.append(titleEl, descEl, row);
+          inner.appendChild(content);
+          cutin.appendChild(inner);
+        }
         this.hudLayer.appendChild(cutin);
       }
     } else if (this.state.phase === 'RIDE') {
