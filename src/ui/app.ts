@@ -630,7 +630,6 @@ export class MinimalVanguardApp {
       const diamondStroke = isOpp ? '#fecdd3' : '#fef08a';
       const subColorA = isOpp ? '#f43f5e' : '#38bdf8';
       const subColorB = isOpp ? '#fda4af' : '#67e8f9';
-      const wingFill = 'rgba(8, 21, 43, 0.68)';
 
       this.revealEl.className = `reveal-banner ${tone}`;
       this.revealEl.innerHTML = `
@@ -654,8 +653,6 @@ export class MinimalVanguardApp {
                 <stop offset="100%" stop-color="${subColorA}" stop-opacity="0" />
               </linearGradient>
             </defs>
-            <polygon points="186,15 204,7 272,7 284,15" fill="${wingFill}" />
-            <polygon points="316,15 328,7 396,7 414,15" fill="${wingFill}" />
             <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#rsBeam)" stroke-width="2" />
             <line x1="115" y1="18.5" x2="485" y2="18.5" stroke="url(#rsSub)" stroke-width="1" />
             <polygon points="214,11 262,11 258,14 218,14" fill="${chevColor}" opacity="0.78" />
@@ -3037,9 +3034,6 @@ export class MinimalVanguardApp {
                 <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
               </linearGradient>
             </defs>
-            <!-- Seamless navy fill inside the two raised beveled wings so no dark gap shows -->
-            <polygon points="186,15 204,7 272,7 284,15" fill="rgba(8, 21, 43, 0.68)" />
-            <polygon points="316,15 328,7 396,7 414,15" fill="rgba(8, 21, 43, 0.68)" />
             <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#acGoldBeam)" stroke-width="2" />
             <line x1="115" y1="18.5" x2="485" y2="18.5" stroke="url(#acCyanSub)" stroke-width="1" />
             <polygon points="214,11 262,11 258,14 218,14" fill="#fde047" opacity="0.78" />
@@ -3215,24 +3209,35 @@ export class MinimalVanguardApp {
           : 'Call units to Rear-guard circles, click a side Rear-guard to move/swap, or advance to Battle';
       }
 
-      // Floating action menu anchored directly above the clicked card on the field (never on the side dock!)
+      // Field card HUD: compact 1-line action buttons on the right of the clicked card
       if (selUnitId && selDef && this.selectedFieldCircle) {
         const hasSoul = this.selectedFieldCircle === 'VC' && this.state.players[viewing].soul.length > 0;
         if (selActs.length > 0 || hasSoul) {
+          const rect = this.scene3d?.getCircleScreenRect(this.selectedFieldCircle, false) ?? null;
+          const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+
           const menu = document.createElement('div');
           menu.className = 'field-card-menu';
-          const screenPos = this.scene3d?.getCircleScreenPosition(this.selectedFieldCircle, false);
-          if (screenPos) {
-            const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
-            const halfMenuW = mobilePortrait ? 106 : 96;
-            const clampedX = Math.max(
-              halfMenuW,
-              Math.min(vw - halfMenuW, Math.round(screenPos.x))
-            );
-            const minTop = mobilePortrait ? 126 : 76;
-            menu.style.left = `${clampedX}px`;
-            menu.style.top = `${Math.max(minTop, Math.round(screenPos.y - 36))}px`;
+
+          if (rect) {
+            const rightEdge = Math.round(rect.right + 10);
+            menu.style.left = `${rightEdge}px`;
+
+            const minTop = mobilePortrait ? 120 : 84;
+            const maxTop = Math.max(minTop, vh - (mobilePortrait ? 170 : 120));
+            const clampedY = Math.max(minTop, Math.min(maxTop, Math.round(rect.cy)));
+            menu.style.top = `${clampedY}px`;
+
+            // Keep inside viewport right edge after measuring real button width
+            requestAnimationFrame(() => {
+              const menuW = menu.offsetWidth;
+              if (menuW > 0 && rightEdge + menuW > vw - 8) {
+                menu.style.left = `${Math.max(8, vw - menuW - 8)}px`;
+              }
+            });
           } else {
+            menu.classList.add('is-centered');
             menu.style.left = '50%';
             menu.style.top = '56%';
           }

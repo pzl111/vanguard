@@ -1529,20 +1529,43 @@ body {
   transform: translateY(-50%);
   padding: 34px 44px 32px;
   min-height: 232px;
-  background: linear-gradient(
-    90deg,
-    rgba(6, 15, 32, 0) 0%,
-    rgba(8, 21, 43, 0.68) 14%,
-    rgba(8, 21, 43, 0.68) 86%,
-    rgba(6, 15, 32, 0) 100%
-  );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: transparent;
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 23;
   animation: cutinReveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ability-cutin::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0 0 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 15, 32, 0) 0%,
+    rgba(8, 21, 43, 0.86) 14%,
+    rgba(8, 21, 43, 0.86) 86%,
+    rgba(6, 15, 32, 0) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  clip-path: polygon(
+    0% 8px,
+    31% 8px,
+    34% 0px,
+    45.333% 0px,
+    47.333% 8px,
+    52.667% 8px,
+    54.667% 0px,
+    66% 0px,
+    69% 8px,
+    100% 8px,
+    100% 100%,
+    0% 100%
+  );
 }
 
 .ability-cutin.is-minimized {
@@ -1554,11 +1577,16 @@ body {
   min-height: 0;
   width: min(92vw, 440px);
   padding: 12px 18px;
-  border-radius: 12px;
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  background: linear-gradient(180deg, rgba(8, 21, 43, 0.76) 0%, rgba(3, 8, 20, 0.84) 100%);
+  border-radius: 0 0 12px 12px;
+  border: none;
+  background: transparent;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
   animation: none;
+}
+
+.ability-cutin.is-minimized::before {
+  background: linear-gradient(180deg, rgba(8, 21, 43, 0.88) 0%, rgba(3, 8, 20, 0.94) 100%);
+  border-radius: 0 0 12px 12px;
 }
 
 .ability-cutin::after {
@@ -1635,21 +1663,44 @@ body {
   border: none;
   border-radius: 0;
   padding: 28px 44px 26px;
-  background: linear-gradient(
-    90deg,
-    rgba(6, 15, 32, 0) 0%,
-    rgba(8, 21, 43, 0.68) 14%,
-    rgba(8, 21, 43, 0.68) 86%,
-    rgba(6, 15, 32, 0) 100%
-  );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: transparent;
   box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 28px;
   overflow: visible;
+}
+
+.reveal-banner.skill::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0 0 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 15, 32, 0) 0%,
+    rgba(8, 21, 43, 0.86) 14%,
+    rgba(8, 21, 43, 0.86) 86%,
+    rgba(6, 15, 32, 0) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  clip-path: polygon(
+    0% 8px,
+    31% 8px,
+    34% 0px,
+    45.333% 0px,
+    47.333% 8px,
+    52.667% 8px,
+    54.667% 0px,
+    66% 0px,
+    69% 8px,
+    100% 8px,
+    100% 100%,
+    0% 100%
+  );
 }
 
 .reveal-banner.skill .reveal-card-img,
@@ -3283,51 +3334,54 @@ body {
 }
 
 /* ==========================================
-   FLOATING IN-FIELD CARD ACTION MENU
+   FLOATING IN-FIELD CARD ACTION BUTTONS
    ========================================== */
+@keyframes hudRibbonInRight {
+  from {
+    opacity: 0;
+    transform: translate(-10px, -50%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
 .field-card-menu {
   position: absolute;
-  transform: translate(-50%, -100%);
+  transform: translate(0, -50%);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px;
-  background: rgba(8, 13, 26, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(250, 204, 21, 0.7);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 22px rgba(250, 204, 21, 0.28);
+  align-items: flex-start;
+  gap: 7px;
+  padding: 0;
+  background: transparent;
+  border: none;
   z-index: 20;
+  animation: hudRibbonInRight 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.field-card-menu.is-centered {
+  transform: translate(-50%, -50%);
   animation: showcasePop 0.16s ease-out;
 }
 
 .field-menu-btn {
-  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   border: none;
-  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.12s ease, filter 0.12s ease;
-}
-
-.field-menu-btn:hover {
-  transform: scale(1.04);
-  filter: brightness(1.12);
-}
-
-.field-menu-btn.gold {
-  background: linear-gradient(135deg, #facc15 0%, #d97706 100%);
-  color: #0b1120;
-}
-
-.field-menu-btn.cyan {
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-  color: #ffffff;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.14s ease, filter 0.14s ease;
 }
 
 /* ==========================================
@@ -4139,7 +4193,7 @@ body {
 }
 
 .mobile-portrait .field-menu-btn {
-  padding: 10px 14px;
+  padding: 9px 14px;
   font-size: 13.5px;
   min-height: 40px;
 }
@@ -4432,12 +4486,16 @@ body {
   min-height: 224px;
   z-index: 50;
   padding: 26px 16px max(26px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(8, 21, 43, 0.68) 0%, rgba(3, 8, 20, 0.8) 100%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 -14px 38px rgba(0, 0, 0, 0.8);
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 -12px 28px rgba(0, 0, 0, 0.72));
   overflow: visible;
   animation: mobileCutinUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mobile-portrait .ability-cutin::before {
+  background: linear-gradient(180deg, rgba(8, 21, 43, 0.86) 0%, rgba(3, 8, 20, 0.93) 100%);
+  border-radius: 0;
 }
 
 .mobile-portrait .ability-cutin.is-minimized {
@@ -4450,6 +4508,10 @@ body {
   border-radius: 0;
   border: none;
   padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+}
+
+.mobile-portrait .ability-cutin.is-minimized::before {
+  border-radius: 0;
 }
 
 .mobile-portrait .ability-cutin::after {
@@ -4535,10 +4597,9 @@ body {
   clip-path: none;
   border: none;
   padding: 24px 16px max(24px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(8, 21, 43, 0.68) 0%, rgba(3, 8, 20, 0.8) 100%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 -14px 38px rgba(0, 0, 0, 0.78);
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 -12px 28px rgba(0, 0, 0, 0.72));
   overflow: visible;
   z-index: 50;
   display: flex;
@@ -4549,17 +4610,38 @@ body {
   animation: mobileCutinUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.mobile-portrait .reveal-banner.skill::before {
+  display: block;
+  background: linear-gradient(180deg, rgba(8, 21, 43, 0.86) 0%, rgba(3, 8, 20, 0.93) 100%);
+}
+
 .mobile-portrait .reveal-banner.skill.opp-skill {
   top: 0;
   bottom: auto;
   padding: max(22px, env(safe-area-inset-top)) 16px 24px;
-  background: linear-gradient(180deg, rgba(3, 8, 20, 0.8) 0%, rgba(8, 21, 43, 0.68) 100%);
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.78);
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.72));
   animation: mobileCutinDown 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.mobile-portrait .reveal-banner.skill::before {
-  display: none;
+.mobile-portrait .reveal-banner.skill.opp-skill::before {
+  inset: 0 0 -8px 0;
+  background: linear-gradient(180deg, rgba(3, 8, 20, 0.93) 0%, rgba(8, 21, 43, 0.86) 100%);
+  clip-path: polygon(
+    0% 0%,
+    100% 0%,
+    100% calc(100% - 8px),
+    69% calc(100% - 8px),
+    66% 100%,
+    54.667% 100%,
+    52.667% calc(100% - 8px),
+    47.333% calc(100% - 8px),
+    45.333% 100%,
+    34% 100%,
+    31% calc(100% - 8px),
+    0% calc(100% - 8px)
+  );
 }
 
 .mobile-portrait .reveal-banner.skill.opp-skill .reveal-skill-border {
@@ -6974,7 +7056,7 @@ body {
   --btn-outline: #22d3ee;
   border-radius: 0;
   letter-spacing: 0.1em;
-  background-color: rgba(4, 10, 20, 0.35);
+  background-color: rgba(4, 10, 20, 0.55);
   background-image:
     linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
     linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
@@ -6994,7 +7076,7 @@ body {
 
 .field-menu-btn.gold,
 .field-menu-btn.cyan {
-  background-color: rgba(4, 10, 20, 0.35);
+  background-color: rgba(4, 10, 20, 0.55);
   background-image:
     linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
     linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);

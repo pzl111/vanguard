@@ -2794,6 +2794,64 @@ export class Vanguard3DScene {
     };
   }
 
+  public getCircleScreenRect(
+    circleId: CircleId,
+    isTop: boolean
+  ): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+    cx: number;
+    cy: number;
+  } | null {
+    const w = this.renderer.domElement.clientWidth;
+    const h = this.renderer.domElement.clientHeight;
+    if (w <= 0 || h <= 0) return null;
+
+    const pos = getCirclePosition(circleId, isTop);
+    const halfW = CARD_WIDTH / 2;
+    const halfH = CARD_HEIGHT / 2;
+    const y = pos.y + 0.05;
+    this.matGroup.updateMatrixWorld(true);
+
+    const corners = [
+      new THREE.Vector3(pos.x - halfW, y, pos.z - halfH),
+      new THREE.Vector3(pos.x + halfW, y, pos.z - halfH),
+      new THREE.Vector3(pos.x - halfW, y, pos.z + halfH),
+      new THREE.Vector3(pos.x + halfW, y, pos.z + halfH),
+    ];
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const c of corners) {
+      this.matGroup.localToWorld(c);
+      c.project(this.camera);
+      const sx = ((c.x + 1) / 2) * w;
+      const sy = ((1 - c.y) / 2) * h;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+
+    return {
+      left: minX,
+      top: minY,
+      right: maxX,
+      bottom: maxY,
+      width: Math.max(1, maxX - minX),
+      height: Math.max(1, maxY - minY),
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+    };
+  }
+
   public dispose(): void {
     this.clearLongPress();
     cancelAnimationFrame(this.rafId);
