@@ -3136,7 +3136,14 @@ export class MinimalVanguardApp {
           this.makeBtn('Final Turn', 'crimson', () => {
             this.finalTurnTurnNumber = this.state.turnNumber;
             this.finalTurnPlayer = viewing;
-            playFinalTurnMusic();
+            const sampleCardId =
+              vgId ??
+              this.state.players[viewing].hand[0] ??
+              this.state.players[viewing].deck[0];
+            const clan = sampleCardId
+              ? getCardDef(CARD_REGISTRY, this.state.cards[sampleCardId]).clan
+              : undefined;
+            playFinalTurnMusic(clan);
             this.render(false);
           })
         );
