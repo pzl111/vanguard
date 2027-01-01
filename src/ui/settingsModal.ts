@@ -1,5 +1,11 @@
 import { fitButtonsIn } from './fitButtons.ts';
-import { isFullscreen, isFullscreenSupported, toggleAppFullscreen } from './fullscreen.ts';
+import {
+  isFullscreen,
+  isFullscreenSupported,
+  isIOSDevice,
+  isStandaloneDisplayMode,
+  toggleAppFullscreen,
+} from './fullscreen.ts';
 import {
   getMusicVolume,
   getSfxVolume,
@@ -193,34 +199,88 @@ export function openAudioSettingsModal(container: HTMLElement = document.body): 
     })
   );
 
-  if (isFullscreenSupported()) {
-    const fsRow = document.createElement('div');
-    fsRow.className = 'vg-setting-row vg-setting-row-action';
+  const fsBlock = document.createElement('div');
+  fsBlock.className = 'vg-setting-row vg-setting-row-display';
 
-    const label = document.createElement('span');
-    label.className = 'vg-setting-label';
-    label.textContent = 'Display';
+  const fsRow = document.createElement('div');
+  fsRow.className = 'vg-setting-row-action';
 
-    const fsBtn = document.createElement('button');
-    fsBtn.type = 'button';
-    fsBtn.className = 'vg-setting-action-btn';
+  const label = document.createElement('span');
+  label.className = 'vg-setting-label';
+  label.textContent = 'Display';
 
-    const syncFsBtn = () => {
-      const active = isFullscreen();
+  const fsBtn = document.createElement('button');
+  fsBtn.type = 'button';
+  fsBtn.className = 'vg-setting-action-btn';
+
+  const fsHint = document.createElement('div');
+  fsHint.className = 'vg-setting-hint';
+  fsHint.hidden = true;
+
+  const canUseFsApi = isFullscreenSupported();
+  const isStandalone = isStandaloneDisplayMode();
+  const isIOS = isIOSDevice();
+
+  const showFallbackHint = () => {
+    if (isStandalone) {
+      fsHint.textContent = 'Already running in fullscreen app mode.';
+    } else if (isIOS) {
+      fsHint.textContent =
+        'iOS browsers restrict automatic fullscreen. Tap Share → Add to Home Screen for true fullscreen, or tap aA / ▤ → Hide Toolbar.';
+    } else {
+      fsHint.textContent = 'Fullscreen is blocked or unavailable in this browser.';
+    }
+    fsHint.hidden = false;
+  };
+
+  const syncFsBtn = () => {
+    const active = isFullscreen() || (isStandalone && !canUseFsApi);
+    if (isStandalone && !canUseFsApi) {
+      fsBtn.textContent = '⛶ Fullscreen Active';
+      fsBtn.disabled = true;
+    } else {
       fsBtn.textContent = active ? '⛶ Exit Fullscreen' : '⛶ Fullscreen';
-      fsBtn.classList.toggle('is-active', active);
-      fsBtn.setAttribute('aria-pressed', String(active));
-    };
-    syncFsBtn();
+      fsBtn.disabled = false;
+    }
+    fsBtn.classList.toggle('is-active', active);
+    fsBtn.setAttribute('aria-pressed', String(active));
+  };
+  syncFsBtn();
 
-    fsBtn.onclick = () => {
+  if (!canUseFsApi && !isStandalone && isIOS) {
+    showFallbackHint();
+  }
+
+  fsBtn.onclick = () => {
+    if (canUseFsApi) {
+      // Request fullscreen synchronously inside the click handler before playing audio
+      // so Safari/iOS WebKit preserves transient user activation.
+      const wasActive = isFullscreen();
+      const fsPromise = toggleAppFullscreen();
       playMenuClickSound();
-      void toggleAppFullscreen().finally(() => {
-        syncFsBtn();
-      });
-    };
+      void fsPromise
+        .then((entered) => {
+          if (!wasActive && !entered && !isFullscreen()) {
+            showFallbackHint();
+          } else {
+            fsHint.hidden = true;
+          }
+        })
+        .finally(() => {
+          syncFsBtn();
+        });
+    } else {
+      playMenuClickSound();
+      window.scrollTo?.(0, 1);
+      showFallbackHint();
+    }
+  };
 
-    const onFsChange = () => syncFsBtn();
+  if (canUseFsApi) {
+    const onFsChange = () => {
+      if (isFullscreen()) fsHint.hidden = true;
+      syncFsBtn();
+    };
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
     cleanupListeners = () => {
@@ -228,10 +288,11 @@ export function openAudioSettingsModal(container: HTMLElement = document.body): 
       document.removeEventListener('webkitfullscreenchange', onFsChange);
     };
     activeCleanup = cleanupListeners;
-
-    fsRow.append(label, fsBtn);
-    body.append(fsRow);
   }
+
+  fsRow.append(label, fsBtn);
+  fsBlock.append(fsRow, fsHint);
+  body.append(fsBlock);
 
   const footer = document.createElement('div');
   footer.className = 'vg-settings-footer';

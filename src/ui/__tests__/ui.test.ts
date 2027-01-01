@@ -92,6 +92,104 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     });
   });
 
+  it('still shows a Fullscreen button with guidance in settings when the Fullscreen API is unavailable (e.g. iPhone Safari)', () => {
+    const prevRequestFullscreen = document.documentElement.requestFullscreen;
+    const prevWebkitRequestFullscreen = (document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: unknown;
+    }).webkitRequestFullscreen;
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+    Object.defineProperty(document.documentElement, 'webkitRequestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    openAudioSettingsModal(container);
+
+    const fsBtn = findButton(container, 'Fullscreen');
+    expect(fsBtn).toBeTruthy();
+    fsBtn!.click();
+    const hint = container.querySelector<HTMLElement>('.vg-setting-hint');
+    expect(hint).toBeTruthy();
+    expect(hint!.hidden).toBe(false);
+    expect(hint!.textContent).toBeTruthy();
+
+    container.remove();
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: prevRequestFullscreen,
+    });
+    Object.defineProperty(document.documentElement, 'webkitRequestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: prevWebkitRequestFullscreen,
+    });
+  });
+
+  it('retries auto-fullscreen on the next user tap if the startup tap fails', async () => {
+    let calls = 0;
+    const requestFullscreen = vi.fn().mockImplementation(() => {
+      calls += 1;
+      // Fail on the first two attempts (with options + fallback without options), succeed on retry
+      if (calls <= 2) {
+        return Promise.reject(new Error('NotAllowedError'));
+      }
+      return Promise.resolve(undefined);
+    });
+    const prevRequestFullscreen = document.documentElement.requestFullscreen;
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: requestFullscreen,
+    });
+
+    const screen = document.createElement('button');
+    screen.id = 'startup-screen';
+    screen.disabled = true;
+    screen.innerHTML = `
+      <span id="startup-title"></span>
+      <span id="startup-status"></span>
+      <span class="startup-spinner"></span>
+      <span id="startup-action" hidden></span>
+    `;
+    document.body.appendChild(screen);
+
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+      skipDeckSetup: true,
+    });
+
+    await new Promise((resolve) => window.setTimeout(resolve, 700));
+    screen.click();
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    const callsAfterStartup = requestFullscreen.mock.calls.length;
+    expect(callsAfterStartup).toBeGreaterThanOrEqual(1);
+
+    // Next tap retries and succeeds
+    window.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    expect(requestFullscreen.mock.calls.length).toBeGreaterThan(callsAfterStartup);
+
+    screen.remove();
+    root.remove();
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      writable: true,
+      value: prevRequestFullscreen,
+    });
+  });
+
   it('lets the player pick a clan first in Select Preset and filters presets below it', () => {
     const overlay = new DeckBuilderOverlay({
       p1Deck: getRoyalPaladinStarterDeck(),

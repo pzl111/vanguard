@@ -45,8 +45,10 @@ import {
 } from '../renderer3d/scene3d.ts';
 import { preloadAllGameAssets } from './assetPreloader.ts';
 import {
+  initAutoFullscreen,
   isFullscreen,
   isFullscreenSupported,
+  isStandaloneDisplayMode,
   requestAppFullscreen,
   toggleAppFullscreen,
 } from './fullscreen.ts';
@@ -334,10 +336,14 @@ export class MinimalVanguardApp {
     screen.disabled = true;
     screen.setAttribute('aria-hidden', 'true');
     screen.classList.add('is-dismissed');
-    playMenuClickSound();
-    if (isFullscreenSupported()) {
-      void requestAppFullscreen();
+    if (isFullscreenSupported() && !isStandaloneDisplayMode()) {
+      void requestAppFullscreen().then((ok) => {
+        if (!ok && !isFullscreen()) {
+          initAutoFullscreen();
+        }
+      });
     }
+    playMenuClickSound();
     if (this.isDeckSetupOpen) {
       playLobbyMusic();
     } else {

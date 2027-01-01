@@ -8744,13 +8744,29 @@ body {
   color: #fda4af;
 }
 
+.vg-setting-row-display {
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
 .vg-setting-row-action {
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.vg-setting-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(186, 230, 253, 0.78);
+}
+
+.vg-setting-action-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
 }
 
 .vg-setting-action-btn {
