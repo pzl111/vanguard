@@ -3558,6 +3558,13 @@ export class MinimalVanguardApp {
         this.render();
       };
 
+      const chevronLeftSvg =
+        '<svg class="cam-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5L6 8l4.5 4.5"/></svg>';
+      const chevronRightSvg =
+        '<svg class="cam-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L10 8l-4.5 4.5"/></svg>';
+      const crossSvg =
+        '<svg class="cam-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+
       const leftBtn = document.createElement('button');
       leftBtn.type = 'button';
       leftBtn.className = `cam-side-btn left ${this.cameraPan === 'LEFT' ? 'active' : ''}`;
@@ -3566,19 +3573,19 @@ export class MinimalVanguardApp {
         this.cameraPan === 'CENTER' ? 'Pan camera to Damage Zone' : 'Return camera to center'
       );
       if (this.cameraPan === 'CENTER') {
-        leftBtn.innerHTML = '<span class="cam-arrow">◀</span><span class="cam-lbl">DMG</span>';
+        leftBtn.innerHTML = `<span class="cam-arrow">${chevronLeftSvg}</span><span class="cam-lbl">DMG</span>`;
         leftBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('LEFT');
         };
       } else if (this.cameraPan === 'LEFT') {
-        leftBtn.innerHTML = '<span class="cam-arrow">✕</span><span class="cam-lbl">BACK</span>';
+        leftBtn.innerHTML = `<span class="cam-arrow">${crossSvg}</span><span class="cam-lbl">BACK</span>`;
         leftBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('CENTER');
         };
       } else {
-        leftBtn.innerHTML = '<span class="cam-arrow">◀</span><span class="cam-lbl">FIELD</span>';
+        leftBtn.innerHTML = `<span class="cam-arrow">${chevronLeftSvg}</span><span class="cam-lbl">FIELD</span>`;
         leftBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('CENTER');
@@ -3593,19 +3600,19 @@ export class MinimalVanguardApp {
         this.cameraPan === 'CENTER' ? 'Pan camera to Deck Zone' : 'Return camera to center'
       );
       if (this.cameraPan === 'CENTER') {
-        rightBtn.innerHTML = '<span class="cam-arrow">▶</span><span class="cam-lbl">DECK</span>';
+        rightBtn.innerHTML = `<span class="cam-arrow">${chevronRightSvg}</span><span class="cam-lbl">DECK</span>`;
         rightBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('RIGHT');
         };
       } else if (this.cameraPan === 'RIGHT') {
-        rightBtn.innerHTML = '<span class="cam-arrow">✕</span><span class="cam-lbl">BACK</span>';
+        rightBtn.innerHTML = `<span class="cam-arrow">${crossSvg}</span><span class="cam-lbl">BACK</span>`;
         rightBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('CENTER');
         };
       } else {
-        rightBtn.innerHTML = '<span class="cam-arrow">▶</span><span class="cam-lbl">FIELD</span>';
+        rightBtn.innerHTML = `<span class="cam-arrow">${chevronRightSvg}</span><span class="cam-lbl">FIELD</span>`;
         rightBtn.onclick = (e) => {
           e.stopPropagation();
           setPan('CENTER');
