@@ -7,7 +7,11 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
-import { getHandCardCanvas, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
+import {
+  createCardFaceCanvas,
+  getHandCardCanvas,
+  TRIGGER_ICON_URLS,
+} from '../renderer3d/cardTexture.ts';
 import { fitButtonsIn } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
@@ -19,6 +23,7 @@ export interface DeckBuilderOptions {
   p2Random?: boolean;
   vsBot: boolean;
   allowCancel?: boolean;
+  formatSkillHtml?: (text: string) => string;
   onStart: (result: {
     p1Deck: DeckConfig;
     p2Deck: DeckConfig;
@@ -209,7 +214,10 @@ export class DeckBuilderOverlay {
   private clanFilter: ClanFilter = 'ALL';
   private gradeFilter: GradeFilter = 'ALL';
   private searchQuery = '';
-  private inspectedCardId: string | null = null;
+  private holdOverlayEl: HTMLDivElement | null = null;
+  private readonly dismissHoldOverlay = () => {
+    this.hideHoldInspector();
+  };
   private options: DeckBuilderOptions;
 
   constructor(options: DeckBuilderOptions) {
@@ -230,11 +238,173 @@ export class DeckBuilderOverlay {
         playMenuClickSound();
       }
     });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', this.dismissHoldOverlay, true);
+      window.addEventListener('pointercancel', this.dismissHoldOverlay, true);
+      window.addEventListener('blur', this.dismissHoldOverlay);
+    }
     this.render();
+  }
+
+  private showHoldInspector(def: CardDefinition): void {
+    this.hideHoldInspector();
+    const fmt = this.options.formatSkillHtml ?? ((t: string) => t);
+    const skillLabel =
+      def.skillIcon === 'TWIN_DRIVE'
+        ? 'TwinDrive!!'
+        : def.skillIcon === 'INTERCEPT'
+          ? 'Intercept'
+          : 'Boost';
+    const shieldPart = def.baseShield > 0 ? ` · SHIELD ${def.baseShield}` : '';
+    const trigPart = def.triggerType ? ` · ${def.triggerType} TRIGGER` : '';
+
+    const abilitiesHtml =
+      def.abilities.length > 0
+        ? def.abilities
+            .map((a) => `<div class="vg-insp-skill-line">${fmt(a.description)}</div>`)
+            .join('')
+        : `<div class="vg-insp-skill-line">${fmt(
+            `${skillLabel} unit${def.triggerType ? ` • ${def.triggerType} Trigger (+5000 Power)` : ''}.`
+          )}</div>`;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'db-hold-inspector';
+
+    const inner = document.createElement('div');
+    inner.className = 'mobile-spotlight-stack';
+
+    const cardCanvas = createCardFaceCanvas(def, def.basePower, def.baseCritical);
+    cardCanvas.classList.add('mobile-spotlight-card');
+    inner.appendChild(cardCanvas);
+
+    const box = document.createElement('div');
+    box.className = 'mobile-spotlight-box';
+    box.innerHTML = `
+      <div class="mobile-spotlight-top-border" aria-hidden="true">
+        <svg class="mobile-spotlight-top-svg" viewBox="0 0 600 20" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="dbMsGoldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+              <stop offset="4%" stop-color="#f59e0b" stop-opacity="0" />
+              <stop offset="20%" stop-color="#fbbf24" stop-opacity="0.78" />
+              <stop offset="42%" stop-color="#fef08a" stop-opacity="1" />
+              <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="58%" stop-color="#fef08a" stop-opacity="1" />
+              <stop offset="80%" stop-color="#fbbf24" stop-opacity="0.78" />
+              <stop offset="96%" stop-color="#f59e0b" stop-opacity="0" />
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="dbMsCyanSub" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+              <stop offset="14%" stop-color="#38bdf8" stop-opacity="0" />
+              <stop offset="32%" stop-color="#67e8f9" stop-opacity="0.72" />
+              <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.9" />
+              <stop offset="68%" stop-color="#67e8f9" stop-opacity="0.72" />
+              <stop offset="86%" stop-color="#38bdf8" stop-opacity="0" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#dbMsGoldBeam)" stroke-width="2.2" />
+          <line x1="60" y1="18.5" x2="540" y2="18.5" stroke="url(#dbMsCyanSub)" stroke-width="1" />
+          <polygon points="214,11 262,11 258,14 218,14" fill="#fde047" opacity="0.78" />
+          <polygon points="338,11 386,11 382,14 342,14" fill="#fde047" opacity="0.78" />
+          <polygon points="300,3 309,11 300,19 291,11" fill="#071326" stroke="#fef08a" stroke-width="1.6" />
+          <polygon points="300,7 304,11 300,15 296,11" fill="#ffffff" />
+        </svg>
+      </div>
+      <div class="mobile-spotlight-rune-wrap" aria-hidden="true">
+        <img class="mobile-spotlight-rune-img" src="mat/vc_circle_rune.png" alt="" />
+      </div>
+      <div class="mobile-spotlight-content">
+        <div class="mobile-insp-kicker">G${def.grade} · ${def.clan} · ${skillLabel}${shieldPart}${trigPart}</div>
+        <div class="ability-cutin-title">${def.name}</div>
+        <div class="mobile-spotlight-divider" aria-hidden="true"></div>
+        <div class="ability-cutin-desc mobile-spotlight-skills">${abilitiesHtml}</div>
+      </div>
+    `;
+    inner.appendChild(box);
+    overlay.appendChild(inner);
+    this.el.appendChild(overlay);
+    this.holdOverlayEl = overlay;
+  }
+
+  private hideHoldInspector(): void {
+    if (this.holdOverlayEl) {
+      this.holdOverlayEl.remove();
+      this.holdOverlayEl = null;
+    }
+  }
+
+  private attachHoldToInspect(el: HTMLElement, def: CardDefinition): void {
+    let timer: number | null = null;
+    let longPressed = false;
+    let startX = 0;
+    let startY = 0;
+
+    const cancel = () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('button')) return;
+      longPressed = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      cancel();
+      timer = window.setTimeout(() => {
+        timer = null;
+        longPressed = true;
+        this.showHoldInspector(def);
+      }, 260);
+    });
+    el.addEventListener('pointermove', (ev) => {
+      if (timer === null) return;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+        cancel();
+      }
+    });
+    el.addEventListener('pointerup', () => {
+      cancel();
+      if (longPressed) this.hideHoldInspector();
+    });
+    el.addEventListener('pointercancel', () => {
+      cancel();
+      if (longPressed) this.hideHoldInspector();
+    });
+    el.addEventListener('pointerleave', () => {
+      cancel();
+    });
+    el.addEventListener(
+      'click',
+      (ev) => {
+        if (longPressed) {
+          longPressed = false;
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      },
+      true
+    );
   }
 
   public getElement(): HTMLElement {
     return this.el;
+  }
+
+  public dispose(): void {
+    this.hideHoldInspector();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.dismissHoldOverlay, true);
+      window.removeEventListener('pointercancel', this.dismissHoldOverlay, true);
+      window.removeEventListener('blur', this.dismissHoldOverlay);
+    }
+    this.el.remove();
   }
 
   private getDeck(pid: PlayerId): DeckConfig {
@@ -452,7 +622,6 @@ export class DeckBuilderOverlay {
         this.randomPlayers[pid] = false;
         this.view = { kind: 'EDITOR', playerId: pid };
         this.mobileTab = 'CATALOG';
-        this.inspectedCardId = null;
         this.render();
       };
 
@@ -791,7 +960,6 @@ export class DeckBuilderOverlay {
     backBtn.textContent = '← Done';
     backBtn.onclick = () => {
       this.view = { kind: 'LOBBY' };
-      this.inspectedCardId = null;
       this.render();
     };
 
@@ -913,12 +1081,9 @@ export class DeckBuilderOverlay {
       const isStarter = currentDeck.starter === def.id;
 
       const tile = document.createElement('div');
-      tile.className = `db-card-tile ${count > 0 ? 'in-deck' : ''} ${this.inspectedCardId === def.id ? 'inspected' : ''}`;
+      tile.className = `db-card-tile ${count > 0 ? 'in-deck' : ''}`;
       tile.dataset.cardId = def.id;
-      tile.onclick = () => {
-        this.inspectedCardId = this.inspectedCardId === def.id ? null : def.id;
-        this.render();
-      };
+      this.attachHoldToInspect(tile, def);
 
       const artWrap = document.createElement('div');
       artWrap.className = 'db-card-art-wrap';
@@ -979,36 +1144,6 @@ export class DeckBuilderOverlay {
     }
     catalogPane.appendChild(grid);
 
-    const inspected = this.inspectedCardId ? CARD_REGISTRY[this.inspectedCardId] : null;
-    if (inspected) {
-      const preview = document.createElement('div');
-      preview.className = 'db-card-preview';
-      const skillsHtml =
-        inspected.abilities.length > 0
-          ? inspected.abilities
-              .map((ab) => `<div class="db-preview-skill">${ab.description}</div>`)
-              .join('')
-          : `<div class="db-preview-skill muted">${inspected.triggerType ? `${inspected.triggerType} Trigger` : 'Normal Unit'}</div>`;
-      preview.innerHTML = `
-        <div class="db-preview-head">
-          <strong>${inspected.name}</strong>
-          <span>G${inspected.grade} • ${inspected.basePower} Pwr</span>
-        </div>
-        ${skillsHtml}
-      `;
-      const closePrev = document.createElement('button');
-      closePrev.type = 'button';
-      closePrev.className = 'db-preview-close';
-      closePrev.textContent = '✕';
-      closePrev.setAttribute('aria-label', 'Close card details');
-      closePrev.onclick = () => {
-        this.inspectedCardId = null;
-        this.render();
-      };
-      preview.appendChild(closePrev);
-      catalogPane.appendChild(preview);
-    }
-
     // Right: Deck List
     const deckPane = document.createElement('div');
     deckPane.className = 'db-deck-pane';
@@ -1061,6 +1196,7 @@ export class DeckBuilderOverlay {
         <span class="db-row-grade">FV</span>
         <span class="db-row-name">${starterDef.name}</span>
       `;
+      this.attachHoldToInspect(fvRow, starterDef);
       deckList.appendChild(fvRow);
     }
 
@@ -1128,6 +1264,7 @@ export class DeckBuilderOverlay {
 
         actions.append(minus, qty, plus);
         row.append(nameEl, actions);
+        this.attachHoldToInspect(row, def);
         deckList.appendChild(row);
       }
     }

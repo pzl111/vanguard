@@ -247,6 +247,7 @@ export class MinimalVanguardApp {
       p2Random: this.p2Random,
       vsBot: this.vsBot,
       allowCancel,
+      formatSkillHtml: (text: string) => this.formatSkillHtml(text),
       onStart: ({ p1Deck, p2Deck, p1Random, p2Random, vsBot }) => {
         this.p1Deck = p1Deck;
         this.p2Deck = p2Deck;
@@ -284,7 +285,7 @@ export class MinimalVanguardApp {
     this.scene3d?.setPaused(false);
     stopLobbyMusic();
     if (this.deckBuilder) {
-      this.deckBuilder.getElement().remove();
+      this.deckBuilder.dispose();
       this.deckBuilder = null;
     }
   }
