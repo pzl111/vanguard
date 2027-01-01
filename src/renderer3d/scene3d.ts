@@ -44,6 +44,7 @@ export interface Scene3DCallbacks {
   onHandCardClick: (cardInstanceId: string) => void;
   onGuardCardClick?: (cardInstanceId: string) => void;
   onDamageCardClick?: (cardInstanceId: string) => void;
+  onDropZoneClick?: (playerId: PlayerId) => void;
   onEmptyClick?: () => void;
   onCardHover?: (cardInstanceId: string | null) => void;
   onCardLongPress?: (cardInstanceId: string) => void;
@@ -238,6 +239,7 @@ export class Vanguard3DScene {
   private cardEntries = new Map<string, CardMeshEntry>();
   private holoEntries = new Map<string, HoloEntry>();
   private circlePads = new Map<string, THREE.Mesh>(); // invisible raycast hit pads: `${side}:${circleId}`
+  private dropPads: THREE.Mesh[] = []; // invisible raycast hit pads for BOTTOM/TOP drop zones
   private baseCirclePlanes = new Map<string, THREE.Mesh>(); // individual static VC/RC mat circles hidden when highlighted
   private circleRings = new Map<string, THREE.Group>(); // bright pulsating mat-circle glow overlays
   private activeGlowRings = new Set<string>();
@@ -730,6 +732,20 @@ export class Vanguard3DScene {
         this.matGroup.add(glowGroup);
         this.circleRings.set(`${side}:${c}`, glowGroup);
       }
+
+      const dropPos = getDropPosition(0, isTop);
+      const dropPadGeo = new THREE.PlaneGeometry(CARD_WIDTH + 0.36, CARD_HEIGHT + 0.36);
+      const dropPadMat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const dropPad = new THREE.Mesh(dropPadGeo, dropPadMat);
+      dropPad.rotation.x = -Math.PI / 2;
+      dropPad.position.set(dropPos.x, 0.01, dropPos.z);
+      dropPad.userData = { kind: 'DROP', side };
+      this.matGroup.add(dropPad);
+      this.dropPads.push(dropPad);
     }
   }
 
@@ -3012,6 +3028,7 @@ export class Vanguard3DScene {
       !!hitCard &&
       (((hitCard.zone === 'HAND' && hitCard.ownerId === viewing) && !isDisabledHandCard) ||
         (hitCard.zone === 'GC' && hitCard.ownerId === viewing) ||
+        hitCard.zone === 'DROP' ||
         isClickableFieldUnit ||
         isBattleAttacker ||
         isInterceptCandidate ||
@@ -3093,6 +3110,10 @@ export class Vanguard3DScene {
           this.callbacks.onDamageCardClick?.(id);
           return;
         }
+        if (inst.zone === 'DROP') {
+          this.callbacks.onDropZoneClick?.(inst.ownerId);
+          return;
+        }
         if ((inst.zone === 'VC' || inst.zone === 'RC') && inst.circleId) {
           this.callbacks.onCircleClick(inst.ownerId, inst.circleId, inst.ownerId === opp);
           return;
@@ -3110,6 +3131,15 @@ export class Vanguard3DScene {
       };
       const pid = side === 'BOTTOM' ? viewing : opp;
       this.callbacks.onCircleClick(pid, circleId, side === 'TOP');
+      return;
+    }
+
+    // 2b. Check drop zone pads (so clicking the Drop Zone works even near edges or when empty)
+    const dropPadHits = this.raycaster.intersectObjects(this.dropPads, false);
+    if (dropPadHits.length > 0) {
+      const { side } = dropPadHits[0].object.userData as { side: 'BOTTOM' | 'TOP' };
+      const pid = side === 'BOTTOM' ? viewing : opp;
+      this.callbacks.onDropZoneClick?.(pid);
       return;
     }
 
@@ -3279,35 +3309,67 @@ export class Vanguard3DScene {
         dmgWorld.z + (isPort ? 2.8 : 3.0)
       );
     } else if (this.cameraPan === 'LEFT') {
-      // Pan camera to the left side (Damage Zone & Opponent Deck/Drop)
+      // Pan camera to the left side (Damage Zone & Opponent Deck/Drop) without hand/HUD cards blocking
       this.matGroup.updateMatrixWorld();
       const isPort = this.isPortraitViewport();
-      const leftWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(-3.65, 0.08, 1.55));
-      desiredCamLook = this._tmpDesiredCamLook.set(
-        leftWorld.x + (isPort ? 0.25 : 0.55),
-        leftWorld.y,
-        leftWorld.z
-      );
-      desiredCamPos = this._tmpDesiredCamPos.set(
-        leftWorld.x + (isPort ? 0.4 : 0.85),
-        leftWorld.y + (isPort ? 8.8 : 6.8),
-        leftWorld.z + (isPort ? 3.1 : 3.3)
-      );
+      if (isPort) {
+        // Preserve portrait safe-rect vertical framing (above 2D hand & below top HUD) while panning left
+        const leftWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(-3.85, 0.08, 0));
+        const zShift = 0.35;
+        desiredCamLook = this._tmpDesiredCamLook.set(
+          leftWorld.x + 0.35,
+          this.baseCamLook.y,
+          this.baseCamLook.z + zShift
+        );
+        desiredCamPos = this._tmpDesiredCamPos.set(
+          leftWorld.x + 0.45,
+          this.baseCamPos.y * 1.12,
+          this.baseCamPos.z + zShift
+        );
+      } else {
+        const leftWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(-3.85, 0.08, 0.9));
+        desiredCamLook = this._tmpDesiredCamLook.set(
+          leftWorld.x + 0.45,
+          leftWorld.y,
+          leftWorld.z
+        );
+        desiredCamPos = this._tmpDesiredCamPos.set(
+          leftWorld.x + 0.65,
+          leftWorld.y + 7.8,
+          leftWorld.z + 4.4
+        );
+      }
     } else if (this.cameraPan === 'RIGHT') {
-      // Pan camera to the right side (Deck & Drop Zone & Opponent Damage Zone)
+      // Pan camera to the right side (Deck & Drop Zone & Opponent Damage Zone) without hand/HUD cards blocking
       this.matGroup.updateMatrixWorld();
       const isPort = this.isPortraitViewport();
-      const rightWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(3.65, 0.08, 1.75));
-      desiredCamLook = this._tmpDesiredCamLook.set(
-        rightWorld.x - (isPort ? 0.25 : 0.55),
-        rightWorld.y,
-        rightWorld.z
-      );
-      desiredCamPos = this._tmpDesiredCamPos.set(
-        rightWorld.x - (isPort ? 0.4 : 0.85),
-        rightWorld.y + (isPort ? 8.8 : 6.8),
-        rightWorld.z + (isPort ? 3.1 : 3.3)
-      );
+      if (isPort) {
+        // Preserve portrait safe-rect vertical framing (above 2D hand & below top HUD) while panning right
+        const rightWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(3.85, 0.08, 0));
+        const zShift = 0.45;
+        desiredCamLook = this._tmpDesiredCamLook.set(
+          rightWorld.x - 0.35,
+          this.baseCamLook.y,
+          this.baseCamLook.z + zShift
+        );
+        desiredCamPos = this._tmpDesiredCamPos.set(
+          rightWorld.x - 0.45,
+          this.baseCamPos.y * 1.12,
+          this.baseCamPos.z + zShift
+        );
+      } else {
+        const rightWorld = this.matGroup.localToWorld(this._tmpWorldVec.set(3.85, 0.08, 1.05));
+        desiredCamLook = this._tmpDesiredCamLook.set(
+          rightWorld.x - 0.45,
+          rightWorld.y,
+          rightWorld.z
+        );
+        desiredCamPos = this._tmpDesiredCamPos.set(
+          rightWorld.x - 0.65,
+          rightWorld.y + 7.8,
+          rightWorld.z + 4.4
+        );
+      }
     }
     const desiredCamFov = this.baseCamFov;
     let camChanged = false;

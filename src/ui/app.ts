@@ -115,6 +115,7 @@ export class MinimalVanguardApp {
   private selectedAttackerCircle: FrontCircleId | null = null;
   private selectedFieldCircle: CircleId | null = null;
   private viewingSoulOf: PlayerId | null = null;
+  private viewingDropOf: PlayerId | null = null;
   private boostToggle = true;
   private revealOpponentHand = false;
   private showViewTuner = false;
@@ -1341,6 +1342,7 @@ export class MinimalVanguardApp {
     this.selectedAttackerCircle = null;
     this.selectedFieldCircle = null;
     this.viewingSoulOf = null;
+    this.viewingDropOf = null;
     this.redrawSelection.clear();
     this.guardSelection.clear();
     this.chooseCardSelection.clear();
@@ -2449,9 +2451,16 @@ export class MinimalVanguardApp {
     deckSeg.className = 'vz-seg';
     deckSeg.innerHTML = `<b>D</b> ${selfPlayer.deck.length}`;
 
-    const dropSeg = document.createElement('span');
-    dropSeg.className = 'vz-seg';
+    const dropSeg = document.createElement('button');
+    dropSeg.className = 'vz-seg interactive';
     dropSeg.innerHTML = `<b>DRP</b> ${selfPlayer.drop.length}`;
+    dropSeg.disabled = selfPlayer.drop.length === 0;
+    dropSeg.onclick = (e) => {
+      e.stopPropagation();
+      this.viewingDropOf = viewing;
+      this.viewingSoulOf = null;
+      this.render();
+    };
 
     const soulSeg = document.createElement('button');
     soulSeg.className = 'vz-seg interactive';
@@ -2460,6 +2469,7 @@ export class MinimalVanguardApp {
     soulSeg.onclick = (e) => {
       e.stopPropagation();
       this.viewingSoulOf = viewing;
+      this.viewingDropOf = null;
       this.render();
     };
 
@@ -3613,15 +3623,24 @@ export class MinimalVanguardApp {
       topCenter.appendChild(err);
     }
 
-    // Compact Soul Viewer Modal when inspecting a Vanguard's Soul
-    if (this.viewingSoulOf) {
-      const owner = this.state.players[this.viewingSoulOf];
-      const backdrop = document.createElement('div');
-      backdrop.className = 'soul-viewer-backdrop';
-      backdrop.onclick = () => {
+    // Compact Soul / Drop Zone Viewer Modal (shared UI for inspecting Soul or Drop Zone cards)
+    const viewingPile = this.viewingSoulOf
+      ? { playerId: this.viewingSoulOf, kind: 'SOUL' as const }
+      : this.viewingDropOf
+        ? { playerId: this.viewingDropOf, kind: 'DROP' as const }
+        : null;
+    if (viewingPile) {
+      const owner = this.state.players[viewingPile.playerId];
+      const pileIds = viewingPile.kind === 'SOUL' ? owner.soul : owner.drop;
+      const pileLabel = viewingPile.kind === 'SOUL' ? 'Soul' : 'Drop Zone';
+      const closeViewer = () => {
         this.viewingSoulOf = null;
+        this.viewingDropOf = null;
         this.render();
       };
+      const backdrop = document.createElement('div');
+      backdrop.className = 'soul-viewer-backdrop';
+      backdrop.onclick = closeViewer;
       this.hudLayer.appendChild(backdrop);
 
       const modal = document.createElement('div');
@@ -3629,7 +3648,7 @@ export class MinimalVanguardApp {
 
       const title = document.createElement('div');
       title.className = 'picker-title';
-      title.textContent = `${owner.name}'s Soul (${owner.soul.length})`;
+      title.textContent = `${owner.name}'s ${pileLabel} (${pileIds.length})`;
       modal.appendChild(title);
 
       const row = document.createElement('div');
@@ -3663,7 +3682,7 @@ export class MinimalVanguardApp {
       row.addEventListener('pointerup', stopRowDrag);
       row.addEventListener('pointercancel', stopRowDrag);
       row.addEventListener('pointerleave', stopRowDrag);
-      for (const sId of [...owner.soul].reverse()) {
+      for (const sId of [...pileIds].reverse()) {
         const card = this.state.cards[sId];
         if (!card) continue;
         const def = getCardDef(CARD_REGISTRY, card);
@@ -3678,10 +3697,7 @@ export class MinimalVanguardApp {
       }
       modal.appendChild(row);
 
-      const closeBtn = this.makeBtn('Close', 'cyan', () => {
-        this.viewingSoulOf = null;
-        this.render();
-      });
+      const closeBtn = this.makeBtn('Close', 'cyan', closeViewer);
       closeBtn.classList.add('soul-viewer-close-btn');
       modal.appendChild(closeBtn);
       this.hudLayer.appendChild(modal);
@@ -4191,17 +4207,27 @@ export class MinimalVanguardApp {
             });
           }
         },
+        onDropZoneClick: (pid) => {
+          if (this.state.players[pid].drop.length > 0) {
+            playCardClickSound();
+            this.viewingDropOf = this.viewingDropOf === pid ? null : pid;
+            this.viewingSoulOf = null;
+            this.render();
+          }
+        },
         onEmptyClick: () => {
           if (
             this.selectedFieldCircle !== null ||
             this.selectedAttackerCircle !== null ||
             this.selectedHandCardId !== null ||
-            this.viewingSoulOf !== null
+            this.viewingSoulOf !== null ||
+            this.viewingDropOf !== null
           ) {
             this.selectedFieldCircle = null;
             this.selectedAttackerCircle = null;
             this.selectedHandCardId = null;
             this.viewingSoulOf = null;
+            this.viewingDropOf = null;
             this.render();
           }
         },
