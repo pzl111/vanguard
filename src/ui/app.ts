@@ -611,6 +611,77 @@ export class MinimalVanguardApp {
       return Math.max(1200, duration + 100);
     }
 
+    if (abilityEv) {
+      const isOpp = tone.includes('opp-skill');
+      const beamColorA = isOpp ? '#e11d48' : '#f59e0b';
+      const beamColorB = isOpp ? '#fb7185' : '#fbbf24';
+      const beamColorC = isOpp ? '#fecdd3' : '#fef08a';
+      const chevColor = isOpp ? '#fda4af' : '#fde047';
+      const diamondStroke = isOpp ? '#fecdd3' : '#fef08a';
+      const subColorA = isOpp ? '#f43f5e' : '#38bdf8';
+      const subColorB = isOpp ? '#fda4af' : '#67e8f9';
+      const wingFill = 'rgba(8, 21, 43, 0.68)';
+
+      this.revealEl.className = `reveal-banner ${tone}`;
+      this.revealEl.innerHTML = `
+        <div class="reveal-skill-border" aria-hidden="true">
+          <svg class="reveal-skill-border-svg" viewBox="0 0 600 20" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="rsBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="${beamColorA}" stop-opacity="0" />
+                <stop offset="16%" stop-color="${beamColorB}" stop-opacity="0.88" />
+                <stop offset="44%" stop-color="${beamColorC}" stop-opacity="1" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="56%" stop-color="${beamColorC}" stop-opacity="1" />
+                <stop offset="84%" stop-color="${beamColorB}" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="${beamColorA}" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="rsSub" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="${subColorA}" stop-opacity="0" />
+                <stop offset="30%" stop-color="${subColorB}" stop-opacity="0.7" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="0.85" />
+                <stop offset="70%" stop-color="${subColorB}" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="${subColorA}" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon points="186,15 204,7 272,7 284,15" fill="${wingFill}" />
+            <polygon points="316,15 328,7 396,7 414,15" fill="${wingFill}" />
+            <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#rsBeam)" stroke-width="2" />
+            <line x1="115" y1="18.5" x2="485" y2="18.5" stroke="url(#rsSub)" stroke-width="1" />
+            <polygon points="214,11 262,11 258,14 218,14" fill="${chevColor}" opacity="0.78" />
+            <polygon points="338,11 386,11 382,14 342,14" fill="${chevColor}" opacity="0.78" />
+            <polygon points="300,3 309,11 300,19 291,11" fill="#071326" stroke="${diamondStroke}" stroke-width="1.6" />
+            <polygon points="300,7 304,11 300,15 296,11" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="ability-cutin-rune-wrap" aria-hidden="true">
+          <img class="ability-cutin-rune-img${isOpp ? ' is-opp' : ''}" src="mat/vc_circle_rune.png" alt="" />
+        </div>
+        <div class="reveal-text">
+          ${kicker ? `<div class="reveal-kicker">${kicker}</div>` : ''}
+          <div class="reveal-title">${title}</div>
+          <div class="reveal-sub">${sub}</div>
+        </div>
+      `;
+      if (cardDef && cardStats) {
+        const cardCanvas = createCardFaceCanvas(cardDef, cardStats.power, cardStats.critical);
+        cardCanvas.classList.add('reveal-card-img');
+        const textEl = this.revealEl.querySelector('.reveal-text');
+        if (textEl) {
+          this.revealEl.insertBefore(cardCanvas, textEl);
+        } else {
+          this.revealEl.appendChild(cardCanvas);
+        }
+      }
+
+      if (this.revealTimer !== null) window.clearTimeout(this.revealTimer);
+      this.revealTimer = window.setTimeout(() => {
+        this.revealEl?.classList.add('hidden');
+      }, duration);
+
+      return Math.max(1200, duration + 100);
+    }
+
     this.revealEl.className = `reveal-banner ${tone}`;
     this.revealEl.innerHTML = `
       <div class="reveal-text">
