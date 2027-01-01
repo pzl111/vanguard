@@ -760,7 +760,16 @@ export class Vanguard3DScene {
       const count = powerPopupCounts.get(targetId) ?? 0;
       powerPopupCounts.set(targetId, count + 1);
       const baseDelay = justPlacedIds.has(targetId) ? 0.48 : 0;
-      this.spawnPowerGainPopup(pos.x, cardTopY, pos.z, amount, baseDelay + count * 0.15, fieldScale);
+      this.spawnPowerGainPopup(
+        pos.x,
+        cardTopY,
+        pos.z,
+        amount,
+        baseDelay + count * 0.15,
+        fieldScale,
+        card.orientation === 'REST',
+        isTop
+      );
     };
 
     let seenStandUp = false;
@@ -916,7 +925,9 @@ export class Vanguard3DScene {
     z: number,
     amount: number,
     delay = 0,
-    cardScale = 1
+    cardScale = 1,
+    isRested = false,
+    isTopOwner = false
   ): void {
     const tex = getPowerGainTexture(amount, this.maxAnisotropy);
     const mat = new THREE.SpriteMaterial({
@@ -928,26 +939,47 @@ export class Vanguard3DScene {
       fog: false,
     });
     const sprite = new THREE.Sprite(mat);
-    const width = CARD_WIDTH * 1.18 * cardScale;
+    const width = CARD_WIDTH * 1.55 * cardScale;
     const height = width * (128 / 440);
     sprite.scale.set(width, height, 1);
 
-    const startY = y + 0.34;
-    const startZ = z - 0.14;
-    sprite.position.set(x, startY, startZ);
+    // Anchor start at the card's power box and end at the top edge of the card
+    this.matGroup.updateMatrixWorld();
+    const localCam = this.matGroup.worldToLocal(this._tmpLocalCam.copy(this.camera.position));
+    const pwrZ = isRested
+      ? z + CARD_WIDTH * 0.4 * cardScale
+      : z + (isTopOwner ? 0.41 : 0.38) * CARD_HEIGHT * cardScale;
+    const pwrAnchor = this._tmpPwrAnchor.set(x, y, pwrZ);
+    const pwrRay = this._tmpRay.copy(localCam).sub(pwrAnchor).normalize();
+    sprite.position.copy(pwrAnchor).addScaledVector(pwrRay, 0.25);
+
+    const topZ = isRested
+      ? z - CARD_WIDTH * 0.45 * cardScale
+      : z - 0.46 * CARD_HEIGHT * cardScale;
+    const topAnchor = this._tmpGrdAnchor.set(x, y, topZ);
+    const topRay = this._tmpRay.copy(localCam).sub(topAnchor).normalize();
+    const endX = topAnchor.x + topRay.x * 0.25;
+    const endY = topAnchor.y + topRay.y * 0.25;
+    const endZ = topAnchor.z + topRay.z * 0.25;
+
+    const startX = sprite.position.x;
+    const startY = sprite.position.y;
+    const startZ = sprite.position.z;
     sprite.renderOrder = 35;
     sprite.visible = delay <= 0;
     setObjectLayer(sprite, LAYER_HEX_OVERLAY);
     sprite.userData = {
       isPowerGain: true,
+      startX,
       startY,
       startZ,
-      riseY: 0.62,
-      riseZ: -0.34,
+      riseX: endX - startX,
+      riseY: endY - startY,
+      riseZ: endZ - startZ,
     };
 
     this.matGroup.add(sprite);
-    this.pulseRings.push({ mesh: sprite, age: 0, maxAge: 0.4, delay });
+    this.pulseRings.push({ mesh: sprite, age: 0, maxAge: 0.8, delay });
   }
 
   private spawnTriggerIconBurst(
@@ -1866,7 +1898,16 @@ export class Vanguard3DScene {
               inst.circleId === 'VC' ? ownerState.soul.length * 0.014 : 0;
             const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2;
             const fScale = this.isPortraitViewport() ? 1.08 : 1.1;
-            this.spawnPowerGainPopup(pos.x, cardTopY, pos.z, unannouncedGain, 0, fScale);
+            this.spawnPowerGainPopup(
+              pos.x,
+              cardTopY,
+              pos.z,
+              unannouncedGain,
+              0,
+              fScale,
+              inst.orientation === 'REST',
+              isTopOwner
+            );
           }
         }
         entry.lastFieldPower = isFieldUnit ? stats.power : null;
@@ -3718,10 +3759,13 @@ export class Vanguard3DScene {
       const t = Math.min(1, r.age / r.maxAge);
       if (r.mesh.userData.isPowerGain) {
         const easeOut = 1 - Math.pow(1 - t, 2);
+        const startX = (r.mesh.userData.startX as number) ?? r.mesh.position.x;
         const startY = (r.mesh.userData.startY as number) ?? r.mesh.position.y;
         const startZ = (r.mesh.userData.startZ as number) ?? r.mesh.position.z;
+        const riseX = (r.mesh.userData.riseX as number) ?? 0;
         const riseY = (r.mesh.userData.riseY as number) ?? 0.62;
         const riseZ = (r.mesh.userData.riseZ as number) ?? -0.34;
+        r.mesh.position.x = startX + riseX * easeOut;
         r.mesh.position.y = startY + riseY * easeOut;
         r.mesh.position.z = startZ + riseZ * easeOut;
         if (r.mesh instanceof THREE.Sprite) {

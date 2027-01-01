@@ -3400,31 +3400,33 @@ body {
 @keyframes powerGainFloat {
   0% {
     opacity: 1;
-    transform: translate(-50%, 0);
+    bottom: 6px;
+    transform: translateX(-50%);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -34px);
+    bottom: calc(100% - 24px);
+    transform: translateX(-50%);
   }
 }
 
 .power-gain-popup {
   position: absolute;
   left: 50%;
-  top: -12px;
+  bottom: 6px;
   z-index: 20;
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   font-family: "VeraHumana", sans-serif;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 20px;
   font-style: italic;
-  color: #38bdf8;
+  color: #ffffff;
   text-shadow: 0 2px 6px rgba(2, 6, 23, 0.95), 0 0 2px #020617;
   white-space: nowrap;
-  animation: powerGainFloat 0.4s ease-out forwards;
+  animation: powerGainFloat 0.8s ease-out forwards;
 }
 
 .circle.vc {

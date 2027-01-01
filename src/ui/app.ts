@@ -3723,7 +3723,7 @@ export class MinimalVanguardApp {
   private record2DPowerGains(events: GameEvent[]): void {
     if (this.viewMode !== '2D') return;
     const now = performance.now();
-    this.powerGainPopups2D = this.powerGainPopups2D.filter((p) => now - p.createdAt < 400);
+    this.powerGainPopups2D = this.powerGainPopups2D.filter((p) => now - p.createdAt < 800);
     for (const ev of events) {
       if (ev.type === 'MODIFIER_ADDED' && ev.payload.stat === 'POWER') {
         const amount = Number(ev.payload.value ?? 0);
@@ -3816,7 +3816,7 @@ export class MinimalVanguardApp {
           : '';
       const now = performance.now();
       const activePopups = this.powerGainPopups2D.filter(
-        (p) => p.cardId === unitId && now - p.createdAt < 400
+        (p) => p.cardId === unitId && now - p.createdAt < 800
       );
       const popupsHtml = activePopups
         .map(

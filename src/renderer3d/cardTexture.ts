@@ -1164,11 +1164,7 @@ export function getPowerGainTexture(
     ctx.strokeStyle = '#020617';
     ctx.strokeText(text, 0, 0);
 
-    const grad = ctx.createLinearGradient(0, -34, 0, 34);
-    grad.addColorStop(0, '#e0f2fe');
-    grad.addColorStop(0.45, '#38bdf8');
-    grad.addColorStop(1, '#0ea5e9');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#ffffff';
     ctx.fillText(text, 0, 0);
     ctx.restore();
 
