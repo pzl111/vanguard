@@ -9236,19 +9236,23 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  margin-top: clamp(3px, 2.5cqh, 12px);
-  gap: clamp(4px, 1.8cqh, 8px);
+  margin-top: clamp(3px, 2cqh, 10px);
+  gap: clamp(3px, 1.4cqh, 7px);
 }
 
 .db-lobby-player-actions .db-btn {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: clamp(28px, 14cqh, 46px);
-  padding: clamp(4px, 1.8cqh, 10px) clamp(8px, 2.5cqw, 16px);
-  font-size: clamp(12.5px, min(5.2cqh, 3.8cqw), 16px);
+  min-height: clamp(24px, 11.5cqh, 42px);
+  padding: clamp(3px, 1.4cqh, 9px) clamp(8px, 2.5cqw, 16px);
+  font-size: clamp(12px, min(4.8cqh, 3.6cqw), 15.5px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.db-lobby-player-actions .db-lobby-random-btn {
+  flex: 1 0 100%;
 }
 
 .db-vs-divider {
@@ -9293,11 +9297,15 @@ body {
   .db-lobby-player-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(4px, 1.5cqw, 8px);
+    gap: clamp(3px, 1.4cqw, 7px);
+  }
+
+  .db-lobby-player-actions .db-lobby-random-btn {
+    grid-column: 1 / -1;
   }
 
   .db-lobby-player-actions .db-btn {
-    padding: clamp(2px, 1.4cqh, 7px) clamp(4px, 1.5cqw, 10px);
+    padding: clamp(2px, 1.2cqh, 6px) clamp(4px, 1.5cqw, 10px);
     letter-spacing: 0.04em;
   }
 }

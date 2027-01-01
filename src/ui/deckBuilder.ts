@@ -169,6 +169,7 @@ export class DeckBuilderOverlay {
   private el: HTMLElement;
   private p1Deck: DeckConfig;
   private p2Deck: DeckConfig;
+  private randomPlayers: Record<PlayerId, boolean> = { P1: false, P2: false };
   private vsBot: boolean;
   private view: ViewState = { kind: 'LOBBY' };
   private mobileTab: MobileTab = 'CATALOG';
@@ -206,6 +207,19 @@ export class DeckBuilderOverlay {
   private setDeck(pid: PlayerId, deck: DeckConfig): void {
     if (pid === 'P1') this.p1Deck = deck;
     else this.p2Deck = deck;
+  }
+
+  private pickRandomPresetDeck(): DeckConfig {
+    const idx = Math.floor(Math.random() * DECK_PRESETS.length);
+    const preset = DECK_PRESETS[idx] ?? DECK_PRESETS[0];
+    return cloneDeck(preset.getDeck());
+  }
+
+  private resolveDeckForStart(pid: PlayerId): DeckConfig {
+    if (this.randomPlayers[pid] && DECK_PRESETS.length > 0) {
+      return this.pickRandomPresetDeck();
+    }
+    return cloneDeck(this.getDeck(pid));
   }
 
   private getCardCountInDeck(deck: DeckConfig, defId: string): number {
@@ -304,7 +318,9 @@ export class DeckBuilderOverlay {
   private renderLobby(): void {
     const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
     const p2Val = validateDeck(this.p2Deck.starter, this.p2Deck.deck, CARD_REGISTRY);
-    const bothValid = p1Val.valid && p2Val.valid;
+    const p1Valid = this.randomPlayers.P1 || p1Val.valid;
+    const p2Valid = this.randomPlayers.P2 || p2Val.valid;
+    const bothValid = p1Valid && p2Valid;
 
     this.el.className = 'deck-builder-overlay is-lobby';
     this.el.innerHTML = '';
@@ -331,13 +347,15 @@ export class DeckBuilderOverlay {
     playersRow.className = 'db-lobby-players';
 
     const makePlayerBox = (pid: PlayerId, title: string, valid: boolean, errors: string[]) => {
+      const isRandom = this.randomPlayers[pid];
       const deck = this.getDeck(pid);
       const stats = getDeckStats(deck);
       const preset = matchPreset(deck);
       const cover = getDeckCoverCard(deck);
       const starterDef = CARD_REGISTRY[deck.starter];
-      const clanTone =
-        stats.clanLabel.includes('Shadow Paladin') || stats.clanLabel.includes('Dark Irregulars')
+      const clanTone = isRandom
+        ? 'rp'
+        : stats.clanLabel.includes('Shadow Paladin') || stats.clanLabel.includes('Dark Irregulars')
           ? 'sp'
           : stats.clanLabel.includes('Kagero')
             ? 'kagero'
@@ -346,40 +364,51 @@ export class DeckBuilderOverlay {
               : 'rp';
 
       const box = document.createElement('div');
-      box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}`;
+      box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}${isRandom ? ' is-random' : ''}`;
       box.dataset.playerCard = pid;
 
       const hero = document.createElement('div');
       hero.className = 'db-lobby-hero';
 
-      if (cover?.imageUrl) {
+      if (isRandom || cover?.imageUrl) {
         const coverWrap = document.createElement('div');
         coverWrap.className = 'db-lobby-cover-wrap';
         const img = document.createElement('img');
         img.className = 'db-lobby-cover';
-        img.src = cover.imageUrl;
-        img.alt = cover.name;
+        img.src = isRandom ? 'cards/card_back.webp' : cover!.imageUrl!;
+        img.alt = isRandom ? 'Cardfight!! Vanguard Card Back' : cover!.name;
         coverWrap.appendChild(img);
         hero.appendChild(coverWrap);
       }
 
       const info = document.createElement('div');
       info.className = 'db-lobby-info';
+      const totalDisplay = isRandom ? 50 : stats.total;
       info.innerHTML = `
         <div class="db-lobby-role-row">
           <span class="db-lobby-role">${title}</span>
           <span class="db-lobby-status ${valid ? 'ok' : 'err'}">
-            ${valid ? `✓ ${stats.total}/50` : `⚠ ${stats.total}/50`}
+            ${valid ? `✓ ${totalDisplay}/50` : `⚠ ${totalDisplay}/50`}
           </span>
         </div>
-        <div class="db-lobby-deck-name">${preset ? preset.name : 'Custom Deck'}</div>
-        <div class="db-lobby-clan">${stats.clanLabel}</div>
-        <div class="db-lobby-fv">Ace: ${cover?.name ?? '—'}</div>
-        <div class="db-lobby-fv">FV: ${starterDef?.name ?? 'None'}</div>
+        <div class="db-lobby-deck-name">${isRandom ? 'Random Deck' : preset ? preset.name : 'Custom Deck'}</div>
+        <div class="db-lobby-clan">${isRandom ? '???' : stats.clanLabel}</div>
+        <div class="db-lobby-fv">Ace: ${isRandom ? '???' : (cover?.name ?? '—')}</div>
+        <div class="db-lobby-fv">FV: ${isRandom ? '???' : (starterDef?.name ?? 'None')}</div>
       `;
 
       const actions = document.createElement('div');
       actions.className = 'db-lobby-player-actions';
+
+      const randomBtn = document.createElement('button');
+      randomBtn.type = 'button';
+      randomBtn.className = `db-btn ${isRandom ? 'selected-pill' : 'accent-outline'} db-lobby-random-btn`;
+      randomBtn.dataset.randomPlayer = pid;
+      randomBtn.textContent = isRandom ? 'Random ✓' : 'Random';
+      randomBtn.onclick = () => {
+        this.randomPlayers[pid] = !this.randomPlayers[pid];
+        this.render();
+      };
 
       const presetBtn = document.createElement('button');
       presetBtn.type = 'button';
@@ -397,13 +426,14 @@ export class DeckBuilderOverlay {
       editBtn.dataset.editPlayer = pid;
       editBtn.textContent = 'Edit Deck';
       editBtn.onclick = () => {
+        this.randomPlayers[pid] = false;
         this.view = { kind: 'EDITOR', playerId: pid };
         this.mobileTab = 'CATALOG';
         this.inspectedCardId = null;
         this.render();
       };
 
-      actions.append(presetBtn, editBtn);
+      actions.append(randomBtn, presetBtn, editBtn);
       info.appendChild(actions);
 
       if (!valid && errors.length > 0) {
@@ -423,13 +453,13 @@ export class DeckBuilderOverlay {
     vsDivider.innerHTML = '<span>VS</span>';
 
     playersRow.append(
-      makePlayerBox('P1', 'Player 1 • Aichi', p1Val.valid, p1Val.errors),
+      makePlayerBox('P1', 'Player 1 • Aichi', p1Valid, this.randomPlayers.P1 ? [] : p1Val.errors),
       vsDivider,
       makePlayerBox(
         'P2',
         this.vsBot ? 'Player 2 • Kai (AI)' : 'Player 2 • Human',
-        p2Val.valid,
-        p2Val.errors
+        p2Valid,
+        this.randomPlayers.P2 ? [] : p2Val.errors
       )
     );
     card.appendChild(playersRow);
@@ -467,8 +497,8 @@ export class DeckBuilderOverlay {
     startBtn.onclick = () => {
       if (!bothValid) return;
       this.options.onStart({
-        p1Deck: cloneDeck(this.p1Deck),
-        p2Deck: cloneDeck(this.p2Deck),
+        p1Deck: this.resolveDeckForStart('P1'),
+        p2Deck: this.resolveDeckForStart('P2'),
         vsBot: this.vsBot,
       });
     };
@@ -689,6 +719,7 @@ export class DeckBuilderOverlay {
       selectBtn.dataset.selectPreset = preset.id;
       selectBtn.textContent = isSelected ? 'Selected ✓' : 'Select';
       selectBtn.onclick = () => {
+        this.randomPlayers[pid] = false;
         this.setDeck(pid, cloneDeck(preset.getDeck()));
         this.view = { kind: 'LOBBY' };
         this.render();
@@ -710,7 +741,9 @@ export class DeckBuilderOverlay {
   private renderEditor(pid: PlayerId): void {
     const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
     const p2Val = validateDeck(this.p2Deck.starter, this.p2Deck.deck, CARD_REGISTRY);
-    const bothValid = p1Val.valid && p2Val.valid;
+    const p1Valid = this.randomPlayers.P1 || p1Val.valid;
+    const p2Valid = this.randomPlayers.P2 || p2Val.valid;
+    const bothValid = p1Valid && p2Valid;
     const currentDeck = this.getDeck(pid);
     const currentVal = pid === 'P1' ? p1Val : p2Val;
     const stats = getDeckStats(currentDeck);
@@ -751,13 +784,17 @@ export class DeckBuilderOverlay {
       btn.dataset.playerTab = id;
       btn.textContent = `${label} ${val.valid ? '✓' : '⚠'}`;
       btn.onclick = () => {
+        this.randomPlayers[id] = false;
         this.view = { kind: 'EDITOR', playerId: id };
         this.inspectedCardId = null;
         this.render();
       };
       return btn;
     };
-    playerSwitch.append(makeTab('P1', 'P1', p1Val), makeTab('P2', 'P2', p2Val));
+    playerSwitch.append(
+      makeTab('P1', 'P1', { valid: p1Valid }),
+      makeTab('P2', 'P2', { valid: p2Valid })
+    );
 
     const startBtn = document.createElement('button');
     startBtn.type = 'button';
@@ -767,8 +804,8 @@ export class DeckBuilderOverlay {
     startBtn.onclick = () => {
       if (!bothValid) return;
       this.options.onStart({
-        p1Deck: cloneDeck(this.p1Deck),
-        p2Deck: cloneDeck(this.p2Deck),
+        p1Deck: this.resolveDeckForStart('P1'),
+        p2Deck: this.resolveDeckForStart('P2'),
         vsBot: this.vsBot,
       });
     };

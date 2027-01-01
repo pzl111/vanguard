@@ -245,6 +245,56 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     el.remove();
   });
 
+  it('adds a Random button above Select Preset and shows the Vanguard card back when active', () => {
+    const onStart = vi.fn();
+    const overlay = new DeckBuilderOverlay({
+      p1Deck: getRoyalPaladinStarterDeck(),
+      p2Deck: getKageroStarterDeck(),
+      vsBot: true,
+      onStart,
+    });
+    const el = overlay.getElement();
+    document.body.appendChild(el);
+
+    const p2Card = el.querySelector<HTMLElement>('[data-player-card="P2"]')!;
+    const p2Buttons = [...p2Card.querySelectorAll<HTMLButtonElement>('.db-lobby-player-actions button')];
+    expect(p2Buttons.map((b) => b.textContent)).toEqual(['Random', 'Select Preset', 'Edit Deck']);
+
+    // Click Random for P2
+    p2Buttons[0].click();
+
+    const updatedP2Card = el.querySelector<HTMLElement>('[data-player-card="P2"]')!;
+    const coverImg = updatedP2Card.querySelector<HTMLImageElement>('.db-lobby-cover')!;
+    expect(coverImg.getAttribute('src')).toBe('cards/card_back.webp');
+    expect(updatedP2Card.querySelector('.db-lobby-deck-name')?.textContent).toBe('Random Deck');
+    expect(updatedP2Card.querySelector('.db-lobby-clan')?.textContent).toBe('???');
+    expect(updatedP2Card.querySelector<HTMLButtonElement>('[data-random-player="P2"]')?.textContent).toBe(
+      'Random ✓'
+    );
+
+    // Start Game resolves a valid 50-card preset deck for P2
+    const startBtn = findButton(el, 'Start Game')!;
+    expect(startBtn.disabled).toBe(false);
+    startBtn.click();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    const started = onStart.mock.calls[0][0];
+    expect(started.p2Deck.deck.length).toBe(49);
+    expect(started.p2Deck.starter).toBeTruthy();
+
+    // Selecting a preset clears Random mode
+    updatedP2Card.querySelector<HTMLButtonElement>('[data-preset-player="P2"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-select-preset]')!.click();
+    const afterPresetP2 = el.querySelector<HTMLElement>('[data-player-card="P2"]')!;
+    expect(afterPresetP2.querySelector<HTMLImageElement>('.db-lobby-cover')?.getAttribute('src')).not.toBe(
+      'cards/card_back.webp'
+    );
+    expect(afterPresetP2.querySelector<HTMLButtonElement>('[data-random-player="P2"]')?.textContent).toBe(
+      'Random'
+    );
+
+    el.remove();
+  });
+
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
     for (const def of Object.values(CARD_REGISTRY)) {
       expect(def.imageUrl, `Missing imageUrl for ${def.id}`).toBeTruthy();
