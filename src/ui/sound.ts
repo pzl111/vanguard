@@ -8,19 +8,19 @@ const CARD_MOVE_SOUND_URLS = [
 ] as const;
 const CARD_ROTATE_SOUND_URL = 'sounds/rotatecard.mp3';
 const TRIGGER_SOUND_URL = 'sounds/trigger.mp3';
-const BOOST_SOUND_URL = 'sounds/boost.wav';
-const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.wav';
-const POWERUP_SOUND_URL = 'sounds/powerup.wav';
-const GUARD_SOUND_URL = 'sounds/guard.wav';
-const RETIRE_SOUND_URL = 'sounds/retire.wav';
-const MENU_CLICK_SOUND_URL = 'sounds/menu_click.wav';
+const BOOST_SOUND_URL = 'sounds/boost.mp3';
+const STATS_GAIN_SOUND_URL = 'sounds/stats_gain.mp3';
+const POWERUP_SOUND_URL = 'sounds/powerup.mp3';
+const GUARD_SOUND_URL = 'sounds/guard.mp3';
+const RETIRE_SOUND_URL = 'sounds/retire.mp3';
+const MENU_CLICK_SOUND_URL = 'sounds/menu_click.mp3';
 const STAND_UP_VANGUARD_SOUND_URL = 'sounds/standupvanguard.mp3';
-const SKILL_ACTIVATE_SOUND_URL = 'sounds/skill_activate.wav';
+const SKILL_ACTIVATE_SOUND_URL = 'sounds/skill_activate.mp3';
 const ATTACK_SOUND_URLS = [
-  'sounds/attack/attack1.wav',
-  'sounds/attack/attack2.wav',
-  'sounds/attack/attack3.wav',
-  'sounds/attack/attack4.wav',
+  'sounds/attack/attack1.mp3',
+  'sounds/attack/attack2.mp3',
+  'sounds/attack/attack3.mp3',
+  'sounds/attack/attack4.mp3',
 ] as const;
 
 export const ALL_SFX_URLS = [
@@ -472,16 +472,16 @@ export function playSkillActivateSound(): void {
   playSoundUrl(SKILL_ACTIVATE_SOUND_URL);
 }
 
-export const LOBBY_BGM_URL = 'sounds/lobby_bgm.wav';
+export const LOBBY_BGM_URL = 'sounds/lobby_bgm.mp3';
 const NORMAL_BGM_URLS = [
-  'sounds/bgm/normal/normal_1.wav',
-  'sounds/bgm/normal/normal_2.wav',
-  'sounds/bgm/normal/normal_3.wav',
-  'sounds/bgm/normal/normal_4.wav',
+  'sounds/bgm/normal/normal_1.mp3',
+  'sounds/bgm/normal/normal_2.mp3',
+  'sounds/bgm/normal/normal_3.mp3',
+  'sounds/bgm/normal/normal_4.mp3',
 ] as const;
 const FINAL_TURN_BGM_URLS = [
-  'sounds/bgm/final_turn/final_turn_1.wav',
-  'sounds/bgm/final_turn/final_turn_2.wav',
+  'sounds/bgm/final_turn/final_turn_1.mp3',
+  'sounds/bgm/final_turn/final_turn_2.mp3',
 ] as const;
 
 export const ALL_BGM_URLS = [

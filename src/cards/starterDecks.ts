@@ -4304,7 +4304,7 @@ for (const id of Object.keys(CARD_REGISTRY)) {
     CARD_REGISTRY[id].race = CARD_RACES[id];
   }
   if (CUTOUT_IDS.has(id)) {
-    CARD_REGISTRY[id].cutoutUrl = `cards/cutouts/${id}.png`;
+    CARD_REGISTRY[id].cutoutUrl = `cards/cutouts/${id}.webp`;
   }
 }
 
