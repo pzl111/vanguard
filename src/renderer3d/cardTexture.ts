@@ -1087,3 +1087,115 @@ export function getPowerGainTexture(
   paint();
   return tex;
 }
+
+/**
+ * Draws a Vanguard Dear Days–style pointy-top battle clash hexagon ("POW" + live power value)
+ * directly onto a reusable canvas so the 3D sprite can animate rolling numbers smoothly.
+ */
+export function drawBattleClashHex(
+  canvas: HTMLCanvasElement,
+  power: number,
+  role: 'ATTACKER' | 'DEFENDER',
+  isNullified = false
+): void {
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, cw, ch);
+
+  const cx = cw / 2;
+  const cy = ch / 2;
+  const isAtk = role === 'ATTACKER';
+  const borderColor = isAtk ? '#38bdf8' : '#ef4444';
+
+  const traceHex = (radius: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 3;
+      const x = cx + Math.cos(ang) * radius;
+      const y = cy + Math.sin(ang) * radius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  // 1. Clean dark hexagon body
+  ctx.save();
+  traceHex(128);
+  const bgGrad = ctx.createRadialGradient(cx, cy - 16, 18, cx, cy, 134);
+  if (isAtk) {
+    bgGrad.addColorStop(0.0, 'rgba(12, 54, 88, 0.94)');
+    bgGrad.addColorStop(1.0, 'rgba(3, 12, 26, 0.96)');
+  } else {
+    bgGrad.addColorStop(0.0, 'rgba(88, 14, 22, 0.94)');
+    bgGrad.addColorStop(1.0, 'rgba(18, 3, 7, 0.96)');
+  }
+  ctx.fillStyle = bgGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Simple clean single glowing border
+  ctx.save();
+  ctx.shadowColor = borderColor;
+  ctx.shadowBlur = 12;
+  traceHex(128);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 9;
+  ctx.lineJoin = 'miter';
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Italic "POW" header with comfortable inner padding
+  ctx.save();
+  ctx.translate(cx - 2, cy - 42);
+  ctx.transform(1, 0, -0.18, 1, 0, 0);
+  ctx.font = '700 38px "VeraHumana", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#020617';
+  ctx.strokeText('POW', 0, 0, 150);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('POW', 0, 0, 150);
+  ctx.restore();
+
+  // 4. Bold italic golden-yellow power value (or GUARD if nullified) with clean side padding
+  const label = isNullified ? 'GUARD' : `${Math.max(0, Math.round(power))}`;
+  const fontSize = isNullified
+    ? 52
+    : label.length >= 6
+      ? 54
+      : label.length >= 5
+        ? 64
+        : 74;
+
+  ctx.save();
+  ctx.translate(cx, cy + 20);
+  ctx.transform(1, 0, -0.16, 1, 0, 0);
+  ctx.font = `700 ${fontSize}px "VeraHumana", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = 6;
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = '#020617';
+  ctx.strokeText(label, 0, 0, 166);
+
+  const numGrad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.5);
+  if (isNullified) {
+    numGrad.addColorStop(0.0, '#e0f2fe');
+    numGrad.addColorStop(0.5, '#38bdf8');
+    numGrad.addColorStop(1.0, '#0284c7');
+  } else {
+    numGrad.addColorStop(0.0, '#fef9c3');
+    numGrad.addColorStop(0.45, '#facc15');
+    numGrad.addColorStop(1.0, '#f59e0b');
+  }
+  ctx.fillStyle = numGrad;
+  ctx.fillText(label, 0, 0, 166);
+  ctx.restore();
+}
