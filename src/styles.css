@@ -3396,7 +3396,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 7px;
+  gap: 6px;
   padding: 0;
   background: transparent;
   border: none;
@@ -3418,13 +3418,13 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
-  padding: 9px 16px;
+  padding: 6px 12px;
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   border: none;
   cursor: pointer;
@@ -4242,9 +4242,9 @@ body {
 }
 
 .mobile-portrait .field-menu-btn {
-  padding: 9px 14px;
-  font-size: 13.5px;
-  min-height: 40px;
+  padding: 6px 11px;
+  font-size: 13px;
+  min-height: 34px;
 }
 
 /* Dedicated 2D Touch Hand Dock */
@@ -5761,7 +5761,7 @@ body {
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 420;
+  z-index: 15;
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -7104,22 +7104,22 @@ body {
 .field-menu-btn {
   --btn-outline: #22d3ee;
   border-radius: 0;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.07em;
   background-color: rgba(4, 10, 20, 0.55);
   background-image:
-    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
-    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+    linear-gradient(135deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px),
+    linear-gradient(315deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px);
   background-repeat: no-repeat;
-  background-size: 9px 9px, 9px 9px;
+  background-size: 8px 8px, 8px 8px;
   background-position: 0 0, 100% 100%;
   box-shadow: inset 0 0 0 1.5px var(--btn-outline);
   clip-path: polygon(
-    7px 0,
+    6px 0,
     100% 0,
-    100% calc(100% - 7px),
-    calc(100% - 7px) 100%,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
     0 100%,
-    0 7px
+    0 6px
   );
 }
 
@@ -7127,10 +7127,10 @@ body {
 .field-menu-btn.cyan {
   background-color: rgba(4, 10, 20, 0.55);
   background-image:
-    linear-gradient(135deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px),
-    linear-gradient(315deg, transparent 4.7px, var(--btn-outline) 4.7px, var(--btn-outline) 6.3px, transparent 6.3px);
+    linear-gradient(135deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px),
+    linear-gradient(315deg, transparent 4px, var(--btn-outline) 4px, var(--btn-outline) 5.6px, transparent 5.6px);
   background-repeat: no-repeat;
-  background-size: 9px 9px, 9px 9px;
+  background-size: 8px 8px, 8px 8px;
   background-position: 0 0, 100% 100%;
   box-shadow: inset 0 0 0 1.5px var(--btn-outline);
 }
@@ -7905,8 +7905,9 @@ body {
 
 .field-menu-btn,
 .mobile-portrait .field-menu-btn {
-  font-size: 15px;
-  min-height: 44px;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 12px;
 }
 
 .mobile-drawer-btn {
