@@ -558,9 +558,6 @@ export class MinimalVanguardApp {
         ? rawAbilityEv
         : undefined;
     const rideEv = [...events].reverse().find((e) => e.type === 'CARD_RODE');
-    const hitEv = [...events]
-      .reverse()
-      .find((e) => e.type === 'ATTACK_HIT' || e.type === 'ATTACK_MISSED');
 
     let kicker = '';
     let title = '';
@@ -613,16 +610,6 @@ export class MinimalVanguardApp {
       sub = `Grade ${rideEv.payload.grade}`;
       tone = 'ride';
       duration = 1550;
-    } else if (hitEv) {
-      // Only show Perfect Guard callout; skip generic ATTACK HIT / ATTACK BLOCKED boxes
-      if (hitEv.type === 'ATTACK_HIT' || !hitEv.payload.cannotHit) {
-        return 1150;
-      }
-      kicker = 'GUARDED';
-      title = 'PERFECT GUARD!';
-      sub = `${hitEv.payload.totalAtk} vs ${hitEv.payload.totalDef}`;
-      tone = 'guard';
-      duration = 1350;
     } else {
       return 1150;
     }
