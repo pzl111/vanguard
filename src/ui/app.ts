@@ -92,6 +92,7 @@ export class MinimalVanguardApp {
   private revealEl: HTMLElement | null = null;
   private standUpEl: HTMLElement | null = null;
   private standUpTimer: number | null = null;
+  private standUpRaf: number | null = null;
   private screenGlowEl: HTMLElement | null = null;
   private screenGlowTimer: number | null = null;
 
@@ -674,7 +675,18 @@ export class MinimalVanguardApp {
     }, 1250);
   }
 
+  private isLowPowerMobile(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+  }
+
   private clearStandUpCinematic(): void {
+    if (this.standUpRaf !== null) {
+      window.cancelAnimationFrame(this.standUpRaf);
+      this.standUpRaf = null;
+    }
     if (this.standUpTimer !== null) {
       window.clearTimeout(this.standUpTimer);
       this.standUpTimer = null;
@@ -687,33 +699,74 @@ export class MinimalVanguardApp {
 
   private showStandUpCinematic(): void {
     if (!this.standUpEl) return;
+    if (this.standUpRaf !== null) {
+      window.cancelAnimationFrame(this.standUpRaf);
+      this.standUpRaf = null;
+    }
     if (this.standUpTimer !== null) {
       window.clearTimeout(this.standUpTimer);
       this.standUpTimer = null;
     }
+    const mobile = this.isLowPowerMobile();
     this.standUpEl.className = 'standup-cinematic hidden';
+    const glitchInHtml = mobile
+      ? `<span></span><span></span><span></span><span></span><span></span><span></span>`
+      : `<span></span><span></span><span></span><span></span><span></span><span></span>
+         <span></span><span></span><span></span><span></span><span></span><span></span>`;
+    const particlesHtml = mobile
+      ? `<i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
+         <i class="sp-orb"></i><i class="sp-orb"></i>`
+      : `<i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
+         <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
+         <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
+         <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>
+         <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>`;
+    const glitchOutHtml = mobile
+      ? `<span></span><span></span><span></span><span></span><span></span><span></span>`
+      : `<span></span><span></span><span></span><span></span><span></span>
+         <span></span><span></span><span></span><span></span><span></span>`;
+    const desktopSpeedlines = mobile ? '' : `<div class="standup-speedlines" aria-hidden="true"></div>`;
+    const desktopP1Rays = mobile ? '' : `<div class="standup-p1-rays" aria-hidden="true"></div>`;
+    const desktopLogoRays = mobile ? '' : `<div class="standup-logo-rays"></div>`;
+    const desktopExtraVortex = mobile
+      ? ''
+      : `<svg class="standup-vortex-svg sacred-seal" viewBox="0 0 400 400">
+            <g fill="none" stroke="#67e8f9" opacity="0.82">
+              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.5" />
+              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.2" transform="rotate(30 200 200)" stroke="#38bdf8" />
+              <polygon points="200,66 316,266 84,266" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
+              <polygon points="200,334 316,134 84,134" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
+            </g>
+            <g fill="#ffffff">
+              <polygon points="200,28 205,36 200,44 195,36" />
+              <polygon points="200,356 205,364 200,372 195,364" />
+              <polygon points="28,200 36,195 44,200 36,205" />
+              <polygon points="356,200 364,195 372,200 364,205" />
+            </g>
+          </svg>
+          <svg class="standup-vortex-svg inner-blades" viewBox="0 0 400 400">
+            <path d="M200,86 A114,114 0 0,1 310,172 A100,100 0 0,0 200,100 Z" fill="#ffffff" opacity="0.92" />
+            <path d="M200,314 A114,114 0 0,1 90,228 A100,100 0 0,0 200,300 Z" fill="#ffffff" opacity="0.92" />
+            <path d="M298,200 A98,98 0 0,1 226,294 A88,88 0 0,0 288,200 Z" fill="#38bdf8" opacity="0.86" />
+            <path d="M102,200 A98,98 0 0,1 174,106 A88,88 0 0,0 112,200 Z" fill="#38bdf8" opacity="0.86" />
+          </svg>
+          <div class="standup-orbit o1"></div>
+          <div class="standup-orbit o2"></div>`;
     this.standUpEl.innerHTML = `
       <div class="standup-vignette"></div>
-      <div class="standup-speedlines" aria-hidden="true"></div>
+      ${desktopSpeedlines}
       <div class="standup-impact-flash"></div>
       <div class="standup-anchor">
-        <div class="standup-glitch-in" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span><span></span>
-          <span></span><span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <div class="standup-particles" aria-hidden="true">
-          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
-          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
-          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
-          <i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i><i class="sp-spark"></i>
-          <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
-          <i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i><i class="sp-streak"></i>
-          <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>
-          <i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i><i class="sp-orb"></i>
-        </div>
+        <div class="standup-glitch-in" aria-hidden="true">${glitchInHtml}</div>
+        <div class="standup-particles" aria-hidden="true">${particlesHtml}</div>
         <div class="standup-phase-one">
           <div class="standup-p1-flash" aria-hidden="true"></div>
-          <div class="standup-p1-rays" aria-hidden="true"></div>
+          ${desktopP1Rays}
           <div class="standup-p1-ring r1" aria-hidden="true"></div>
           <div class="standup-p1-ring r2" aria-hidden="true"></div>
           <svg class="standup-p1-crest" viewBox="0 0 360 360" aria-hidden="true">
@@ -756,27 +809,18 @@ export class MinimalVanguardApp {
                 <stop offset="78%" stop-color="#22d3ee" stop-opacity="0.72" />
                 <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
               </linearGradient>
-              <pattern id="suHexPat" width="18" height="16" patternUnits="userSpaceOnUse">
-                <path d="M4.5,0 L13.5,0 L18,8 L13.5,16 L4.5,16 L0,8 Z" fill="none" stroke="#38bdf8" stroke-width="0.7" opacity="0.26" />
-              </pattern>
-              <clipPath id="suPlateClip">
-                <polygon points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90 798,138 662,138 646,150 254,150 238,138 102,138" />
-              </clipPath>
             </defs>
             <!-- Outer glowing energy wing-blades -->
             <polygon points="4,90 96,52 140,52 68,90 140,128 96,128" fill="url(#suCyanBand)" opacity="0.82" />
             <polygon points="896,90 804,52 760,52 832,90 760,128 804,128" fill="url(#suCyanBand)" opacity="0.82" />
             <!-- Main armored cyber cut-in plate -->
             <polygon points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90 798,138 662,138 646,150 254,150 238,138 102,138" fill="url(#suPlateBg)" />
-            <!-- Subtle hex tech mesh + inner energy core inside the plate -->
-            <g clip-path="url(#suPlateClip)">
-              <rect x="40" y="24" width="820" height="132" fill="url(#suHexPat)" />
-              <rect x="40" y="84" width="820" height="12" fill="url(#suCyanBand)" opacity="0.35" />
-              <polygon points="110,42 155,42 125,138 80,138" fill="#38bdf8" opacity="0.16" />
-              <polygon points="790,42 745,42 775,138 820,138" fill="#38bdf8" opacity="0.16" />
-              <polygon points="168,42 184,42 154,138 138,138" fill="#a5f3fc" opacity="0.22" />
-              <polygon points="732,42 716,42 746,138 762,138" fill="#a5f3fc" opacity="0.22" />
-            </g>
+            <!-- Inner energy core & diagonal armor highlights -->
+            <rect x="96" y="84" width="708" height="12" fill="url(#suCyanBand)" opacity="0.35" />
+            <polygon points="110,42 155,42 125,138 80,138" fill="#38bdf8" opacity="0.16" />
+            <polygon points="790,42 745,42 775,138 820,138" fill="#38bdf8" opacity="0.16" />
+            <polygon points="168,42 184,42 154,138 138,138" fill="#a5f3fc" opacity="0.22" />
+            <polygon points="732,42 716,42 746,138 762,138" fill="#a5f3fc" opacity="0.22" />
             <!-- Crisp beveled neon-cyan & white armor rails -->
             <polyline points="48,90 102,42 238,42 254,30 646,30 662,42 798,42 852,90" fill="none" stroke="url(#suRailGlow)" stroke-width="2.8" />
             <polyline points="48,90 102,138 238,138 254,150 646,150 662,138 798,138 852,90" fill="none" stroke="url(#suRailGlow)" stroke-width="2.8" />
@@ -810,7 +854,7 @@ export class MinimalVanguardApp {
         </div>
         <div class="standup-vortex" aria-hidden="true">
           <div class="standup-vortex-glow"></div>
-          <div class="standup-logo-rays"></div>
+          ${desktopLogoRays}
           <div class="standup-p2-ring r1"></div>
           <div class="standup-p2-ring r2"></div>
           <svg class="standup-vortex-svg outer-swirl" viewBox="0 0 400 400">
@@ -836,20 +880,6 @@ export class MinimalVanguardApp {
             <path d="M356,200 A156,156 0 0,1 260,346" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-dasharray="18 10 4 10" />
             <path d="M44,200 A156,156 0 0,1 140,54" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-dasharray="18 10 4 10" />
           </svg>
-          <svg class="standup-vortex-svg sacred-seal" viewBox="0 0 400 400">
-            <g fill="none" stroke="#67e8f9" opacity="0.82">
-              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.5" />
-              <polygon points="200,36 342,118 342,282 200,364 58,282 58,118" stroke-width="1.2" transform="rotate(30 200 200)" stroke="#38bdf8" />
-              <polygon points="200,66 316,266 84,266" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
-              <polygon points="200,334 316,134 84,134" stroke-width="1.2" stroke="#bae6fd" opacity="0.72" />
-            </g>
-            <g fill="#ffffff">
-              <polygon points="200,28 205,36 200,44 195,36" />
-              <polygon points="200,356 205,364 200,372 195,364" />
-              <polygon points="28,200 36,195 44,200 36,205" />
-              <polygon points="356,200 364,195 372,200 364,205" />
-            </g>
-          </svg>
           <svg class="standup-vortex-svg tech-hud" viewBox="0 0 400 400">
             <circle cx="200" cy="200" r="144" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3 7" opacity="0.85" />
             <circle cx="200" cy="200" r="126" fill="none" stroke="#67e8f9" stroke-width="2.4" stroke-dasharray="48 16 10 16" opacity="0.92" />
@@ -871,33 +901,30 @@ export class MinimalVanguardApp {
               <path d="M344,166 L362,200 L344,234" />
             </g>
           </svg>
-          <svg class="standup-vortex-svg inner-blades" viewBox="0 0 400 400">
-            <path d="M200,86 A114,114 0 0,1 310,172 A100,100 0 0,0 200,100 Z" fill="#ffffff" opacity="0.92" />
-            <path d="M200,314 A114,114 0 0,1 90,228 A100,100 0 0,0 200,300 Z" fill="#ffffff" opacity="0.92" />
-            <path d="M298,200 A98,98 0 0,1 226,294 A88,88 0 0,0 288,200 Z" fill="#38bdf8" opacity="0.86" />
-            <path d="M102,200 A98,98 0 0,1 174,106 A88,88 0 0,0 112,200 Z" fill="#38bdf8" opacity="0.86" />
-          </svg>
-          <div class="standup-orbit o1"></div>
-          <div class="standup-orbit o2"></div>
+          ${desktopExtraVortex}
           <div class="standup-vortex-ribbon b1"></div>
           <div class="standup-vortex-ribbon b2"></div>
-          <div class="standup-vortex-ribbon b3"></div>
+          ${mobile ? '' : `<div class="standup-vortex-ribbon b3"></div>`}
         </div>
         <div class="standup-phase-two">
           <div class="standup-logo-wrap">
-            <img class="standup-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
+            <img class="standup-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" decoding="async" />
             <div class="standup-logo-sheen" aria-hidden="true"></div>
           </div>
         </div>
         <div class="standup-land-ring" aria-hidden="true"></div>
-        <div class="standup-glitch-out" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span>
-          <span></span><span></span><span></span><span></span><span></span>
-        </div>
+        <div class="standup-glitch-out" aria-hidden="true">${glitchOutHtml}</div>
       </div>
     `;
-    void this.standUpEl.offsetWidth;
-    this.standUpEl.className = 'standup-cinematic active';
+    const activeClass = mobile
+      ? 'standup-cinematic standup-mobile active'
+      : 'standup-cinematic active';
+    this.standUpRaf = window.requestAnimationFrame(() => {
+      this.standUpRaf = null;
+      if (this.standUpEl) {
+        this.standUpEl.className = activeClass;
+      }
+    });
     this.standUpTimer = window.setTimeout(() => {
       this.standUpTimer = null;
       this.clearStandUpCinematic();

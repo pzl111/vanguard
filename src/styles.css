@@ -1867,6 +1867,7 @@ body {
   z-index: 65;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
 }
 
 /* Anchor all Stand Up text, logo, vortex & glitch slices directly to the center phase / Guardian Circle point */
@@ -1899,10 +1900,10 @@ body {
     radial-gradient(
       ellipse at var(--gc-center-x, 50%) var(--gc-center-y, 41%),
       rgba(2, 10, 28, 0.24) 16%,
-      rgba(2, 8, 22, 0.7) 58%,
-      rgba(0, 0, 0, 0.94) 100%
+      rgba(2, 8, 22, 0.72) 56%,
+      rgba(0, 0, 0, 0.96) 100%
     );
-  box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.92);
+  will-change: opacity;
   animation: standupVignetteIn 0.26s ease-out both;
 }
 
@@ -1911,10 +1912,10 @@ body {
   position: absolute;
   left: var(--gc-center-x, 50%);
   top: var(--gc-center-y, 41%);
-  width: 190vmax;
-  height: 190vmax;
-  margin-left: -95vmax;
-  margin-top: -95vmax;
+  width: min(135vmax, 1280px);
+  height: min(135vmax, 1280px);
+  margin-left: calc(min(135vmax, 1280px) * -0.5);
+  margin-top: calc(min(135vmax, 1280px) * -0.5);
   background: repeating-conic-gradient(
     from 0deg,
     rgba(56, 189, 248, 0.14) 0deg 1.4deg,
@@ -1925,6 +1926,7 @@ body {
   -webkit-mask-image: radial-gradient(circle, transparent 16%, rgba(0, 0, 0, 0.85) 56%, #000 100%);
   mask-image: radial-gradient(circle, transparent 16%, rgba(0, 0, 0, 0.85) 56%, #000 100%);
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupSpeedlines 2.95s ease-out 0.12s both;
 }
 
@@ -1942,7 +1944,6 @@ body {
   position: absolute;
   background: linear-gradient(90deg, rgba(14, 165, 233, 0.12), rgba(125, 211, 252, 0.88), rgba(240, 253, 255, 0.96), rgba(34, 211, 238, 0.2));
   border: 1px solid rgba(186, 230, 253, 0.8);
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.8), inset 0 0 8px rgba(255, 255, 255, 0.55);
   opacity: 0;
 }
 
@@ -2008,11 +2009,10 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--sz, 7px);
-  height: var(--sz, 7px);
-  background: radial-gradient(circle, #ffffff 0%, #a5f3fc 48%, rgba(34, 211, 238, 0) 100%);
+  width: calc(var(--sz, 7px) + 4px);
+  height: calc(var(--sz, 7px) + 4px);
+  background: radial-gradient(circle, #ffffff 0%, #a5f3fc 42%, rgba(34, 211, 238, 0) 100%);
   transform: translate(-50%, -50%) rotate(45deg);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 22px rgba(14, 165, 233, 0.7);
   opacity: 0;
   animation: standupSparkFly var(--dur, 0.95s) cubic-bezier(0.16, 1, 0.3, 1) var(--del, 0.18s) both;
 }
@@ -2022,10 +2022,9 @@ body {
   left: 0;
   top: 0;
   width: var(--len, 70px);
-  height: var(--th, 2px);
+  height: calc(var(--th, 2px) + 1px);
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.75) 30%, #ffffff 55%, rgba(103, 232, 249, 0.85) 80%, transparent 100%);
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.78) 28%, #ffffff 55%, rgba(103, 232, 249, 0.88) 80%, transparent 100%);
   opacity: 0;
   animation: standupStreakFly var(--dur, 0.7s) ease-out var(--del, 0.15s) both;
 }
@@ -2065,11 +2064,10 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--sz, 10px);
-  height: var(--sz, 10px);
+  width: calc(var(--sz, 10px) + 4px);
+  height: calc(var(--sz, 10px) + 4px);
   border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 0%, #67e8f9 45%, rgba(14, 165, 233, 0) 100%);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.95);
+  background: radial-gradient(circle, #ffffff 0%, #67e8f9 42%, rgba(14, 165, 233, 0) 100%);
   opacity: 0;
   animation: standupOrbFloat var(--dur, 1.3s) ease-out var(--del, 0.2s) both;
 }
@@ -2090,6 +2088,7 @@ body {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupPhaseOne 0.94s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 
@@ -2100,8 +2099,8 @@ body {
   height: clamp(220px, 50vmin, 420px);
   background: radial-gradient(
     ellipse at 50% 50%,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(103, 232, 249, 0.55) 28%,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(103, 232, 249, 0.58) 28%,
     rgba(244, 63, 94, 0.25) 54%,
     transparent 76%
   );
@@ -2114,8 +2113,8 @@ body {
   position: absolute;
   width: clamp(230px, 52vmin, 400px);
   height: clamp(230px, 52vmin, 400px);
-  filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.9));
-  animation: standupSpinCW 3.8s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 1.05s linear 0.18s 1 both;
 }
 
 /* Radiant starburst rays & dual impact shockwaves behind STAND UP!! */
@@ -2132,7 +2131,8 @@ body {
   );
   -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 68%);
   mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 68%);
-  animation: standupSpinCW 5.2s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 1.05s linear 0.18s 1 both;
 }
 
 .standup-p1-ring {
@@ -2146,28 +2146,27 @@ body {
 
 .standup-p1-ring.r1 {
   border: 3.5px solid rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0 28px rgba(34, 211, 238, 1), inset 0 0 22px rgba(56, 189, 248, 0.8);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
   animation: standupShockRing 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 
 .standup-p1-ring.r2 {
   border: 2.5px solid rgba(244, 63, 94, 0.85);
-  box-shadow: 0 0 28px rgba(244, 63, 94, 0.85), 0 0 42px rgba(34, 211, 238, 0.75);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.8);
   animation: standupShockRing 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.23s both;
 }
 
 /* Fiery crimson-gold energy core behind the red STAND UP!! text */
 .standup-slash-crimson {
   position: absolute;
-  width: clamp(260px, 74vw, 620px);
-  height: clamp(54px, 9.5vh, 96px);
+  width: clamp(280px, 78vw, 660px);
+  height: clamp(64px, 11vh, 112px);
   background: radial-gradient(
     ellipse at 50% 50%,
-    rgba(255, 72, 104, 0.52) 0%,
-    rgba(245, 158, 11, 0.28) 42%,
-    transparent 76%
+    rgba(255, 72, 104, 0.5) 0%,
+    rgba(245, 158, 11, 0.24) 40%,
+    transparent 74%
   );
-  filter: blur(10px);
 }
 
 /* Crisscrossing high-speed diagonal light-sword slashes */
@@ -2179,12 +2178,11 @@ body {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(34, 211, 238, 0.7) 20%,
+    rgba(34, 211, 238, 0.75) 20%,
     #ffffff 50%,
-    rgba(34, 211, 238, 0.7) 80%,
+    rgba(34, 211, 238, 0.75) 80%,
     transparent 100%
   );
-  box-shadow: 0 0 24px rgba(34, 211, 238, 1), 0 0 10px rgba(255, 255, 255, 0.95);
   opacity: 0;
 }
 
@@ -2204,10 +2202,9 @@ body {
   width: clamp(360px, 102vw, 900px);
   height: auto;
   overflow: visible;
-  filter:
-    drop-shadow(0 0 18px rgba(34, 211, 238, 0.85))
-    drop-shadow(0 12px 28px rgba(0, 0, 0, 0.88));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
   transform: skewY(-1.8deg);
+  will-change: transform, opacity;
   animation: standupBannerExpand 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 
@@ -2218,7 +2215,6 @@ body {
   width: clamp(340px, 98vw, 840px);
   height: auto;
   overflow: visible;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 1)) drop-shadow(0 0 4px #ffffff);
   opacity: 0;
   animation: standupLightningFlicker 0.62s steps(2, end) 0.22s both;
 }
@@ -2227,16 +2223,15 @@ body {
 .standup-slash-aura {
   position: absolute;
   z-index: 1;
-  width: clamp(340px, 92vw, 820px);
-  height: clamp(92px, 15vh, 156px);
+  width: clamp(360px, 96vw, 860px);
+  height: clamp(104px, 17vh, 176px);
   background: radial-gradient(
     ellipse at 50% 50%,
     rgba(165, 243, 252, 0.38) 0%,
-    rgba(14, 165, 233, 0.34) 38%,
-    rgba(2, 132, 199, 0.12) 66%,
+    rgba(14, 165, 233, 0.32) 38%,
+    rgba(2, 132, 199, 0.1) 66%,
     transparent 84%
   );
-  filter: blur(10px);
 }
 
 .standup-title-wrap {
@@ -2270,43 +2265,19 @@ body {
   -webkit-text-stroke: 1.15px rgba(255, 255, 255, 0.95);
   paint-order: stroke fill;
   filter:
-    drop-shadow(0 0 1.5px #1d4ed8)
-    drop-shadow(0 2.5px 0 #1e3a8a)
-    drop-shadow(0 4px 0 #0c1942)
-    drop-shadow(0 0 18px rgba(56, 189, 248, 0.95))
-    drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+    drop-shadow(0 3px 0 #0c1942)
+    drop-shadow(0 0 12px rgba(56, 189, 248, 0.85));
 }
 
 .standup-title::before {
   content: attr(data-text);
   position: absolute;
   inset: 0;
-  color: rgba(103, 232, 249, 0.55);
+  color: rgba(103, 232, 249, 0.58);
   -webkit-text-stroke: 0;
   transform: translate(-4px, -1px);
-  mix-blend-mode: screen;
   z-index: -1;
   animation: standupChromaSnap 0.36s ease-out 0.18s both;
-}
-
-.standup-title::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    108deg,
-    transparent 24%,
-    rgba(255, 255, 255, 0.95) 48%,
-    rgba(165, 243, 252, 0.75) 54%,
-    transparent 70%
-  );
-  background-size: 240% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 0;
-  pointer-events: none;
-  animation: standupTitleSheen 0.65s ease-in-out 0.28s both;
 }
 
 /* Phase 2: Intricate Multi-Layer Cyan Plasma Vortex behind the Vanguard Logo */
@@ -2318,22 +2289,22 @@ body {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupVortexLife 1.65s ease-out 1.02s both;
 }
 
 .standup-vortex-glow {
   position: absolute;
-  width: 86%;
-  height: 86%;
+  width: 92%;
+  height: 92%;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(224, 242, 254, 0.52) 0%,
+    rgba(224, 242, 254, 0.54) 0%,
     rgba(34, 211, 238, 0.32) 34%,
-    rgba(14, 165, 233, 0.14) 60%,
+    rgba(14, 165, 233, 0.12) 60%,
     transparent 78%
   );
-  filter: blur(8px);
 }
 
 /* Radiant god-rays & shockwave rings behind the Vanguard logo */
@@ -2350,7 +2321,8 @@ body {
   );
   -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 44%, transparent 72%);
   mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.72) 44%, transparent 72%);
-  animation: standupSpinCW 9s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 1.7s linear 1.02s 1 both;
 }
 
 .standup-p2-ring {
@@ -2363,19 +2335,19 @@ body {
 
 .standup-p2-ring.r1 {
   border: 3.5px solid rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0 28px rgba(34, 211, 238, 1), inset 0 0 24px rgba(56, 189, 248, 0.75);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
   animation: standupShockRing 0.62s cubic-bezier(0.16, 1, 0.3, 1) 1.04s both;
 }
 
 .standup-p2-ring.r2 {
   border: 2px solid rgba(103, 232, 249, 0.9);
-  box-shadow: 0 0 32px rgba(14, 165, 233, 0.9);
+  box-shadow: 0 0 14px rgba(14, 165, 233, 0.85);
   animation: standupShockRing 0.78s cubic-bezier(0.16, 1, 0.3, 1) 1.12s both;
 }
 
 .standup-vortex-svg.sacred-seal {
-  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.85));
-  animation: standupSpinCW 7.5s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 1.7s linear 1.02s 1 both;
 }
 
 .standup-vortex-svg {
@@ -2387,18 +2359,18 @@ body {
 }
 
 .standup-vortex-svg.outer-swirl {
-  filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.95));
-  animation: standupSpinCW 1.45s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 1.45s linear 1.02s 2 both;
 }
 
 .standup-vortex-svg.tech-hud {
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
-  animation: standupSpinCCW 3.6s linear infinite;
+  will-change: transform;
+  animation: standupSpinCCW 1.7s linear 1.02s 1 both;
 }
 
 .standup-vortex-svg.inner-blades {
-  filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.95));
-  animation: standupSpinCW 0.95s linear infinite;
+  will-change: transform;
+  animation: standupSpinCW 0.95s linear 1.02s 2 both;
 }
 
 /* 3D-tilted glowing plasma orbital ellipses wrapping around the logo */
@@ -2411,11 +2383,11 @@ body {
   border-top-color: rgba(240, 253, 255, 0.96);
   border-right-color: rgba(34, 211, 238, 0.82);
   border-bottom-color: rgba(14, 165, 233, 0.18);
-  box-shadow: 0 0 22px rgba(34, 211, 238, 0.85);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
 }
 
 .standup-orbit.o1 {
-  animation: standupOrbitA 1.15s linear infinite;
+  animation: standupOrbitA 1.15s linear 1.02s 2 both;
 }
 
 .standup-orbit.o2 {
@@ -2424,7 +2396,7 @@ body {
   border-top-color: rgba(103, 232, 249, 0.92);
   border-left-color: rgba(224, 242, 254, 0.95);
   border-right-color: transparent;
-  animation: standupOrbitB 0.95s linear infinite;
+  animation: standupOrbitB 0.95s linear 1.02s 2 both;
 }
 
 .standup-vortex-ribbon {
@@ -2442,7 +2414,6 @@ body {
     rgba(14, 165, 233, 0.5) 84%,
     transparent 100%
   );
-  box-shadow: 0 0 24px rgba(34, 211, 238, 0.95), 0 0 8px rgba(255, 255, 255, 0.9);
 }
 
 .standup-vortex-ribbon.b1 {
@@ -2466,6 +2437,7 @@ body {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupLogoLife 1.62s cubic-bezier(0.16, 1, 0.3, 1) 1.04s both;
 }
 
@@ -2484,10 +2456,7 @@ body {
   max-width: 88vw;
   height: auto;
   object-fit: contain;
-  filter:
-    drop-shadow(0 0 18px rgba(56, 189, 248, 0.9))
-    drop-shadow(0 0 42px rgba(14, 165, 233, 0.65))
-    drop-shadow(0 12px 28px rgba(0, 0, 0, 0.92));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.82));
 }
 
 .standup-logo-sheen {
@@ -2496,12 +2465,12 @@ body {
   background: linear-gradient(
     108deg,
     transparent 36%,
-    rgba(255, 255, 255, 0.78) 49%,
-    rgba(165, 243, 252, 0.45) 54%,
+    rgba(255, 255, 255, 0.62) 49%,
+    rgba(165, 243, 252, 0.36) 54%,
     transparent 64%
   );
-  mix-blend-mode: screen;
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupLogoSheen 0.75s ease-in-out 1.28s both;
 }
 
@@ -2512,11 +2481,9 @@ body {
   height: clamp(260px, 60vmin, 520px);
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 0 32px rgba(255, 72, 104, 0.9),
-    0 0 48px rgba(34, 211, 238, 0.9),
-    inset 0 0 24px rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.9);
   opacity: 0;
+  will-change: transform, opacity;
   animation: standupShockRing 0.58s cubic-bezier(0.16, 1, 0.3, 1) 2.4s both;
 }
 
@@ -2542,7 +2509,6 @@ body {
     rgba(14, 165, 233, 0.35) 86%,
     transparent 100%
   );
-  box-shadow: 0 0 22px rgba(34, 211, 238, 0.95);
   opacity: 0;
 }
 
@@ -2625,27 +2591,22 @@ body {
   0% {
     opacity: 0;
     transform: scale(1.38) translateX(-26px);
-    filter: brightness(2) saturate(0.4);
   }
   18% {
     opacity: 1;
     transform: scale(0.97) translateX(0);
-    filter: brightness(1.18) saturate(1.1);
   }
   28% {
     opacity: 1;
     transform: scale(1) translateX(0);
-    filter: brightness(1) saturate(1);
   }
   86% {
     opacity: 1;
     transform: scale(1.02) translateX(0);
-    filter: brightness(1) saturate(1);
   }
   100% {
     opacity: 0;
     transform: scale(1.16) translateX(18px);
-    filter: brightness(1.8) blur(2px);
   }
 }
 
@@ -2734,13 +2695,6 @@ body {
   100% { opacity: 0; transform: translate(0, 0); }
 }
 
-@keyframes standupTitleSheen {
-  0% { background-position: 180% 0; opacity: 0; }
-  20% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { background-position: -80% 0; opacity: 0; }
-}
-
 @keyframes standupGlitchSliceRev {
   0% { opacity: 0; transform: translateX(18%) scaleY(0.5); }
   25% { opacity: 0.95; transform: translateX(0%) scaleY(1.2); }
@@ -2752,32 +2706,70 @@ body {
   0% {
     opacity: 0;
     transform: scale(1.45);
-    filter: brightness(2.2);
   }
   15% {
     opacity: 1;
     transform: scale(0.96);
-    filter: brightness(1.25);
   }
   24% {
     opacity: 1;
     transform: scale(1);
-    filter: brightness(1);
   }
   78% {
     opacity: 1;
     transform: scale(1.03);
-    filter: brightness(1.05);
   }
   88% {
     opacity: 0.85;
     transform: scale(1.04) skewX(8deg);
-    filter: brightness(1.6) saturate(1.3);
   }
   100% {
     opacity: 0;
     transform: scale(1.12) skewX(-12deg);
-    filter: brightness(2) blur(3px);
+  }
+}
+
+/* Mobile-specific GPU-friendly overrides for Stand Up! Vanguard! */
+@media (max-width: 900px), (pointer: coarse) {
+  .standup-banner-svg,
+  .standup-logo {
+    filter: none;
+  }
+
+  .standup-title {
+    filter: drop-shadow(0 3px 0 #0c1942);
+  }
+
+  .standup-p1-ring.r1,
+  .standup-p1-ring.r2,
+  .standup-p2-ring.r1,
+  .standup-p2-ring.r2,
+  .standup-land-ring {
+    box-shadow: none;
+  }
+
+  /* Map mobile's 12 lean particle nodes cleanly across all 3 phases */
+  .standup-mobile .standup-particles i:nth-child(1)  { --sz: 9px;  --tx: -120px; --ty: -46px; --del: 0.18s; --dur: 0.78s; }
+  .standup-mobile .standup-particles i:nth-child(2)  { --sz: 8px;  --tx: 130px;  --ty: 48px;  --del: 0.22s; --dur: 0.8s; }
+  .standup-mobile .standup-particles i:nth-child(3)  { --sz: 10px; --tx: -145px; --ty: -88px; --del: 1.06s; --dur: 1.05s; }
+  .standup-mobile .standup-particles i:nth-child(4)  { --sz: 9px;  --tx: 150px;  --ty: 92px;  --del: 1.12s; --dur: 1.05s; }
+  .standup-mobile .standup-particles i:nth-child(5)  { --sz: 10px; --tx: -135px; --ty: -62px; --del: 2.38s; --dur: 0.68s; }
+  .standup-mobile .standup-particles i:nth-child(6)  { --sz: 10px; --tx: 140px;  --ty: 64px;  --del: 2.4s;  --dur: 0.68s; }
+  .standup-mobile .standup-particles i:nth-child(7)  { --len: 100px; --th: 2.5px; --sx: -180px; --sy: -28px; --ex: 180px;  --ey: -28px; --rot: -3deg;  --del: 0.18s; --dur: 0.52s; }
+  .standup-mobile .standup-particles i:nth-child(8)  { --len: 95px;  --th: 2.5px; --sx: 170px;  --sy: -72px; --ex: -170px; --ey: 72px;  --rot: -22deg; --del: 1.08s; --dur: 0.58s; }
+  .standup-mobile .standup-particles i:nth-child(9)  { --len: 115px; --th: 2.5px; --sx: -190px; --sy: -14px; --ex: 190px;  --ey: -14px; --rot: 0deg;   --del: 2.38s; --dur: 0.45s; }
+  .standup-mobile .standup-particles i:nth-child(10) { --len: 110px; --th: 2.5px; --sx: 190px;  --sy: 20px;  --ex: -190px; --ey: 20px;  --rot: 0deg;   --del: 2.41s; --dur: 0.45s; }
+  .standup-mobile .standup-particles i:nth-child(11) { --sz: 11px; --tx: -110px; --ty: 72px;  --del: 1.08s; --dur: 1.15s; }
+  .standup-mobile .standup-particles i:nth-child(12) { --sz: 11px; --tx: 115px;  --ty: -76px; --del: 1.14s; --dur: 1.15s; }
+
+  /* Ensure mobile's 6 glitch-in shards cover both Phase 1 entry & 0.96s transition */
+  .standup-mobile .standup-glitch-in span:nth-child(5) {
+    left: 26%; top: 34%; width: 48%; height: 40px;
+    animation: standupBlockBurst 0.26s ease-out 0.95s both;
+  }
+  .standup-mobile .standup-glitch-in span:nth-child(6) {
+    left: 18%; top: 48%; width: 64%; height: 14px;
+    animation: standupBlockBurst 0.24s ease-out 0.99s both;
   }
 }
 
