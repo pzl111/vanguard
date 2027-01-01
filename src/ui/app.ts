@@ -3479,22 +3479,43 @@ export class MinimalVanguardApp {
 
       const modal = document.createElement('div');
       modal.className = 'picker-modal is-soul-viewer';
-      const head = document.createElement('div');
-      head.className = 'soul-viewer-head';
-      head.innerHTML = `<div class="picker-title">${owner.name}'s Soul (${owner.soul.length})</div>`;
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'soul-viewer-close';
-      closeBtn.type = 'button';
-      closeBtn.textContent = '✕';
-      closeBtn.onclick = () => {
-        this.viewingSoulOf = null;
-        this.render();
-      };
-      head.appendChild(closeBtn);
-      modal.appendChild(head);
+
+      const title = document.createElement('div');
+      title.className = 'picker-title';
+      title.textContent = `${owner.name}'s Soul (${owner.soul.length})`;
+      modal.appendChild(title);
 
       const row = document.createElement('div');
       row.className = 'card-picker-row';
+      row.addEventListener(
+        'wheel',
+        (ev) => {
+          if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+            ev.preventDefault();
+            row.scrollLeft += ev.deltaY;
+          }
+        },
+        { passive: false }
+      );
+      let isDraggingRow = false;
+      let dragStartX = 0;
+      let dragStartScroll = 0;
+      row.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+        isDraggingRow = true;
+        dragStartX = ev.clientX;
+        dragStartScroll = row.scrollLeft;
+      });
+      row.addEventListener('pointermove', (ev) => {
+        if (!isDraggingRow) return;
+        row.scrollLeft = dragStartScroll - (ev.clientX - dragStartX);
+      });
+      const stopRowDrag = () => {
+        isDraggingRow = false;
+      };
+      row.addEventListener('pointerup', stopRowDrag);
+      row.addEventListener('pointercancel', stopRowDrag);
+      row.addEventListener('pointerleave', stopRowDrag);
       for (const sId of [...owner.soul].reverse()) {
         const card = this.state.cards[sId];
         if (!card) continue;
@@ -3509,6 +3530,13 @@ export class MinimalVanguardApp {
         row.appendChild(tile);
       }
       modal.appendChild(row);
+
+      const closeBtn = this.makeBtn('Close', 'cyan', () => {
+        this.viewingSoulOf = null;
+        this.render();
+      });
+      closeBtn.classList.add('soul-viewer-close-btn');
+      modal.appendChild(closeBtn);
       this.hudLayer.appendChild(modal);
     }
 
