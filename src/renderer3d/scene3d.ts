@@ -186,6 +186,8 @@ export class Vanguard3DScene {
   private vcRingTex!: THREE.Texture;
   private rgRingTex!: THREE.Texture;
   private bloomTex!: THREE.Texture;
+  private shockwaveRingTex!: THREE.Texture;
+  private energyArcTex!: THREE.Texture;
   private cardGlowTex!: THREE.Texture;
   private triggerIconTextures = new Map<string, THREE.Texture>();
   private maxAnisotropy: number;
@@ -208,6 +210,10 @@ export class Vanguard3DScene {
   private pendingPostStandUpDrawIds = new Set<string>();
   private fixedPerspective: PlayerId | null = null;
   private elapsedClock = 0;
+  private shakeRemaining = 0;
+  private shakeDuration = 0.24;
+  private shakeIntensity = 0;
+  private shakeSeed = 0;
   private baseCamPos = new THREE.Vector3(0, 6.3, 6.2);
   private baseCamLook = new THREE.Vector3(0, 0, 0.9);
   private baseCamFov = DEFAULT_VIEW_TUNING.fov;
@@ -358,6 +364,99 @@ export class Vanguard3DScene {
     bctx.fillRect(0, 0, 256, 256);
     const bloomTex = new THREE.CanvasTexture(bloomCanvas);
     this.bloomTex = bloomTex;
+
+    // Procedural feathered luminous shockwave ring texture (pure white RGB for clean AdditiveBlending tinting)
+    const swCanvas = document.createElement('canvas');
+    swCanvas.width = 512;
+    swCanvas.height = 512;
+    const swCtx = swCanvas.getContext('2d')!;
+    const swGrad = swCtx.createRadialGradient(256, 256, 0, 256, 256, 252);
+    swGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+    swGrad.addColorStop(0.54, 'rgba(255,255,255,0)');
+    swGrad.addColorStop(0.66, 'rgba(255,255,255,0.14)');
+    swGrad.addColorStop(0.75, 'rgba(255,255,255,0.52)');
+    swGrad.addColorStop(0.80, 'rgba(255,255,255,0.92)');
+    swGrad.addColorStop(0.84, 'rgba(255,255,255,0.58)');
+    swGrad.addColorStop(0.91, 'rgba(255,255,255,0.15)');
+    swGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+    swCtx.fillStyle = swGrad;
+    swCtx.fillRect(0, 0, 512, 512);
+    // Crisp plasma crest highlights
+    swCtx.save();
+    swCtx.strokeStyle = 'rgba(255,255,255,0.92)';
+    swCtx.shadowColor = 'rgba(255,255,255,0.85)';
+    swCtx.shadowBlur = 12;
+    swCtx.lineWidth = 5.0;
+    swCtx.beginPath();
+    swCtx.arc(256, 256, 202, 0, Math.PI * 2);
+    swCtx.stroke();
+    swCtx.lineWidth = 2.0;
+    swCtx.strokeStyle = 'rgba(255,255,255,0.55)';
+    swCtx.beginPath();
+    swCtx.arc(256, 256, 184, 0, Math.PI * 2);
+    swCtx.stroke();
+    swCtx.restore();
+    this.shockwaveRingTex = new THREE.CanvasTexture(swCanvas);
+
+    // Procedural Vanguard-style segmented arcane/tech energy arc ring for rotating shockwave detail
+    const arcCanvas = document.createElement('canvas');
+    arcCanvas.width = 512;
+    arcCanvas.height = 512;
+    const arcCtx = arcCanvas.getContext('2d')!;
+    arcCtx.clearRect(0, 0, 512, 512);
+    arcCtx.save();
+    arcCtx.translate(256, 256);
+    arcCtx.lineCap = 'round';
+    arcCtx.shadowColor = 'rgba(255,255,255,1.0)';
+    arcCtx.shadowBlur = 18;
+    // 4 bold glowing curved arc segments
+    for (let i = 0; i < 4; i++) {
+      const a0 = (i * Math.PI) / 2 + 0.12;
+      const a1 = a0 + Math.PI / 2 - 0.30;
+      arcCtx.strokeStyle = 'rgba(255,255,255,1.0)';
+      arcCtx.lineWidth = 7.5;
+      arcCtx.beginPath();
+      arcCtx.arc(0, 0, 198, a0, a1);
+      arcCtx.stroke();
+
+      // Offset outer filigree arc
+      arcCtx.strokeStyle = 'rgba(255,255,255,0.78)';
+      arcCtx.lineWidth = 3.2;
+      arcCtx.beginPath();
+      arcCtx.arc(0, 0, 218, a0 + 0.1, a1 - 0.06);
+      arcCtx.stroke();
+
+      // Crisp 4-point star glint at each arc's leading edge
+      const gx = Math.cos(a1) * 198;
+      const gy = Math.sin(a1) * 198;
+      arcCtx.fillStyle = 'rgba(255,255,255,1.0)';
+      arcCtx.beginPath();
+      arcCtx.moveTo(gx, gy - 12);
+      arcCtx.lineTo(gx + 3.5, gy - 3.5);
+      arcCtx.lineTo(gx + 12, gy);
+      arcCtx.lineTo(gx + 3.5, gy + 3.5);
+      arcCtx.lineTo(gx, gy + 12);
+      arcCtx.lineTo(gx - 3.5, gy + 3.5);
+      arcCtx.lineTo(gx - 12, gy);
+      arcCtx.lineTo(gx - 3.5, gy - 3.5);
+      arcCtx.closePath();
+      arcCtx.fill();
+    }
+    // Crisp inner calibration ticks
+    arcCtx.shadowBlur = 6;
+    arcCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+    arcCtx.lineWidth = 2.2;
+    for (let i = 0; i < 24; i++) {
+      const ang = (i * Math.PI * 2) / 24;
+      const rIn = i % 3 === 0 ? 174 : 181;
+      const rOut = 190;
+      arcCtx.beginPath();
+      arcCtx.moveTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
+      arcCtx.lineTo(Math.cos(ang) * rOut, Math.sin(ang) * rOut);
+      arcCtx.stroke();
+    }
+    arcCtx.restore();
+    this.energyArcTex = new THREE.CanvasTexture(arcCanvas);
 
     // Exact concave pinched-waist card-silhouette golden glow matching the 2D hand drop-shadow
     const pad = 104;
@@ -522,7 +621,10 @@ export class Vanguard3DScene {
         }
       }
       if (ev.type === 'TRIGGER_ACTIVATED' && ev.playerId) {
-        const pos = getCirclePosition('VC', ev.playerId !== viewing);
+        const isTop = ev.playerId !== viewing;
+        const pos = getCirclePosition('VC', isTop);
+        const soulLift = state.players[ev.playerId].soul.length * 0.014;
+        const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2 + 0.006;
         const trig = String(ev.payload.triggerType ?? '');
         const color =
           trig === 'CRITICAL'
@@ -532,7 +634,7 @@ export class Vanguard3DScene {
               : trig === 'STAND'
                 ? '#38bdf8'
                 : '#f97316';
-        this.spawnPulseRing(pos.x, pos.z, color, 1.3);
+        this.spawnPulseRing(pos.x, cardTopY, pos.z, color, 1.3);
       } else if (ev.type === 'CARD_RODE' && ev.playerId) {
         const isTop = ev.playerId !== viewing;
         const pos = getCirclePosition('VC', isTop);
@@ -547,14 +649,43 @@ export class Vanguard3DScene {
           this.spawnCircleBurst(pos.x, pos.z, circleId === 'VC', isTop, 0.48);
         }
       } else if (ev.type === 'ATTACK_HIT') {
+        this.triggerScreenShake(0.17, 0.28);
         const tgtId = String(ev.payload.targetId ?? '');
         const tgt = state.cards[tgtId];
-        if (tgt && tgt.circleId) {
-          const pos = getCirclePosition(tgt.circleId, tgt.ownerId !== viewing);
-          this.spawnPulseRing(pos.x, pos.z, '#ef4444', 0.9);
+        const tgtCircle =
+          tgt?.circleId ??
+          (state.battle?.targetId === tgtId ? state.battle.targetCircle : null);
+        if (tgt && tgtCircle) {
+          const pos = getCirclePosition(tgtCircle, tgt.ownerId !== viewing);
+          const soulLift =
+            tgtCircle === 'VC' ? state.players[tgt.ownerId].soul.length * 0.014 : 0;
+          const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2 + 0.006;
+          this.spawnPulseRing(pos.x, cardTopY, pos.z, '#ef4444', 0.9);
+        } else {
+          const entry = this.cardEntries.get(tgtId);
+          if (entry && entry.mesh.parent === this.matGroup) {
+            this.spawnPulseRing(
+              entry.mesh.position.x,
+              entry.mesh.position.y + CARD_THICKNESS / 2 + 0.006,
+              entry.mesh.position.z,
+              '#ef4444',
+              0.9
+            );
+          }
         }
       } else if (ev.type === 'GUARD_CALLED' || ev.type === 'INTERCEPTED') {
-        this.spawnPulseRing(0, 0, '#60a5fa', 0.75);
+        const cid = String(ev.payload.cardInstanceId ?? '');
+        const guards = state.battle?.guardIds ?? [];
+        const idx = cid ? guards.indexOf(cid) : -1;
+        const pos =
+          idx >= 0 ? getGuardPosition(idx, guards.length) : { x: 0, y: 0.1, z: 0 };
+        this.spawnPulseRing(
+          pos.x,
+          pos.y + CARD_THICKNESS / 2 + 0.006,
+          pos.z,
+          '#60a5fa',
+          0.75
+        );
       }
     }
   }
@@ -764,19 +895,180 @@ export class Vanguard3DScene {
     this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.74, delay, triggerAtMs });
   }
 
-  private spawnPulseRing(x: number, z: number, color: string, maxAge: number): void {
-    const geo = new THREE.RingGeometry(0.45, 0.72, 40);
-    const mat = new THREE.MeshBasicMaterial({
+  private triggerScreenShake(intensity = 0.17, duration = 0.28): void {
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+    this.shakeDuration = duration;
+    this.shakeRemaining = duration;
+    this.shakeSeed = Math.random() * 100;
+  }
+
+  private spawnPulseRing(
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    maxAge: number
+  ): void {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.userData = { isPulseShockwave: true };
+
+    const brightTint = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35);
+
+    // 1. Subtle quick radial impact flash (starts tight inside the card)
+    const flashGeo = new THREE.PlaneGeometry(2.7, 2.7);
+    const flashMat = new THREE.MeshBasicMaterial({
+      map: this.bloomTex,
       color,
-      side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.38,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.09, z);
-    this.matGroup.add(mesh);
-    this.pulseRings.push({ mesh, age: 0, maxAge });
+    const flash = new THREE.Mesh(flashGeo, flashMat);
+    flash.rotation.x = -Math.PI / 2;
+    flash.position.y = 0.001;
+    flash.scale.set(0.18, 0.18, 1);
+    flash.renderOrder = 22;
+    flash.userData = { role: 'flash' };
+    group.add(flash);
+
+    // 2. Primary feathered luminous shockwave ring (starts small at card center)
+    const primaryGeo = new THREE.PlaneGeometry(2.2, 2.2);
+    const primaryMat = new THREE.MeshBasicMaterial({
+      map: this.shockwaveRingTex,
+      color,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const primary = new THREE.Mesh(primaryGeo, primaryMat);
+    primary.rotation.x = -Math.PI / 2;
+    primary.position.y = 0.002;
+    primary.scale.set(0.14, 0.14, 1);
+    primary.renderOrder = 23;
+    primary.userData = { role: 'primaryRing' };
+    group.add(primary);
+
+    // 3. Crisp white-hot inner crest that quickly cools into pure color
+    const coreGeo = new THREE.PlaneGeometry(2.16, 2.16);
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: this.shockwaveRingTex,
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    core.rotation.x = -Math.PI / 2;
+    core.position.y = 0.003;
+    core.scale.set(0.13, 0.13, 1);
+    core.renderOrder = 23;
+    core.userData = { role: 'coreRing' };
+    group.add(core);
+
+    // 4. Secondary delayed trailing ripple
+    const trailGeo = new THREE.PlaneGeometry(1.96, 1.96);
+    const trailMat = new THREE.MeshBasicMaterial({
+      map: this.shockwaveRingTex,
+      color,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const trail = new THREE.Mesh(trailGeo, trailMat);
+    trail.rotation.x = -Math.PI / 2;
+    trail.position.y = 0.0015;
+    trail.scale.set(0.12, 0.12, 1);
+    trail.renderOrder = 23;
+    trail.userData = { role: 'trailRing' };
+    group.add(trail);
+
+    // 5. Counter-rotating segmented Vanguard-style arcane energy arcs
+    const arcGeo = new THREE.PlaneGeometry(2.15, 2.15);
+    const arcMat = new THREE.MeshBasicMaterial({
+      map: this.energyArcTex,
+      color: brightTint,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const arc = new THREE.Mesh(arcGeo, arcMat);
+    arc.rotation.x = -Math.PI / 2;
+    arc.rotation.z = Math.random() * Math.PI * 2;
+    arc.position.y = 0.004;
+    arc.scale.set(0.14, 0.14, 1);
+    arc.renderOrder = 24;
+    arc.userData = { role: 'arcRing' };
+    group.add(arc);
+
+    const innerArcGeo = new THREE.PlaneGeometry(1.55, 1.55);
+    const innerArcMat = new THREE.MeshBasicMaterial({
+      map: this.energyArcTex,
+      color,
+      transparent: true,
+      opacity: 0.58,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const innerArc = new THREE.Mesh(innerArcGeo, innerArcMat);
+    innerArc.rotation.x = -Math.PI / 2;
+    innerArc.rotation.z = arc.rotation.z + Math.PI / 4;
+    innerArc.position.y = 0.0045;
+    innerArc.scale.set(0.12, 0.12, 1);
+    innerArc.renderOrder = 24;
+    innerArc.userData = { role: 'innerArcRing' };
+    group.add(innerArc);
+
+    // 6. Radiating energy sparks flying outward from the card center
+    const sparkCount = 12;
+    for (let i = 0; i < sparkCount; i++) {
+      const angle = (Math.PI * 2 * i) / sparkCount + (i % 2) * 0.16;
+      const startR = 0.12 + (i % 3) * 0.06;
+      const sparkGeo = new THREE.PlaneGeometry(0.14, 0.54);
+      const sparkMat = new THREE.MeshBasicMaterial({
+        map: this.bloomTex,
+        color: i % 2 === 0 ? brightTint : color,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const spark = new THREE.Mesh(sparkGeo, sparkMat);
+      spark.rotation.x = -Math.PI / 2;
+      spark.rotation.z = -angle + Math.PI / 2;
+      spark.position.set(Math.cos(angle) * startR, 0.005, Math.sin(angle) * startR);
+      spark.scale.set(0.6, 0.45, 1);
+      spark.renderOrder = 24;
+      spark.userData = {
+        role: 'spark',
+        angle,
+        startR,
+        travel: 2.05 + (i % 4) * 0.4,
+      };
+      group.add(spark);
+    }
+
+    this.matGroup.add(group);
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: maxAge * 0.68 });
   }
 
   private getOppRevealEuler(): THREE.Euler {
@@ -2741,6 +3033,58 @@ export class Vanguard3DScene {
             m.opacity = obj.userData.isAura ? fade * 0.85 : fade;
           }
         });
+      } else if (r.mesh.userData.isPulseShockwave) {
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        const fadeIn = Math.sin(Math.min(1, t / 0.07) * Math.PI * 0.5);
+        r.mesh.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          const m = obj.material as THREE.MeshBasicMaterial;
+          const role = obj.userData.role as string | undefined;
+          if (role === 'flash') {
+            const s = 0.18 + easeOut * 1.75;
+            obj.scale.set(s, s, 1);
+            m.opacity = Math.pow(1 - t, 2.8) * 0.38;
+          } else if (role === 'primaryRing') {
+            const s = 0.14 + easeOut * 3.1;
+            obj.scale.set(s, s, 1);
+            m.opacity = fadeIn * Math.pow(1 - t, 1.85) * 0.8;
+          } else if (role === 'coreRing') {
+            const s = 0.13 + easeOut * 3.05;
+            obj.scale.set(s, s, 1);
+            m.opacity = fadeIn * Math.pow(Math.max(0, 1 - t * 1.75), 1.7) * 0.48;
+          } else if (role === 'trailRing') {
+            if (t < 0.12) {
+              m.opacity = 0;
+            } else {
+              const t2 = (t - 0.12) / 0.88;
+              const easeOut2 = 1 - Math.pow(1 - t2, 3);
+              const fadeIn2 = Math.sin(Math.min(1, t2 / 0.12) * Math.PI * 0.5);
+              const s = 0.12 + easeOut2 * 2.85;
+              obj.scale.set(s, s, 1);
+              m.opacity = fadeIn2 * Math.pow(1 - t2, 1.9) * 0.45;
+            }
+          } else if (role === 'arcRing') {
+            const s = 0.14 + easeOut * 2.85;
+            obj.scale.set(s, s, 1);
+            obj.rotation.z += dt * 2.1;
+            m.opacity = fadeIn * Math.pow(1 - t, 1.85) * 0.78;
+          } else if (role === 'innerArcRing') {
+            const s = 0.12 + easeOut * 2.4;
+            obj.scale.set(s, s, 1);
+            obj.rotation.z -= dt * 2.6;
+            m.opacity = fadeIn * Math.pow(1 - t, 1.95) * 0.58;
+          } else if (role === 'spark') {
+            const angle = obj.userData.angle as number;
+            const startR = obj.userData.startR as number;
+            const travel = obj.userData.travel as number;
+            const dist = startR + easeOut * travel;
+            obj.position.x = Math.cos(angle) * dist;
+            obj.position.z = Math.sin(angle) * dist;
+            const stretch = Math.max(0.28, 1 - t * 0.7);
+            obj.scale.set(1, stretch, 1);
+            m.opacity = Math.pow(Math.max(0, 1 - t * 1.3), 1.6) * 0.75;
+          }
+        });
       } else {
         const scale = 1 + t * 3.4;
         r.mesh.scale.set(scale, scale, 1);
@@ -2758,7 +3102,32 @@ export class Vanguard3DScene {
       }
     }
 
+    let didShake = false;
+    const savedCamPos = this.camera.position.clone();
+    if (this.shakeRemaining > 0) {
+      this.shakeRemaining = Math.max(0, this.shakeRemaining - dt);
+      const progress = 1 - this.shakeRemaining / Math.max(0.001, this.shakeDuration);
+      const decay = Math.pow(1 - progress, 1.7);
+      const freq = 46;
+      const ox =
+        Math.sin((progress * freq + this.shakeSeed) * Math.PI) * this.shakeIntensity * decay;
+      const oy =
+        Math.cos((progress * freq * 1.37 + this.shakeSeed * 1.7) * Math.PI) *
+        this.shakeIntensity *
+        0.8 *
+        decay;
+      this.camera.position.x += ox;
+      this.camera.position.y += oy;
+      didShake = true;
+    }
+
     this.renderer.render(this.scene, this.camera);
+    if (didShake) {
+      this.camera.position.copy(savedCamPos);
+      if (this.shakeRemaining <= 0) {
+        this.shakeIntensity = 0;
+      }
+    }
     if (!this.hasAnnouncedReady) {
       this.hasAnnouncedReady = true;
       this.callbacks.onReady?.();
