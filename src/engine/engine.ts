@@ -152,6 +152,12 @@ export function createInitialState(opts: CreateGameOptions): StepResult {
     modifiers: [],
     grantedAbilities: [],
     endOfTurnReturnToDeck: [],
+    endOfTurnReturnToBottom: [],
+    endOfTurnReturnToHand: [],
+    endOfTurnRetire: [],
+    endOfTurnReturnBoundToHand: [],
+    closeStepReturnToDeck: [],
+    cannotNormalRideThisTurn: [],
     endOfTurnForcedRideFromSoul: [],
     endOfTurnSelfDamage: [],
     battle: null,
@@ -203,7 +209,8 @@ function drawCards(
   state: GameState,
   events: GameEvent[],
   playerId: PlayerId,
-  count: number
+  count: number,
+  registry?: Record<string, CardDefinition>
 ): void {
   const player = state.players[playerId];
   for (let i = 0; i < count; i++) {
@@ -214,7 +221,51 @@ function drawCards(
     card.faceUp = true;
     player.hand.push(topId);
     emit(state, events, 'CARD_DRAWN', playerId, { cardInstanceId: topId });
+    if (registry) {
+      for (const uId of getFieldUnitIds(state, playerId)) {
+        queueAutoAbilities(state, registry, 'CARD_DRAWN', uId);
+      }
+    }
   }
+}
+
+function notifyAllyRgRested(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  restedUnitId: string
+): void {
+  for (const uId of getFieldUnitIds(state, playerId)) {
+    queueAutoAbilities(state, registry, 'ALLY_RG_RESTED', uId, { restedUnitId });
+  }
+}
+
+function returnRgToHand(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  events: GameEvent[],
+  instanceId: string
+): void {
+  const card = state.cards[instanceId];
+  if (!card || card.zone !== 'RC' || !card.circleId) return;
+  const owner = state.players[card.ownerId];
+  owner.circles[card.circleId] = null;
+  card.circleId = undefined;
+  card.zone = 'HAND';
+  card.orientation = 'STAND';
+  card.faceUp = true;
+  owner.hand.push(instanceId);
+  state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== instanceId);
+  state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== instanceId);
+  state.endOfTurnReturnToDeck = state.endOfTurnReturnToDeck.filter((id) => id !== instanceId);
+  state.endOfTurnReturnToBottom = state.endOfTurnReturnToBottom.filter((id) => id !== instanceId);
+  state.endOfTurnReturnToHand = state.endOfTurnReturnToHand.filter((id) => id !== instanceId);
+  state.endOfTurnRetire = state.endOfTurnRetire.filter((id) => id !== instanceId);
+  emit(state, events, 'CARD_DRAWN', card.ownerId, {
+    cardInstanceId: instanceId,
+    returnedFromRc: true,
+  });
+  queueAutoAbilities(state, registry, 'RETURNED_TO_HAND_FROM_RC', instanceId);
 }
 
 function notifyCardPutToSoul(
@@ -259,35 +310,70 @@ function finishCallToCircle(
   events: GameEvent[],
   playerId: PlayerId,
   cardId: string,
-  fromZone: 'DECK' | 'SOUL',
-  circleId: RearguardCircleId
+  fromZone: 'DECK' | 'SOUL' | 'DROP' | 'HAND',
+  circleId: RearguardCircleId,
+  opts?: {
+    asRest?: boolean;
+    bottomAtEnd?: boolean;
+    returnToHandAtEnd?: boolean;
+    skipShuffle?: boolean;
+    buffSourceId?: string;
+  }
 ): void {
   const player = state.players[playerId];
   if (fromZone === 'DECK') {
     player.deck = player.deck.filter((id) => id !== cardId);
-    const shuf = shuffleArray(player.deck, state.rngState);
-    state.rngState = shuf.nextState;
-    player.deck = shuf.shuffled;
+    if (!opts?.skipShuffle) {
+      const shuf = shuffleArray(player.deck, state.rngState);
+      state.rngState = shuf.nextState;
+      player.deck = shuf.shuffled;
+    }
   } else if (fromZone === 'SOUL') {
     const sIdx = player.soul.indexOf(cardId);
     if (sIdx !== -1) player.soul.splice(sIdx, 1);
+  } else if (fromZone === 'DROP') {
+    const dIdx = player.drop.indexOf(cardId);
+    if (dIdx !== -1) player.drop.splice(dIdx, 1);
+  } else if (fromZone === 'HAND') {
+    const hIdx = player.hand.indexOf(cardId);
+    if (hIdx !== -1) player.hand.splice(hIdx, 1);
   }
   const existingId = player.circles[circleId];
   if (existingId) {
     retireUnit(state, registry, events, existingId);
   }
   const c = state.cards[cardId];
+  const def = getCardDef(registry, c);
   c.zone = 'RC';
   c.circleId = circleId;
-  c.orientation = 'STAND';
+  c.orientation = opts?.asRest ? 'REST' : 'STAND';
   c.faceUp = true;
   player.circles[circleId] = cardId;
+  if (opts?.bottomAtEnd && !state.endOfTurnReturnToBottom.includes(cardId)) {
+    state.endOfTurnReturnToBottom.push(cardId);
+  }
+  if (opts?.returnToHandAtEnd && !state.endOfTurnReturnToHand.includes(cardId)) {
+    state.endOfTurnReturnToHand.push(cardId);
+  }
+  if (opts?.buffSourceId && def.basePower > 0) {
+    state.modifiers.push({
+      id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+      sourceInstanceId: opts.buffSourceId,
+      targetInstanceId: opts.buffSourceId,
+      stat: 'POWER',
+      value: def.basePower,
+      duration: 'UNTIL_END_OF_TURN',
+    });
+  }
   emit(state, events, 'UNIT_CALLED', playerId, {
     cardInstanceId: cardId,
     circleId,
-    cardName: getCardDef(registry, c).name,
+    cardName: def.name,
   });
   queueAutoAbilities(state, registry, 'UNIT_PLACED', cardId);
+  if (fromZone === 'SOUL') {
+    queueAutoAbilities(state, registry, 'UNIT_PLACED_FROM_SOUL', cardId);
+  }
   notifyOtherAllyPlacedOnRc(state, registry, playerId, cardId);
 }
 
@@ -312,15 +398,28 @@ function retireUnit(
   state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== instanceId);
   state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== instanceId);
   state.endOfTurnReturnToDeck = state.endOfTurnReturnToDeck.filter((id) => id !== instanceId);
+  state.endOfTurnReturnToBottom = state.endOfTurnReturnToBottom.filter((id) => id !== instanceId);
+  state.endOfTurnReturnToHand = state.endOfTurnReturnToHand.filter((id) => id !== instanceId);
+  state.endOfTurnRetire = state.endOfTurnRetire.filter((id) => id !== instanceId);
   emit(state, events, 'UNIT_RETIRED', card.ownerId, {
     cardInstanceId: instanceId,
     byOpponent,
   });
 
   if (wasRg) {
+    queueAutoAbilities(state, registry, 'UNIT_PUT_TO_DROP_FROM_RC', instanceId);
+    for (const uId of getFieldUnitIds(state, card.ownerId)) {
+      if (uId === instanceId) continue;
+      queueAutoAbilities(state, registry, 'OTHER_ALLY_RG_PUT_TO_DROP', uId, {
+        retiredUnitId: instanceId,
+      });
+    }
     const opp = opponentOf(card.ownerId);
     for (const uId of getFieldUnitIds(state, opp)) {
       queueAutoAbilities(state, registry, 'OPPONENT_RG_RETIRED', uId);
+    }
+    for (const hId of state.players[opp].hand) {
+      queueAutoAbilities(state, registry, 'OPPONENT_RG_RETIRED', hId);
     }
   }
 }
@@ -356,35 +455,120 @@ function canResolveAbilityEffects(
         FR: 'BR',
         BR: 'FR',
       };
-      const hasOpenCircle = eff.sameColumn
+      const hasCircle = eff.sameColumn
         ? !!sourceCircle && !player.circles[pairedSameCol[sourceCircle]]
-        : (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c]);
+        : eff.openOnly
+          ? (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c])
+          : true;
       const hasUnit = player.deck.some((id) => {
         const d = getCardDef(registry, state.cards[id]);
         if (!eff.allowTrigger && d.triggerType) return false;
         if (eff.maxGrade !== undefined && d.grade > eff.maxGrade) return false;
+        if (eff.minGrade !== undefined && d.grade < eff.minGrade) return false;
+        if (eff.exactName && d.name !== eff.exactName) return false;
         if (eff.exactNames && !eff.exactNames.includes(d.name)) return false;
         if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
         if (eff.race && d.race !== eff.race) return false;
         if (eff.clan && d.clan !== eff.clan) return false;
         return true;
       });
-      if (!hasOpenCircle || !hasUnit) return false;
+      if (!hasCircle || !hasUnit) return false;
     } else if (eff.type === 'REVEAL_TOP_CALL_IF_CLAN') {
       if (player.deck.length === 0) return false;
+    } else if (
+      eff.type === 'LOOK_TOP_AND_TOP_OR_BOTTOM' ||
+      eff.type === 'LOOK_TOP_RIDE_AND_BOTTOM_REST' ||
+      eff.type === 'LOOK_TOP_SEARCH_TO_HAND' ||
+      eff.type === 'LOOK_TOP_CALL_MULTIPLE'
+    ) {
+      if (player.deck.length === 0) return false;
+    } else if (eff.type === 'SEARCH_DECK_TO_DROP') {
+      const hasMatch = player.deck.some((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      if (!hasMatch) return false;
     } else if (eff.type === 'SUPERIOR_RIDE_FROM_DECK') {
       const hasMatch = player.deck.some(
         (id) => getCardDef(registry, state.cards[id]).name === eff.exactName
       );
       if (!hasMatch) return false;
+    } else if (eff.type === 'SUPERIOR_RIDE_SELF_FROM_HAND') {
+      if (!player.hand.includes(sourceInstanceId)) return false;
+    } else if (eff.type === 'SUPERIOR_RIDE_SELF_FROM_DROP') {
+      if (!player.drop.includes(sourceInstanceId)) return false;
     } else if (eff.type === 'CALL_FROM_SOUL') {
-      const hasOpenCircle = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some(
-        (c) => !player.circles[c]
+      const hasMatch = player.soul.some((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        if (eff.exactName && d.name !== eff.exactName) return false;
+        if (eff.clan && d.clan !== eff.clan) return false;
+        if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
+        if (eff.excludeName && d.name === eff.excludeName) return false;
+        return true;
+      });
+      if (!hasMatch) return false;
+    } else if (eff.type === 'CALL_SELF_FROM_SOUL_TO_GC_REST') {
+      if (!player.soul.includes(sourceInstanceId) || !state.battle) return false;
+    } else if (eff.type === 'CALL_SELF_FROM_DROP_TO_RC') {
+      if (!player.drop.includes(sourceInstanceId)) return false;
+    } else if (eff.type === 'CALL_FROM_DROP_TO_RC') {
+      const hasMatch = player.drop.some((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      if (!hasMatch) return false;
+    } else if (eff.type === 'CALL_FROM_HAND_TO_RC') {
+      const hasOpen = !eff.openOnly || (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c]);
+      const hasMatch = player.hand.some((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      if (!hasOpen || !hasMatch) return false;
+    } else if (eff.type === 'CALL_REVEALED_CARD_TO_RC') {
+      const hasOpen = !eff.openOnly || (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c]);
+      if (!hasOpen) return false;
+    } else if (eff.type === 'RETURN_ALLY_RG_TO_HAND') {
+      const hasMatch = getRearguardIds(state, playerId).some((id) => {
+        if (eff.excludeSelf && id === sourceInstanceId) return false;
+        if (eff.clan && getCardDef(registry, state.cards[id]).clan !== eff.clan) return false;
+        return true;
+      });
+      if (!hasMatch) return false;
+    } else if (eff.type === 'RETURN_SELF_FROM_DROP_TO_HAND') {
+      if (!player.drop.includes(sourceInstanceId)) return false;
+    } else if (eff.type === 'RETURN_SELF_TO_HAND') {
+      if (!state.cards[sourceInstanceId]?.circleId) return false;
+    } else if (eff.type === 'REST_OPPONENT_RG') {
+      const hasTarget = getRearguardIds(state, opp).some((id) => {
+        if (state.cards[id].orientation !== 'STAND') return false;
+        if (eff.maxGrade !== undefined && getEffectiveStats(state, registry, id).grade > eff.maxGrade) return false;
+        return true;
+      });
+      if (!hasTarget) return false;
+    } else if (eff.type === 'STUN_OPPONENT_RG') {
+      if (getRearguardIds(state, opp).length === 0) return false;
+    } else if (eff.type === 'PUT_OPPONENT_RGS_TO_SOUL') {
+      const hasTarget = getRearguardIds(state, opp).some(
+        (id) => eff.maxGrade === undefined || getEffectiveStats(state, registry, id).grade <= eff.maxGrade
       );
-      const hasMatch = player.soul.some(
-        (id) => getCardDef(registry, state.cards[id]).name === eff.exactName
+      if (!hasTarget) return false;
+    } else if (eff.type === 'OPPONENT_DISCARD_HAND' || eff.type === 'BIND_OPPONENT_HAND_RANDOM_UNTIL_END') {
+      if (state.players[opp].hand.length === 0) return false;
+    } else if (eff.type === 'STAND_ALLY_RG') {
+      const hasRestedRg = getRearguardIds(state, playerId).some((id) => {
+        if (state.cards[id].orientation !== 'REST') return false;
+        const d = getCardDef(registry, state.cards[id]);
+        if (eff.clan && d.clan !== eff.clan) return false;
+        if (eff.maxGrade !== undefined && d.grade > eff.maxGrade) return false;
+        if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
+        return true;
+      });
+      if (!hasRestedRg) return false;
+    } else if (eff.type === 'GRANT_TEMP_ABILITY' && eff.targetAllyName) {
+      const hasTarget = getFieldUnitIds(state, playerId).some(
+        (id) => getCardDef(registry, state.cards[id]).name === eff.targetAllyName
       );
-      if (!hasOpenCircle || !hasMatch) return false;
+      if (!hasTarget) return false;
     } else if (eff.type === 'PUT_HAND_TO_SOUL') {
       const hasMatch = player.hand.some((id) => {
         const d = getCardDef(registry, state.cards[id]);
@@ -429,11 +613,6 @@ function canResolveAbilityEffects(
     } else if (eff.type === 'STAND_VANGUARD') {
       const vg = getVanguard(state, playerId);
       if (!vg || vg.orientation !== 'REST') return false;
-    } else if (eff.type === 'STAND_ALLY_RG') {
-      const hasRestedRg = getRearguardIds(state, playerId).some(
-        (id) => state.cards[id].orientation === 'REST'
-      );
-      if (!hasRestedRg) return false;
     } else if (eff.type === 'STAND_SAME_COLUMN_RG') {
       const srcCircle = state.cards[sourceInstanceId]?.circleId;
       const pairedSameCol: Partial<Record<CircleId, RearguardCircleId>> = {
@@ -476,7 +655,7 @@ export function canActivateAct(
   const def = getCardDef(registry, card);
   const ab = def.abilities.find((a) => a.id === abilityId && a.type === 'ACT');
   if (!ab) return false;
-  if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND')) return false;
+  if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')) return false;
   if (!checkAllConditions(state, registry, card.instanceId, ab.id, ab.conditions)) return false;
   if (!canPayCosts(state, registry, playerId, card.instanceId, ab.costs)) return false;
   if (!canResolveAbilityEffects(state, registry, playerId, card.instanceId, ab)) return false;
@@ -509,6 +688,7 @@ export function canRideFromHand(
   cardInstanceId: string
 ): boolean {
   if (state.prompt || state.phase !== 'RIDE' || state.activePlayer !== playerId) return false;
+  if (state.cannotNormalRideThisTurn.includes(playerId)) return false;
   const player = state.players[playerId];
   if (!player.hand.includes(cardInstanceId)) return false;
   const card = state.cards[cardInstanceId];
@@ -554,6 +734,12 @@ export function canGuardFromHand(
   const vgGrade = vg ? getEffectiveStats(state, registry, vg.instanceId).grade : 0;
   const cardStats = getEffectiveStats(state, registry, card.instanceId);
   if (cardStats.grade > vgGrade) return false;
+  if (
+    cardStats.grade === 0 &&
+    getEffectiveStats(state, registry, state.battle.attackerId).cannotGuardGrade0
+  ) {
+    return false;
+  }
   if (cardStats.grade === 3 && cardStats.shield === 0 && !def.tags?.includes('SENTINEL')) {
     return false;
   }
@@ -624,6 +810,15 @@ function canPayCosts(
         if (player.soul.length < cost.count) return false;
         break;
       }
+      case 'SOUL_BLAST_NAMES': {
+        const soulIds = [...player.soul];
+        for (const reqName of cost.cardNames) {
+          const idx = soulIds.findIndex((id) => getCardDef(registry, state.cards[id]).name === reqName);
+          if (idx === -1) return false;
+          soulIds.splice(idx, 1);
+        }
+        break;
+      }
       case 'REST_SELF': {
         if (sourceCard.orientation !== 'STAND') return false;
         break;
@@ -637,14 +832,43 @@ function canPayCosts(
         if (eligibleRgs.length < cost.count) return false;
         break;
       }
+      case 'REST_SAME_COLUMN_RG': {
+        const srcCircle = sourceCard.circleId;
+        const paired: Partial<Record<CircleId, RearguardCircleId>> = {
+          FL: 'BL', BL: 'FL', FR: 'BR', BR: 'FR',
+        };
+        const otherCircle = srcCircle ? paired[srcCircle] : undefined;
+        const otherId = otherCircle ? player.circles[otherCircle] : null;
+        if (!otherId || state.cards[otherId].orientation !== 'STAND') return false;
+        if (cost.clan && getCardDef(registry, state.cards[otherId]).clan !== cost.clan) return false;
+        break;
+      }
       case 'PUT_SELF_TO_SOUL':
+      case 'PUT_SELF_TO_TOP_OF_DECK':
+      case 'PUT_SELF_TO_BOTTOM_OF_DECK':
       case 'RETIRE_SELF': {
         if (!sourceCard.circleId) return false;
         break;
       }
+      case 'MILL_DECK': {
+        if (player.deck.length < cost.count) return false;
+        break;
+      }
+      case 'RETURN_ALLY_RG_TO_HAND': {
+        const eligibleRgs = getRearguardIds(state, playerId).filter((id) => {
+          if (cost.excludeSelf && id === sourceInstanceId) return false;
+          if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+          return true;
+        });
+        if (eligibleRgs.length < cost.count) return false;
+        break;
+      }
       case 'RETIRE_ALLY_RGS': {
         const eligibleRgs = getRearguardIds(state, playerId).filter((id) => {
-          if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+          if (cost.excludeSelf && id === sourceInstanceId) return false;
+          const d = getCardDef(registry, state.cards[id]);
+          if (cost.clan && d.clan !== cost.clan) return false;
+          if (cost.minGrade !== undefined && d.grade < cost.minGrade) return false;
           return true;
         });
         if (eligibleRgs.length < cost.count) return false;
@@ -652,6 +876,7 @@ function canPayCosts(
       }
       case 'PUT_ALLY_RG_TO_SOUL': {
         const eligibleRgs = getRearguardIds(state, playerId).filter((id) => {
+          if (cost.excludeSelf && id === sourceInstanceId) return false;
           if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
           return true;
         });
@@ -695,6 +920,7 @@ function canPayCosts(
           const def = getCardDef(registry, state.cards[id]);
           if (cost.exactName && def.name !== cost.exactName) return false;
           if (cost.sameClan && def.clan !== sourceDef.clan) return false;
+          if (cost.clan && def.clan !== cost.clan) return false;
           if (cost.grade !== undefined && def.grade !== cost.grade) return false;
           return true;
         });
@@ -732,7 +958,11 @@ function queueAutoAbilities(
         ? ab.zones.includes('VC')
         : trigger === 'UNIT_PUT_TO_DROP_FROM_GC'
           ? ab.zones.includes('GC') || ab.zones.includes('DROP')
-          : ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP');
+          : trigger === 'UNIT_PUT_TO_DROP_FROM_RC'
+            ? ab.zones.includes('RC') || ab.zones.includes('DROP')
+            : trigger === 'RETURNED_TO_HAND_FROM_RC'
+              ? ab.zones.includes('RC') || ab.zones.includes('HAND')
+              : ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL');
     if (!validZone) continue;
     if (!checkAllConditions(state, registry, sourceInstanceId, ab.id, ab.conditions, context)) continue;
     if (!canPayCosts(state, registry, card.ownerId, sourceInstanceId, ab.costs)) continue;
@@ -835,8 +1065,19 @@ function continueEffectResolution(
         max: cost.count,
       };
       return;
+    } else if (cost.type === 'SOUL_BLAST_NAMES') {
+      for (const reqName of cost.cardNames) {
+        const idx = player.soul.findIndex((id) => getCardDef(registry, state.cards[id]).name === reqName);
+        if (idx !== -1) {
+          const sId = player.soul.splice(idx, 1)[0];
+          state.cards[sId].zone = 'DROP';
+          state.cards[sId].faceUp = true;
+          player.drop.push(sId);
+        }
+      }
     } else if (cost.type === 'PUT_ALLY_RG_TO_SOUL') {
       const validRgs = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
         if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
         return true;
       });
@@ -923,7 +1164,80 @@ function continueEffectResolution(
       };
       return;
     } else if (cost.type === 'REST_SELF') {
-      state.cards[pe.sourceInstanceId].orientation = 'REST';
+      const selfCard = state.cards[pe.sourceInstanceId];
+      selfCard.orientation = 'REST';
+      if (selfCard.zone === 'RC') {
+        notifyAllyRgRested(state, registry, pe.playerId, pe.sourceInstanceId);
+      }
+    } else if (cost.type === 'REST_SAME_COLUMN_RG') {
+      const srcCircle = state.cards[pe.sourceInstanceId]?.circleId;
+      const paired: Partial<Record<CircleId, RearguardCircleId>> = {
+        FL: 'BL', BL: 'FL', FR: 'BR', BR: 'FR',
+      };
+      const otherCircle = srcCircle ? paired[srcCircle] : undefined;
+      const otherId = otherCircle ? player.circles[otherCircle] : null;
+      if (otherId) {
+        state.cards[otherId].orientation = 'REST';
+        notifyAllyRgRested(state, registry, pe.playerId, otherId);
+      }
+    } else if (cost.type === 'PUT_SELF_TO_TOP_OF_DECK') {
+      const c = state.cards[pe.sourceInstanceId];
+      if (c.circleId) {
+        player.circles[c.circleId] = null;
+        c.circleId = undefined;
+      }
+      c.zone = 'DECK';
+      c.orientation = 'STAND';
+      c.faceUp = false;
+      player.deck.unshift(c.instanceId);
+      state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== c.instanceId);
+      state.grantedAbilities = state.grantedAbilities.filter(
+        (g) => g.targetInstanceId !== c.instanceId
+      );
+    } else if (cost.type === 'PUT_SELF_TO_BOTTOM_OF_DECK') {
+      const c = state.cards[pe.sourceInstanceId];
+      if (c.circleId) {
+        player.circles[c.circleId] = null;
+        c.circleId = undefined;
+      }
+      c.zone = 'DECK';
+      c.orientation = 'STAND';
+      c.faceUp = false;
+      player.deck.push(c.instanceId);
+      state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== c.instanceId);
+      state.grantedAbilities = state.grantedAbilities.filter(
+        (g) => g.targetInstanceId !== c.instanceId
+      );
+    } else if (cost.type === 'MILL_DECK') {
+      for (let i = 0; i < cost.count; i++) {
+        const top = player.deck.shift();
+        if (!top) break;
+        state.cards[top].zone = 'DROP';
+        state.cards[top].faceUp = true;
+        player.drop.push(top);
+      }
+    } else if (cost.type === 'RETURN_ALLY_RG_TO_HAND') {
+      const validRgs = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
+        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        return true;
+      });
+      if (validRgs.length === cost.count) {
+        for (const id of validRgs) {
+          returnRgToHand(state, registry, events, id);
+        }
+        continue;
+      }
+      pe.step = 'PAY_RETURN_ALLY_RG_TO_HAND';
+      state.prompt = {
+        type: 'CHOOSE_CARD',
+        playerId: pe.playerId,
+        reason: `Choose ${cost.count} of your${cost.clan ? ` ${cost.clan}` : ''} Rear-guard(s) to return to hand`,
+        validCardIds: validRgs,
+        min: cost.count,
+        max: cost.count,
+      };
+      return;
     } else if (cost.type === 'PUT_SELF_TO_SOUL') {
       const c = state.cards[pe.sourceInstanceId];
       if (c.circleId) {
@@ -972,7 +1286,10 @@ function continueEffectResolution(
       retireUnit(state, registry, events, pe.sourceInstanceId);
     } else if (cost.type === 'RETIRE_ALLY_RGS') {
       const validRgs = getRearguardIds(state, pe.playerId).filter((id) => {
-        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
+        const d = getCardDef(registry, state.cards[id]);
+        if (cost.clan && d.clan !== cost.clan) return false;
+        if (cost.minGrade !== undefined && d.grade < cost.minGrade) return false;
         return true;
       });
       if (validRgs.length === cost.count) {
@@ -1000,6 +1317,7 @@ function continueEffectResolution(
       if (validRgs.length === cost.count) {
         for (const id of validRgs) {
           state.cards[id].orientation = 'REST';
+          notifyAllyRgRested(state, registry, pe.playerId, id);
         }
         continue;
       }
@@ -1018,6 +1336,7 @@ function continueEffectResolution(
         const def = getCardDef(registry, state.cards[id]);
         if (cost.exactName && def.name !== cost.exactName) return false;
         if (cost.sameClan && def.clan !== sourceDef.clan) return false;
+        if (cost.clan && def.clan !== cost.clan) return false;
         if (cost.grade !== undefined && def.grade !== cost.grade) return false;
         return true;
       });
@@ -1089,6 +1408,9 @@ function continueEffectResolution(
         targetId = pe.context.newVanguardId;
       } else if (eff.target === 'ATTACKED_UNIT' && pe.context.attackedUnitId) {
         targetId = pe.context.attackedUnitId;
+      } else if (eff.target === 'ATTACKER') {
+        const atk = pe.context.attackerUnitId ?? state.battle?.attackerId;
+        if (atk) targetId = atk;
       } else if (eff.target === 'BOOSTED_UNIT') {
         const boosted = pe.context.boostedUnitId ?? state.battle?.attackerId;
         if (boosted) targetId = boosted;
@@ -1167,11 +1489,19 @@ function continueEffectResolution(
               value: eff.value,
               duration: eff.duration,
             });
+            if (eff.retireAtEnd && !state.endOfTurnRetire.includes(targetId)) {
+              state.endOfTurnRetire.push(targetId);
+            }
           }
           continue;
         }
         pe.step = 'SELECT_BUFF_TARGETS';
-        pe.buffEffect = { stat: eff.stat, value: eff.value, duration: eff.duration };
+        pe.buffEffect = {
+          stat: eff.stat,
+          value: eff.value,
+          duration: eff.duration,
+          retireAtEnd: eff.retireAtEnd,
+        };
         state.prompt = {
           type: 'CHOOSE_CARD',
           playerId: pe.playerId,
@@ -1183,7 +1513,60 @@ function continueEffectResolution(
         return;
       }
     } else if (eff.type === 'DRAW') {
-      drawCards(state, events, pe.playerId, eff.count);
+      drawCards(state, events, pe.playerId, eff.count, registry);
+    } else if (eff.type === 'EACH_PLAYER_DRAW') {
+      drawCards(state, events, pe.playerId, eff.count, registry);
+      drawCards(state, events, opponentOf(pe.playerId), eff.count, registry);
+    } else if (eff.type === 'DRAW_AND_PUT_HAND_TO_BOTTOM') {
+      drawCards(state, events, pe.playerId, eff.drawCount, registry);
+      if (player.hand.length > 0 && eff.putCount > 0) {
+        pe.step = 'SELECT_HAND_TO_BOTTOM';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.putCount} card(s) from your hand to put on the bottom of your deck`,
+          validCardIds: [...player.hand],
+          min: Math.min(eff.putCount, player.hand.length),
+          max: Math.min(eff.putCount, player.hand.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'DRAW_AND_PUT_HAND_TO_SOUL') {
+      drawCards(state, events, pe.playerId, eff.drawCount, registry);
+      if (player.hand.length > 0 && eff.putCount > 0) {
+        pe.step = 'SELECT_HAND_TO_SOUL';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.putCount} card(s) from your hand to put into Soul`,
+          validCardIds: [...player.hand],
+          min: Math.min(eff.putCount, player.hand.length),
+          max: Math.min(eff.putCount, player.hand.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'DRAW_AND_RETURN_HAND_TO_DECK') {
+      drawCards(state, events, pe.playerId, eff.drawCount, registry);
+      if (player.hand.length > 0 && eff.returnCount > 0) {
+        pe.step = 'SELECT_HAND_TO_DECK';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.returnCount} card(s) from your hand to return to your deck`,
+          validCardIds: [...player.hand],
+          min: Math.min(eff.returnCount, player.hand.length),
+          max: Math.min(eff.returnCount, player.hand.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'MILL_DECK') {
+      for (let i = 0; i < eff.count; i++) {
+        const top = player.deck.shift();
+        if (!top) break;
+        state.cards[top].zone = 'DROP';
+        state.cards[top].faceUp = true;
+        player.drop.push(top);
+      }
     } else if (eff.type === 'SOUL_CHARGE') {
       for (let i = 0; i < eff.count; i++) {
         const top = player.deck.shift();
@@ -1200,6 +1583,44 @@ function continueEffectResolution(
         if (!state.cards[dmgId].faceUp) {
           state.cards[dmgId].faceUp = true;
           remaining--;
+        }
+      }
+    } else if (eff.type === 'COUNTER_CHARGE_ALL') {
+      for (const dmgId of player.damage) {
+        state.cards[dmgId].faceUp = true;
+      }
+    } else if (eff.type === 'REVEAL_TOP_RIDE_SAME_GRADE_OR_DROP') {
+      const topId = player.deck.shift();
+      const currentVg = getVanguard(state, pe.playerId);
+      if (topId) {
+        const topCard = state.cards[topId];
+        const topDef = getCardDef(registry, topCard);
+        const vgGrade = currentVg ? getEffectiveStats(state, registry, currentVg.instanceId).grade : -1;
+        if (currentVg && topDef.clan === eff.clan && topDef.grade === vgGrade) {
+          currentVg.zone = 'SOUL';
+          currentVg.circleId = undefined;
+          currentVg.orientation = 'STAND';
+          player.soul.push(currentVg.instanceId);
+          notifyCardPutToSoul(state, registry, pe.playerId);
+          topCard.zone = 'VC';
+          topCard.circleId = 'VC';
+          topCard.orientation = 'STAND';
+          topCard.faceUp = true;
+          player.circles.VC = topId;
+          emit(state, events, 'CARD_RODE', pe.playerId, {
+            newVanguardId: topId,
+            previousVanguardId: currentVg.instanceId,
+            cardName: topDef.name,
+            grade: topDef.grade,
+          });
+          queueAutoAbilities(state, registry, 'CARD_RODE_OVER_SELF', currentVg.instanceId, {
+            newVanguardId: topId,
+          });
+          queueAutoAbilities(state, registry, 'UNIT_PLACED', topId);
+        } else {
+          topCard.zone = 'DROP';
+          topCard.faceUp = true;
+          player.drop.push(topId);
         }
       }
     } else if (eff.type === 'MOVE_SELF_TO_RC') {
@@ -1243,49 +1664,75 @@ function continueEffectResolution(
         FR: 'BR',
         BR: 'FR',
       };
-      const openCircles = eff.sameColumn
+      const allRcCircles: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+      const validCircles = eff.sameColumn
         ? sourceCircle && !player.circles[pairedSameCol[sourceCircle]]
           ? [pairedSameCol[sourceCircle]]
           : []
-        : (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).filter((c) => !player.circles[c]);
+        : eff.openOnly
+          ? allRcCircles.filter((c) => !player.circles[c])
+          : allRcCircles.filter((c) => !player.circles[c]).length > 0
+            ? allRcCircles.filter((c) => !player.circles[c])
+            : allRcCircles;
       const matchingIds = player.deck.filter((id) => {
         const d = getCardDef(registry, state.cards[id]);
         if (!eff.allowTrigger && d.triggerType) return false;
         if (eff.maxGrade !== undefined && d.grade > eff.maxGrade) return false;
+        if (eff.minGrade !== undefined && d.grade < eff.minGrade) return false;
+        if (eff.exactName && d.name !== eff.exactName) return false;
         if (eff.exactNames && !eff.exactNames.includes(d.name)) return false;
         if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
         if (eff.race && d.race !== eff.race) return false;
         if (eff.clan && d.clan !== eff.clan) return false;
         return true;
       });
-      const distinctIds = dedupeByCardDef(state, matchingIds);
-      if (openCircles.length > 0 && distinctIds.length > 0) {
-        if (distinctIds.length > 1) {
+      const callCount = eff.count ?? 1;
+      const poolIds = callCount > 1 ? matchingIds : dedupeByCardDef(state, matchingIds);
+      if (validCircles.length > 0 && poolIds.length > 0) {
+        pe.pendingCallFromZone = 'DECK';
+        pe.pendingCallSameColumn = eff.sameColumn;
+        pe.pendingCallOpenOnly = eff.openOnly;
+        pe.pendingCallAsRest = eff.asRest;
+        pe.pendingCallBottomAtEnd = eff.bottomAtEnd;
+        if (callCount > 1) {
+          const maxPick = Math.min(callCount, poolIds.length, validCircles.length);
           pe.step = 'SELECT_CALL_CARD_FROM_DECK';
-          pe.pendingCallFromZone = 'DECK';
-          pe.pendingCallSameColumn = eff.sameColumn;
+          state.prompt = {
+            type: 'CHOOSE_CARD',
+            playerId: pe.playerId,
+            reason: `Choose up to ${maxPick} card(s) from your deck to call to RC`,
+            validCardIds: poolIds,
+            min: 0,
+            max: maxPick,
+          };
+          return;
+        }
+        if (poolIds.length > 1) {
+          pe.step = 'SELECT_CALL_CARD_FROM_DECK';
           state.prompt = {
             type: 'CHOOSE_CARD',
             playerId: pe.playerId,
             reason: `Choose a card from your deck to call to RC`,
-            validCardIds: distinctIds,
+            validCardIds: poolIds,
             min: 1,
             max: 1,
           };
           return;
         }
-        const chosenCardId = distinctIds[0];
-        if (openCircles.length === 1) {
-          finishCallToCircle(state, registry, events, pe.playerId, chosenCardId, 'DECK', openCircles[0]);
+        const chosenCardId = poolIds[0];
+        if (validCircles.length === 1) {
+          finishCallToCircle(state, registry, events, pe.playerId, chosenCardId, 'DECK', validCircles[0], {
+            asRest: eff.asRest,
+            bottomAtEnd: eff.bottomAtEnd,
+          });
         } else {
           pe.step = 'SELECT_CALL_CIRCLE';
           pe.pendingCallCardId = chosenCardId;
-          pe.pendingCallFromZone = 'DECK';
           state.prompt = {
             type: 'CHOOSE_CIRCLE',
             playerId: pe.playerId,
             reason: `Choose a Rear-guard circle to call ${getCardDef(registry, state.cards[chosenCardId]).name}`,
-            validCircles: openCircles,
+            validCircles,
           };
           return;
         }
@@ -1298,7 +1745,10 @@ function continueEffectResolution(
         const openCircles = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).filter(
           (c) => !player.circles[c]
         );
-        if (topDef.clan === eff.clan && openCircles.length > 0) {
+        const gradeOk =
+          (eff.minGrade === undefined || topDef.grade >= eff.minGrade) &&
+          (eff.maxGrade === undefined || topDef.grade <= eff.maxGrade);
+        if (topDef.clan === eff.clan && gradeOk && openCircles.length > 0) {
           if (openCircles.length === 1) {
             player.deck.shift();
             topCard.zone = 'RC';
@@ -1314,7 +1764,6 @@ function continueEffectResolution(
             queueAutoAbilities(state, registry, 'UNIT_PLACED', topId);
             notifyOtherAllyPlacedOnRc(state, registry, pe.playerId, topId);
           } else {
-            // Remove from top of deck now and let player choose circle
             player.deck.shift();
             pe.step = 'SELECT_CALL_CIRCLE';
             pe.pendingCallCardId = topId;
@@ -1332,6 +1781,145 @@ function continueEffectResolution(
           state.rngState = shuf.nextState;
           player.deck = shuf.shuffled;
         }
+      }
+    } else if (eff.type === 'LOOK_TOP_AND_TOP_OR_BOTTOM') {
+      const topId = player.deck[0];
+      if (topId && eff.canBottom) {
+        pe.step = 'SELECT_LOOK_TOP_BOTTOM_CHOICE';
+        pe.lookedCardIds = [topId];
+        state.prompt = {
+          type: 'ABILITY_CONFIRM',
+          playerId: pe.playerId,
+          sourceInstanceId: pe.sourceInstanceId,
+          abilityId: pe.ability.id,
+          description: `Top card is "${getCardDef(registry, state.cards[topId]).name}". Put it on the BOTTOM of your deck? (Decline to keep on top)`,
+        };
+        return;
+      }
+    } else if (eff.type === 'LOOK_TOP_RIDE_AND_BOTTOM_REST') {
+      const looked = player.deck.splice(0, Math.min(eff.count, player.deck.length));
+      const matchId = looked.find((id) => getCardDef(registry, state.cards[id]).name === eff.exactName);
+      if (matchId) {
+        pe.step = 'SELECT_LOOK_TOP_RIDE';
+        pe.lookedCardIds = looked;
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Superior Ride "${eff.exactName}" from top ${eff.count} cards (or select 0 to decline)`,
+          validCardIds: [matchId],
+          min: 0,
+          max: 1,
+        };
+        return;
+      } else {
+        // Put all looked cards on the bottom of deck
+        player.deck.push(...looked);
+      }
+    } else if (eff.type === 'LOOK_TOP_SEARCH_TO_HAND') {
+      const looked = player.deck.splice(0, Math.min(eff.count, player.deck.length));
+      const matches = looked.filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        if (eff.exactName && d.name !== eff.exactName) return false;
+        if (eff.exactNames && !eff.exactNames.includes(d.name)) return false;
+        if (eff.grade !== undefined && d.grade !== eff.grade) return false;
+        if (eff.clan && d.clan !== eff.clan) return false;
+        return true;
+      });
+      if (matches.length > 0) {
+        pe.step = 'SELECT_LOOK_TOP_TO_HAND';
+        pe.lookedCardIds = looked;
+        pe.lookedRestToBottom = eff.restToBottom;
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose up to 1 card from top ${eff.count} to add to hand`,
+          validCardIds: matches,
+          min: 0,
+          max: 1,
+        };
+        return;
+      } else {
+        player.deck.push(...looked);
+        if (!eff.restToBottom) {
+          const shuf = shuffleArray(player.deck, state.rngState);
+          state.rngState = shuf.nextState;
+          player.deck = shuf.shuffled;
+        }
+      }
+    } else if (eff.type === 'LOOK_TOP_CALL_MULTIPLE') {
+      const looked = player.deck.splice(0, Math.min(eff.count, player.deck.length));
+      const matches = looked.filter((id) => getCardDef(registry, state.cards[id]).clan === eff.clan);
+      if (matches.length > 0) {
+        pe.step = 'SELECT_LOOK_TOP_CALL';
+        pe.lookedCardIds = looked;
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose up to ${eff.maxCall} ${eff.clan} from top ${eff.count} to call to RC`,
+          validCardIds: matches,
+          min: 0,
+          max: Math.min(eff.maxCall, matches.length),
+        };
+        return;
+      } else {
+        player.deck.push(...looked);
+        const shuf = shuffleArray(player.deck, state.rngState);
+        state.rngState = shuf.nextState;
+        player.deck = shuf.shuffled;
+      }
+    } else if (eff.type === 'SEARCH_DECK_TO_DROP') {
+      const matchingIds = player.deck.filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      const distinctIds = dedupeByCardDef(state, matchingIds);
+      if (distinctIds.length > 0) {
+        pe.step = 'SELECT_SEARCH_DECK_TO_DROP';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose a card from your deck to put into your Drop Zone`,
+          validCardIds: distinctIds,
+          min: 0,
+          max: 1,
+        };
+        return;
+      }
+    } else if (eff.type === 'SUPERIOR_RIDE_SELF_FROM_HAND' || eff.type === 'SUPERIOR_RIDE_SELF_FROM_DROP') {
+      const selfId = pe.sourceInstanceId;
+      const currentVg = getVanguard(state, pe.playerId);
+      if (currentVg) {
+        if (eff.type === 'SUPERIOR_RIDE_SELF_FROM_HAND') {
+          const idx = player.hand.indexOf(selfId);
+          if (idx !== -1) player.hand.splice(idx, 1);
+        } else {
+          const idx = player.drop.indexOf(selfId);
+          if (idx !== -1) player.drop.splice(idx, 1);
+        }
+        currentVg.zone = 'SOUL';
+        currentVg.circleId = undefined;
+        currentVg.orientation = 'STAND';
+        player.soul.push(currentVg.instanceId);
+        notifyCardPutToSoul(state, registry, pe.playerId);
+
+        const newCard = state.cards[selfId];
+        const newDef = getCardDef(registry, newCard);
+        newCard.zone = 'VC';
+        newCard.circleId = 'VC';
+        newCard.orientation = 'STAND';
+        newCard.faceUp = true;
+        player.circles.VC = selfId;
+
+        emit(state, events, 'CARD_RODE', pe.playerId, {
+          newVanguardId: selfId,
+          previousVanguardId: currentVg.instanceId,
+          cardName: newDef.name,
+          grade: newDef.grade,
+        });
+        queueAutoAbilities(state, registry, 'CARD_RODE_OVER_SELF', currentVg.instanceId, {
+          newVanguardId: selfId,
+        });
+        queueAutoAbilities(state, registry, 'UNIT_PLACED', selfId);
       }
     } else if (eff.type === 'SUPERIOR_RIDE_FROM_DECK') {
       const foundId = player.deck.find(
@@ -1372,23 +1960,143 @@ function continueEffectResolution(
         queueAutoAbilities(state, registry, 'UNIT_PLACED', foundId);
       }
     } else if (eff.type === 'CALL_FROM_SOUL') {
-      const openCircles = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).filter(
-        (c) => !player.circles[c]
-      );
-      const foundId = player.soul.find(
-        (id) => getCardDef(registry, state.cards[id]).name === eff.exactName
-      );
-      if (openCircles.length > 0 && foundId) {
-        if (openCircles.length === 1) {
-          finishCallToCircle(state, registry, events, pe.playerId, foundId, 'SOUL', openCircles[0]);
+      const allRc: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+      const openCircles = allRc.filter((c) => !player.circles[c]);
+      const validCircles = openCircles.length > 0 ? openCircles : allRc;
+      const matches = player.soul.filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        if (eff.exactName && d.name !== eff.exactName) return false;
+        if (eff.clan && d.clan !== eff.clan) return false;
+        if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
+        if (eff.excludeName && d.name === eff.excludeName) return false;
+        return true;
+      });
+      const callCount = eff.count ?? 1;
+      if (matches.length > 0) {
+        pe.pendingCallFromZone = 'SOUL';
+        pe.pendingCallAsRest = eff.asRest;
+        pe.pendingCallBuffSelfByPower = eff.buffSelfByCalledPower;
+        if (callCount > 1 || matches.length > 1) {
+          pe.step = 'SELECT_CALL_CARD_FROM_SOUL';
+          state.prompt = {
+            type: 'CHOOSE_CARD',
+            playerId: pe.playerId,
+            reason: `Choose up to ${Math.min(callCount, matches.length)} card(s) from your Soul to call to RC`,
+            validCardIds: matches,
+            min: callCount > 1 ? 0 : 1,
+            max: Math.min(callCount, matches.length),
+          };
+          return;
+        }
+        const foundId = matches[0];
+        if (validCircles.length === 1) {
+          finishCallToCircle(state, registry, events, pe.playerId, foundId, 'SOUL', validCircles[0], {
+            asRest: eff.asRest,
+            buffSourceId: eff.buffSelfByCalledPower ? pe.sourceInstanceId : undefined,
+          });
         } else {
           pe.step = 'SELECT_CALL_CIRCLE';
           pe.pendingCallCardId = foundId;
-          pe.pendingCallFromZone = 'SOUL';
           state.prompt = {
             type: 'CHOOSE_CIRCLE',
             playerId: pe.playerId,
             reason: `Choose a Rear-guard circle to call ${getCardDef(registry, state.cards[foundId]).name}`,
+            validCircles,
+          };
+          return;
+        }
+      }
+    } else if (eff.type === 'CALL_SELF_FROM_SOUL_TO_GC_REST') {
+      const selfId = pe.sourceInstanceId;
+      const sIdx = player.soul.indexOf(selfId);
+      if (sIdx !== -1 && state.battle) {
+        player.soul.splice(sIdx, 1);
+        const c = state.cards[selfId];
+        c.zone = 'GC';
+        c.orientation = 'REST';
+        c.faceUp = true;
+        state.battle.guardIds.push(selfId);
+        state.battle.lockedGuardIds = state.battle.lockedGuardIds ?? [];
+        state.battle.lockedGuardIds.push(selfId);
+        emit(state, events, 'GUARD_CALLED', pe.playerId, {
+          cardInstanceId: selfId,
+          shield: getEffectiveStats(state, registry, selfId).shield,
+        });
+      }
+    } else if (eff.type === 'CALL_SELF_FROM_DROP_TO_RC') {
+      const allRc: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+      const openCircles = allRc.filter((c) => !player.circles[c]);
+      const validCircles = openCircles.length > 0 ? openCircles : allRc;
+      if (player.drop.includes(pe.sourceInstanceId)) {
+        if (validCircles.length === 1) {
+          finishCallToCircle(state, registry, events, pe.playerId, pe.sourceInstanceId, 'DROP', validCircles[0]);
+        } else {
+          pe.step = 'SELECT_CALL_CIRCLE';
+          pe.pendingCallCardId = pe.sourceInstanceId;
+          pe.pendingCallFromZone = 'DROP';
+          state.prompt = {
+            type: 'CHOOSE_CIRCLE',
+            playerId: pe.playerId,
+            reason: `Choose a Rear-guard circle to call ${sourceDef.name} from Drop Zone`,
+            validCircles,
+          };
+          return;
+        }
+      }
+    } else if (eff.type === 'CALL_FROM_DROP_TO_RC') {
+      const matches = player.drop.filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      if (matches.length > 0) {
+        pe.step = 'SELECT_CALL_CARD_FROM_DROP';
+        pe.pendingCallFromZone = 'DROP';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose up to ${Math.min(eff.count, matches.length)} card(s) from your Drop Zone to call to RC`,
+          validCardIds: matches,
+          min: eff.count > 1 ? 0 : 1,
+          max: Math.min(eff.count, matches.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'CALL_FROM_HAND_TO_RC') {
+      const matches = player.hand.filter((id) => {
+        const d = getCardDef(registry, state.cards[id]);
+        return !eff.clan || d.clan === eff.clan;
+      });
+      if (matches.length > 0) {
+        pe.step = 'SELECT_CALL_CARD_FROM_HAND';
+        pe.pendingCallFromZone = 'HAND';
+        pe.pendingCallOpenOnly = eff.openOnly;
+        pe.pendingCallReturnToHandAtEnd = eff.returnToHandAtEnd;
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose a card from your hand to call to RC`,
+          validCardIds: matches,
+          min: 0,
+          max: 1,
+        };
+        return;
+      }
+    } else if (eff.type === 'CALL_REVEALED_CARD_TO_RC') {
+      const revId = pe.context.revealedCardId;
+      const openCircles = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).filter(
+        (c) => !player.circles[c]
+      );
+      if (revId && player.hand.includes(revId) && openCircles.length > 0) {
+        if (openCircles.length === 1) {
+          finishCallToCircle(state, registry, events, pe.playerId, revId, 'HAND', openCircles[0]);
+        } else {
+          pe.step = 'SELECT_CALL_CIRCLE';
+          pe.pendingCallCardId = revId;
+          pe.pendingCallFromZone = 'HAND';
+          state.prompt = {
+            type: 'CHOOSE_CIRCLE',
+            playerId: pe.playerId,
+            reason: `Choose an open Rear-guard circle to call ${getCardDef(registry, state.cards[revId]).name}`,
             validCircles: openCircles,
           };
           return;
@@ -1542,15 +2250,256 @@ function continueEffectResolution(
         return;
       }
     } else if (eff.type === 'GRANT_TEMP_ABILITY') {
+      const targetId = eff.targetAllyName
+        ? getFieldUnitIds(state, pe.playerId).find(
+            (id) => getCardDef(registry, state.cards[id]).name === eff.targetAllyName
+          ) ?? pe.sourceInstanceId
+        : pe.sourceInstanceId;
       state.grantedAbilities.push({
         id: `ga${state.eventSeq}_${state.grantedAbilities.length + 1}`,
-        targetInstanceId: pe.sourceInstanceId,
+        targetInstanceId: targetId,
         ability: eff.ability,
         duration: eff.duration,
       });
     } else if (eff.type === 'SCHEDULE_RETURN_SELF_TO_DECK_AT_END') {
       if (!state.endOfTurnReturnToDeck.includes(pe.sourceInstanceId)) {
         state.endOfTurnReturnToDeck.push(pe.sourceInstanceId);
+      }
+    } else if (eff.type === 'SCHEDULE_RETURN_SELF_TO_DECK_AT_CLOSE') {
+      if (!state.closeStepReturnToDeck.includes(pe.sourceInstanceId)) {
+        state.closeStepReturnToDeck.push(pe.sourceInstanceId);
+      }
+    } else if (eff.type === 'STAND_ALL_UNITS') {
+      for (const uId of getFieldUnitIds(state, pe.playerId)) {
+        if (state.cards[uId].orientation === 'REST') {
+          state.cards[uId].orientation = 'STAND';
+          emit(state, events, 'UNIT_STOOD', pe.playerId, { cardInstanceId: uId });
+          queueAutoAbilities(state, registry, 'UNIT_STOOD', uId);
+        }
+      }
+    } else if (eff.type === 'STAND_SAME_COLUMN_ALL') {
+      const srcCircle = state.cards[pe.sourceInstanceId]?.circleId;
+      const colCircles: CircleId[] =
+        srcCircle === 'VC' || srcCircle === 'BC'
+          ? ['VC', 'BC']
+          : srcCircle === 'FL' || srcCircle === 'BL'
+            ? ['FL', 'BL']
+            : srcCircle === 'FR' || srcCircle === 'BR'
+              ? ['FR', 'BR']
+              : [];
+      for (const c of colCircles) {
+        const uId = player.circles[c];
+        if (uId && state.cards[uId].orientation === 'REST') {
+          state.cards[uId].orientation = 'STAND';
+          emit(state, events, 'UNIT_STOOD', pe.playerId, { cardInstanceId: uId });
+          queueAutoAbilities(state, registry, 'UNIT_STOOD', uId);
+        }
+      }
+    } else if (eff.type === 'RETURN_SELF_FROM_DROP_TO_HAND') {
+      const idx = player.drop.indexOf(pe.sourceInstanceId);
+      if (idx !== -1) {
+        player.drop.splice(idx, 1);
+        const c = state.cards[pe.sourceInstanceId];
+        c.zone = 'HAND';
+        c.faceUp = true;
+        player.hand.push(pe.sourceInstanceId);
+        emit(state, events, 'CARD_DRAWN', pe.playerId, { cardInstanceId: pe.sourceInstanceId });
+      }
+    } else if (eff.type === 'RETURN_SELF_TO_HAND') {
+      returnRgToHand(state, registry, events, pe.sourceInstanceId);
+    } else if (eff.type === 'RETURN_ALL_CLAN_RGS_TO_HAND') {
+      const rgs = getRearguardIds(state, pe.playerId).filter(
+        (id) => getCardDef(registry, state.cards[id]).clan === eff.clan
+      );
+      for (const id of rgs) {
+        returnRgToHand(state, registry, events, id);
+      }
+    } else if (eff.type === 'RETURN_ALLY_RG_TO_HAND') {
+      const candidates = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (eff.excludeSelf && id === pe.sourceInstanceId) return false;
+        if (eff.clan && getCardDef(registry, state.cards[id]).clan !== eff.clan) return false;
+        return true;
+      });
+      if (candidates.length > 0) {
+        if (candidates.length <= eff.count) {
+          for (const id of candidates) returnRgToHand(state, registry, events, id);
+          continue;
+        }
+        pe.step = 'SELECT_RETURN_ALLY_RG_TO_HAND';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.count} Rear-guard(s) to return to hand`,
+          validCardIds: candidates,
+          min: 1,
+          max: Math.min(eff.count, candidates.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'PUT_ALL_NAME_CONTAINS_RGS_TO_SOUL') {
+      const sub = eff.substring.toLowerCase();
+      const rgs = getRearguardIds(state, pe.playerId).filter((id) =>
+        getCardDef(registry, state.cards[id]).name.toLowerCase().includes(sub)
+      );
+      for (const id of rgs) {
+        const c = state.cards[id];
+        if (c.circleId) {
+          player.circles[c.circleId] = null;
+          c.circleId = undefined;
+        }
+        c.zone = 'SOUL';
+        c.orientation = 'STAND';
+        c.faceUp = true;
+        player.soul.push(id);
+        state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== id);
+        state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== id);
+        notifyCardPutToSoul(state, registry, pe.playerId);
+      }
+    } else if (eff.type === 'RETIRE_ALLY_RG') {
+      const rgs = getRearguardIds(state, pe.playerId).filter(
+        (id) => !eff.clan || getCardDef(registry, state.cards[id]).clan === eff.clan
+      );
+      if (rgs.length > 0) {
+        if (rgs.length <= eff.count) {
+          for (const id of rgs) retireUnit(state, registry, events, id);
+          continue;
+        }
+        pe.step = 'SELECT_RETIRE_ALLY_RG';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.count} of your Rear-guard(s) to retire`,
+          validCardIds: rgs,
+          min: Math.min(eff.count, rgs.length),
+          max: Math.min(eff.count, rgs.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'PUT_OPPONENT_RGS_TO_SOUL') {
+      const opp = opponentOf(pe.playerId);
+      const oppPlayer = state.players[opp];
+      const targets = getRearguardIds(state, opp).filter(
+        (id) => eff.maxGrade === undefined || getEffectiveStats(state, registry, id).grade <= eff.maxGrade
+      );
+      for (const id of targets) {
+        const c = state.cards[id];
+        if (c.circleId) {
+          oppPlayer.circles[c.circleId] = null;
+          c.circleId = undefined;
+        }
+        c.zone = 'SOUL';
+        c.orientation = 'STAND';
+        c.faceUp = true;
+        oppPlayer.soul.push(id);
+        state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== id);
+        state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== id);
+      }
+    } else if (eff.type === 'OPPONENT_DISCARD_HAND') {
+      const opp = opponentOf(pe.playerId);
+      const oppPlayer = state.players[opp];
+      if (oppPlayer.hand.length > 0) {
+        if (oppPlayer.hand.length <= eff.count) {
+          for (const id of [...oppPlayer.hand]) {
+            oppPlayer.hand = oppPlayer.hand.filter((x) => x !== id);
+            state.cards[id].zone = 'DROP';
+            state.cards[id].faceUp = true;
+            oppPlayer.drop.push(id);
+          }
+          continue;
+        }
+        pe.step = 'SELECT_OPPONENT_DISCARD';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: opp,
+          reason: `Choose ${eff.count} card(s) from your hand to discard`,
+          validCardIds: [...oppPlayer.hand],
+          min: Math.min(eff.count, oppPlayer.hand.length),
+          max: Math.min(eff.count, oppPlayer.hand.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'BIND_OPPONENT_HAND_RANDOM_UNTIL_END') {
+      const opp = opponentOf(pe.playerId);
+      const oppPlayer = state.players[opp];
+      for (let i = 0; i < eff.count && oppPlayer.hand.length > 0; i++) {
+        const roll = nextRandom(state.rngState);
+        state.rngState = roll.nextState;
+        const idx = Math.floor(roll.value * oppPlayer.hand.length);
+        const cardId = oppPlayer.hand.splice(idx, 1)[0];
+        state.cards[cardId].zone = 'BIND';
+        state.cards[cardId].faceUp = false;
+        oppPlayer.bind.push(cardId);
+        state.endOfTurnReturnBoundToHand.push({ playerId: opp, cardId });
+      }
+    } else if (eff.type === 'ZANBAKU_RIDE_RESTRICT') {
+      const opp = opponentOf(pe.playerId);
+      const oppPlayer = state.players[opp];
+      if (oppPlayer.hand.length === 0) {
+        if (!state.cannotNormalRideThisTurn.includes(opp)) {
+          state.cannotNormalRideThisTurn.push(opp);
+        }
+      } else {
+        pe.step = 'SELECT_ZANBAKU_DISCARD';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: opp,
+          reason: `Discard 1 card to allow Normal Ride this turn, or select 0 to skip (ZANBAKU)`,
+          validCardIds: [...oppPlayer.hand],
+          min: 0,
+          max: 1,
+        };
+        return;
+      }
+    } else if (eff.type === 'REST_OPPONENT_RG') {
+      const opp = opponentOf(pe.playerId);
+      const targets = getRearguardIds(state, opp).filter((id) => {
+        if (state.cards[id].orientation !== 'STAND') return false;
+        if (eff.maxGrade !== undefined && getEffectiveStats(state, registry, id).grade > eff.maxGrade) return false;
+        return true;
+      });
+      if (targets.length > 0) {
+        if (targets.length <= eff.count) {
+          for (const id of targets) state.cards[id].orientation = 'REST';
+          continue;
+        }
+        pe.step = 'SELECT_REST_OPPONENT_RG';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.count} of your opponent's Rear-guard(s) to Rest`,
+          validCardIds: targets,
+          min: 1,
+          max: Math.min(eff.count, targets.length),
+        };
+        return;
+      }
+    } else if (eff.type === 'STUN_OPPONENT_RG') {
+      const opp = opponentOf(pe.playerId);
+      const targets = getRearguardIds(state, opp);
+      if (targets.length > 0) {
+        if (eff.all || targets.length <= eff.count) {
+          for (const targetId of targets) {
+            state.modifiers.push({
+              id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+              sourceInstanceId: pe.sourceInstanceId,
+              targetInstanceId: targetId,
+              stat: 'CANNOT_STAND_NEXT_STAND_PHASE',
+              value: true,
+              duration: 'PERMANENT',
+            });
+          }
+          continue;
+        }
+        pe.step = 'SELECT_STUN_OPPONENT_RG';
+        state.prompt = {
+          type: 'CHOOSE_CARD',
+          playerId: pe.playerId,
+          reason: `Choose ${eff.count} of your opponent's Rear-guard(s) (cannot Stand next Stand Phase)`,
+          validCardIds: targets,
+          min: 1,
+          max: Math.min(eff.count, targets.length),
+        };
+        return;
       }
     } else if (eff.type === 'STAND_SELF') {
       const selfCard = state.cards[pe.sourceInstanceId];
@@ -1571,9 +2520,14 @@ function continueEffectResolution(
         queueAutoAbilities(state, registry, 'UNIT_STOOD', vg.instanceId);
       }
     } else if (eff.type === 'STAND_ALLY_RG') {
-      const restedRgs = getRearguardIds(state, pe.playerId).filter(
-        (id) => state.cards[id].orientation === 'REST'
-      );
+      const restedRgs = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (state.cards[id].orientation !== 'REST') return false;
+        const d = getCardDef(registry, state.cards[id]);
+        if (eff.clan && d.clan !== eff.clan) return false;
+        if (eff.maxGrade !== undefined && d.grade > eff.maxGrade) return false;
+        if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
+        return true;
+      });
       if (restedRgs.length > 0) {
         if (restedRgs.length <= eff.count) {
           for (const id of restedRgs) {
@@ -1838,7 +2792,15 @@ function advanceGame(
       const active = state.players[state.activePlayer];
       for (const c of ALL_CIRCLES) {
         const id = active.circles[c];
-        if (id && state.cards[id].orientation === 'REST') {
+        if (!id) continue;
+        const stunned = getEffectiveStats(state, registry, id).cannotStandNextStandPhase;
+        if (stunned) {
+          state.modifiers = state.modifiers.filter(
+            (m) => !(m.targetInstanceId === id && m.stat === 'CANNOT_STAND_NEXT_STAND_PHASE')
+          );
+          continue;
+        }
+        if (state.cards[id].orientation === 'REST') {
           state.cards[id].orientation = 'STAND';
           emit(state, events, 'UNIT_STOOD', state.activePlayer, { cardInstanceId: id });
         }
@@ -1849,10 +2811,18 @@ function advanceGame(
     }
 
     if (state.phase === 'DRAW') {
-      drawCards(state, events, state.activePlayer, 1);
+      drawCards(state, events, state.activePlayer, 1, registry);
       if (checkRuleActions(state, events)) return;
       state.phase = 'RIDE';
       emit(state, events, 'PHASE_CHANGED', state.activePlayer, { phase: 'RIDE' });
+      for (const uId of getFieldUnitIds(state, state.activePlayer)) {
+        queueAutoAbilities(state, registry, 'RIDE_PHASE_START', uId);
+      }
+      const oppVg = getVanguard(state, opponentOf(state.activePlayer));
+      if (oppVg) {
+        queueAutoAbilities(state, registry, 'OPPONENT_RIDE_PHASE_START', oppVg.instanceId);
+      }
+      if (state.pendingAutos.length > 0) continue;
       return;
     }
 
@@ -1958,12 +2928,67 @@ function advanceGame(
         state.endOfTurnReturnToDeck = [];
       }
 
+      // Return scheduled clones to bottom of deck (Murakumo)
+      if (state.endOfTurnReturnToBottom.length > 0) {
+        for (const uId of state.endOfTurnReturnToBottom) {
+          const c = state.cards[uId];
+          if (c && c.circleId) {
+            const owner = state.players[c.ownerId];
+            owner.circles[c.circleId] = null;
+            c.circleId = undefined;
+            c.zone = 'DECK';
+            c.orientation = 'STAND';
+            c.faceUp = false;
+            owner.deck.push(uId);
+            state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== uId);
+            state.grantedAbilities = state.grantedAbilities.filter(
+              (g) => g.targetInstanceId !== uId
+            );
+          }
+        }
+        state.endOfTurnReturnToBottom = [];
+      }
+
+      // Return scheduled units to hand (Evil Ferret)
+      if (state.endOfTurnReturnToHand.length > 0) {
+        const toReturn = [...state.endOfTurnReturnToHand];
+        state.endOfTurnReturnToHand = [];
+        for (const uId of toReturn) {
+          returnRgToHand(state, registry, events, uId);
+        }
+      }
+
+      // Retire scheduled units (Great Nature)
+      if (state.endOfTurnRetire.length > 0) {
+        const toRetire = [...state.endOfTurnRetire];
+        state.endOfTurnRetire = [];
+        for (const uId of toRetire) {
+          retireUnit(state, registry, events, uId);
+        }
+      }
+
+      // Return face-down bound cards to hand (Evil-eye Princess, Euryale)
+      if (state.endOfTurnReturnBoundToHand.length > 0) {
+        for (const entry of state.endOfTurnReturnBoundToHand) {
+          const owner = state.players[entry.playerId];
+          const idx = owner.bind.indexOf(entry.cardId);
+          if (idx !== -1) {
+            owner.bind.splice(idx, 1);
+            state.cards[entry.cardId].zone = 'HAND';
+            state.cards[entry.cardId].faceUp = true;
+            owner.hand.push(entry.cardId);
+          }
+        }
+        state.endOfTurnReturnBoundToHand = [];
+      }
+
       // Expire end-of-turn modifiers, granted abilities & reset once-per-turn tracker
       state.modifiers = state.modifiers.filter((m) => m.duration !== 'UNTIL_END_OF_TURN');
       state.grantedAbilities = state.grantedAbilities.filter(
         (g) => g.duration !== 'UNTIL_END_OF_TURN'
       );
       state.usedOncePerTurn = [];
+      state.cannotNormalRideThisTurn = [];
       state.activePlayer = opponentOf(state.activePlayer);
       state.turnNumber += 1;
       state.phase = 'STAND';
@@ -1981,6 +3006,22 @@ function advanceGame(
       const defenderPlayer = opponentOf(attackerPlayer);
 
       if (battle.step === 'GUARD') {
+        if (!battle.guardStepEntered) {
+          battle.guardStepEntered = true;
+          for (const uId of getFieldUnitIds(state, defenderPlayer)) {
+            queueAutoAbilities(state, registry, 'GUARD_STEP_BEGIN', uId, {
+              attackedUnitId: battle.targetId,
+              attackerUnitId: battle.attackerId,
+            });
+          }
+          for (const sId of state.players[defenderPlayer].soul) {
+            queueAutoAbilities(state, registry, 'GUARD_STEP_BEGIN', sId, {
+              attackedUnitId: battle.targetId,
+              attackerUnitId: battle.attackerId,
+            });
+          }
+          if (state.pendingAutos.length > 0) continue;
+        }
         state.prompt = {
           type: 'GUARD_ACTION',
           playerId: defenderPlayer,
@@ -2010,9 +3051,11 @@ function advanceGame(
             cardName: def.name,
             triggerType: def.triggerType ?? null,
           });
-          queueAutoAbilities(state, registry, 'DRIVE_CHECK_REVEALED', battle.attackerId, {
-            revealedCardId: topId,
-          });
+          for (const uId of getFieldUnitIds(state, attackerPlayer)) {
+            queueAutoAbilities(state, registry, 'DRIVE_CHECK_REVEALED', uId, {
+              revealedCardId: topId,
+            });
+          }
 
           if (def.triggerType) {
             emit(state, events, 'TRIGGER_ACTIVATED', attackerPlayer, {
@@ -2081,6 +3124,13 @@ function advanceGame(
           if (battle.attackerCircle === 'VC') {
             for (const rgId of getRearguardIds(state, attackerPlayer)) {
               queueAutoAbilities(state, registry, 'ALLY_VG_ATTACK_HIT', rgId);
+            }
+          } else if (battle.targetCircle === 'VC') {
+            for (const uId of getFieldUnitIds(state, attackerPlayer)) {
+              if (uId === battle.attackerId) continue;
+              queueAutoAbilities(state, registry, 'ALLY_RG_ATTACK_HIT_VG', uId, {
+                attackerUnitId: battle.attackerId,
+              });
             }
           }
           if (battle.boosterId) {
@@ -2164,6 +3214,37 @@ function advanceGame(
       }
 
       if (battle.step === 'CLOSE') {
+        // Close-step return to deck (Highspeed, Brakki; Juggernaut Maximum)
+        if (state.closeStepReturnToDeck.length > 0) {
+          const playersToShuffle = new Set<PlayerId>();
+          for (const uId of state.closeStepReturnToDeck) {
+            const c = state.cards[uId];
+            if (c && c.circleId) {
+              const owner = state.players[c.ownerId];
+              owner.circles[c.circleId] = null;
+              c.circleId = undefined;
+              c.zone = 'DECK';
+              c.orientation = 'STAND';
+              c.faceUp = false;
+              owner.deck.push(uId);
+              state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== uId);
+              state.grantedAbilities = state.grantedAbilities.filter(
+                (g) => g.targetInstanceId !== uId
+              );
+              playersToShuffle.add(c.ownerId);
+            }
+          }
+          for (const pid of playersToShuffle) {
+            const shuf = shuffleArray(state.players[pid].deck, state.rngState);
+            state.rngState = shuf.nextState;
+            state.players[pid].deck = shuf.shuffled;
+          }
+          state.closeStepReturnToDeck = [];
+        }
+
+        // Cat Butler: close step of battle where VG attacked and did not hit
+        const vgMissed = battle.attackerCircle === 'VC' && battle.didHit === false;
+
         const defOwner = state.players[defenderPlayer];
         const retiredGuards = [...battle.guardIds];
         for (const gId of retiredGuards) {
@@ -2180,6 +3261,11 @@ function advanceGame(
         state.prompt = null;
         for (const gId of retiredGuards) {
           queueAutoAbilities(state, registry, 'UNIT_PUT_TO_DROP_FROM_GC', gId);
+        }
+        if (vgMissed) {
+          for (const rgId of getRearguardIds(state, attackerPlayer)) {
+            queueAutoAbilities(state, registry, 'CLOSE_STEP_ATTACK_DID_NOT_HIT', rgId);
+          }
         }
         if (state.pendingAutos.length > 0) continue;
         return;
@@ -2268,6 +3354,12 @@ export function applyInput(
             `Cannot guard with Grade ${cardStats.grade} when your Vanguard is Grade ${vgGrade}.`
           );
         }
+        if (
+          cardStats.grade === 0 &&
+          getEffectiveStats(state, registry, battle.attackerId).cannotGuardGrade0
+        ) {
+          return fail('Cannot call Grade 0 units to the Guardian Circle against this attack.');
+        }
         if (cardStats.grade === 3 && cardStats.shield === 0 && !def.tags?.includes('SENTINEL')) {
           return fail('Grade 3 units cannot be called to the Guardian Circle.');
         }
@@ -2309,6 +3401,13 @@ export function applyInput(
       }
 
       if (input.type === 'INTERCEPT') {
+        const atkVg = getVanguard(state, state.activePlayer);
+        if (
+          getEffectiveStats(state, registry, battle.attackerId).cannotInterceptOpponent ||
+          (atkVg && getEffectiveStats(state, registry, atkVg.instanceId).cannotInterceptOpponent)
+        ) {
+          return fail('Your units cannot intercept during this battle.');
+        }
         const unitId = defender.circles[input.circleId];
         if (!unitId) return fail(`No unit on ${input.circleId} to intercept.`);
         const card = state.cards[unitId];
@@ -2423,7 +3522,15 @@ export function applyInput(
       const pe = state.pendingEffect;
       if (!pe) return fail('No pending effect.');
       state.prompt = null;
-      if (!input.accept) {
+      if (pe.step === 'SELECT_LOOK_TOP_BOTTOM_CHOICE') {
+        const player = state.players[pe.playerId];
+        if (input.accept && pe.lookedCardIds?.[0] && player.deck[0] === pe.lookedCardIds[0]) {
+          const top = player.deck.shift()!;
+          player.deck.push(top);
+        }
+        pe.lookedCardIds = undefined;
+        continueEffectResolution(state, registry, events);
+      } else if (!input.accept) {
         state.pendingEffect = null;
       } else {
         continueEffectResolution(state, registry, events);
@@ -2470,6 +3577,230 @@ export function applyInput(
       } else if (pe.step === 'PAY_REST_ALLY_RG') {
         for (const id of chosen) {
           state.cards[id].orientation = 'REST';
+          notifyAllyRgRested(state, registry, input.playerId, id);
+        }
+      } else if (pe.step === 'PAY_RETURN_ALLY_RG_TO_HAND') {
+        for (const id of chosen) {
+          returnRgToHand(state, registry, events, id);
+        }
+      } else if (pe.step === 'SELECT_RETIRE_ALLY_RG') {
+        for (const id of chosen) {
+          retireUnit(state, registry, events, id);
+        }
+      } else if (pe.step === 'SELECT_OPPONENT_DISCARD') {
+        const targetPlayer = state.players[input.playerId];
+        for (const id of chosen) {
+          const idx = targetPlayer.hand.indexOf(id);
+          if (idx !== -1) targetPlayer.hand.splice(idx, 1);
+          state.cards[id].zone = 'DROP';
+          state.cards[id].faceUp = true;
+          targetPlayer.drop.push(id);
+        }
+      } else if (pe.step === 'SELECT_ZANBAKU_DISCARD') {
+        const targetPlayer = state.players[input.playerId];
+        if (chosen.length > 0) {
+          const id = chosen[0];
+          const idx = targetPlayer.hand.indexOf(id);
+          if (idx !== -1) targetPlayer.hand.splice(idx, 1);
+          state.cards[id].zone = 'DROP';
+          state.cards[id].faceUp = true;
+          targetPlayer.drop.push(id);
+        } else {
+          if (!state.cannotNormalRideThisTurn.includes(input.playerId)) {
+            state.cannotNormalRideThisTurn.push(input.playerId);
+          }
+        }
+      } else if (pe.step === 'SELECT_REST_OPPONENT_RG') {
+        for (const id of chosen) {
+          state.cards[id].orientation = 'REST';
+        }
+      } else if (pe.step === 'SELECT_STUN_OPPONENT_RG') {
+        for (const targetId of chosen) {
+          state.modifiers.push({
+            id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+            sourceInstanceId: pe.sourceInstanceId,
+            targetInstanceId: targetId,
+            stat: 'CANNOT_STAND_NEXT_STAND_PHASE',
+            value: true,
+            duration: 'PERMANENT',
+          });
+        }
+      } else if (pe.step === 'SELECT_RETURN_ALLY_RG_TO_HAND') {
+        for (const id of chosen) {
+          returnRgToHand(state, registry, events, id);
+        }
+      } else if (pe.step === 'SELECT_HAND_TO_BOTTOM') {
+        const player = state.players[input.playerId];
+        for (const id of chosen) {
+          const idx = player.hand.indexOf(id);
+          if (idx !== -1) player.hand.splice(idx, 1);
+          state.cards[id].zone = 'DECK';
+          state.cards[id].faceUp = false;
+          player.deck.push(id);
+        }
+      } else if (pe.step === 'SELECT_HAND_TO_DECK') {
+        const player = state.players[input.playerId];
+        for (const id of chosen) {
+          const idx = player.hand.indexOf(id);
+          if (idx !== -1) player.hand.splice(idx, 1);
+          state.cards[id].zone = 'DECK';
+          state.cards[id].faceUp = false;
+          player.deck.push(id);
+        }
+        const shuf = shuffleArray(player.deck, state.rngState);
+        state.rngState = shuf.nextState;
+        player.deck = shuf.shuffled;
+      } else if (pe.step === 'SELECT_SEARCH_DECK_TO_DROP') {
+        const player = state.players[input.playerId];
+        const foundId = chosen[0];
+        if (foundId) {
+          player.deck = player.deck.filter((id) => id !== foundId);
+          state.cards[foundId].zone = 'DROP';
+          state.cards[foundId].faceUp = true;
+          player.drop.push(foundId);
+        }
+        const shuf = shuffleArray(player.deck, state.rngState);
+        state.rngState = shuf.nextState;
+        player.deck = shuf.shuffled;
+      } else if (pe.step === 'SELECT_LOOK_TOP_RIDE') {
+        const player = state.players[input.playerId];
+        const looked = pe.lookedCardIds ?? [];
+        const rideId = chosen[0];
+        const rest = looked.filter((id) => id !== rideId);
+        player.deck.push(...rest);
+        pe.lookedCardIds = undefined;
+        if (rideId) {
+          const currentVg = getVanguard(state, input.playerId);
+          if (currentVg) {
+            currentVg.zone = 'SOUL';
+            currentVg.circleId = undefined;
+            currentVg.orientation = 'STAND';
+            player.soul.push(currentVg.instanceId);
+            notifyCardPutToSoul(state, registry, input.playerId);
+          }
+          const newCard = state.cards[rideId];
+          const newDef = getCardDef(registry, newCard);
+          newCard.zone = 'VC';
+          newCard.circleId = 'VC';
+          newCard.orientation = 'STAND';
+          newCard.faceUp = true;
+          player.circles.VC = rideId;
+          if (!state.cannotNormalRideThisTurn.includes(input.playerId)) {
+            state.cannotNormalRideThisTurn.push(input.playerId);
+          }
+          emit(state, events, 'CARD_RODE', input.playerId, {
+            newVanguardId: rideId,
+            previousVanguardId: currentVg?.instanceId ?? null,
+            cardName: newDef.name,
+            grade: newDef.grade,
+          });
+          if (currentVg) {
+            queueAutoAbilities(state, registry, 'CARD_RODE_OVER_SELF', currentVg.instanceId, {
+              newVanguardId: rideId,
+            });
+          }
+          queueAutoAbilities(state, registry, 'UNIT_PLACED', rideId);
+        }
+      } else if (pe.step === 'SELECT_LOOK_TOP_TO_HAND') {
+        const player = state.players[input.playerId];
+        const looked = pe.lookedCardIds ?? [];
+        const pickId = chosen[0];
+        const rest = looked.filter((id) => id !== pickId);
+        player.deck.push(...rest);
+        if (!pe.lookedRestToBottom) {
+          const shuf = shuffleArray(player.deck, state.rngState);
+          state.rngState = shuf.nextState;
+          player.deck = shuf.shuffled;
+        }
+        pe.lookedCardIds = undefined;
+        pe.lookedRestToBottom = undefined;
+        if (pickId) {
+          const c = state.cards[pickId];
+          c.zone = 'HAND';
+          c.faceUp = true;
+          player.hand.push(pickId);
+          emit(state, events, 'CARD_DRAWN', input.playerId, { cardInstanceId: pickId });
+        }
+      } else if (pe.step === 'SELECT_LOOK_TOP_CALL') {
+        const player = state.players[input.playerId];
+        const looked = pe.lookedCardIds ?? [];
+        const chosenSet = new Set(chosen);
+        const rest = looked.filter((id) => !chosenSet.has(id));
+        player.deck.push(...rest);
+        const shuf = shuffleArray(player.deck, state.rngState);
+        state.rngState = shuf.nextState;
+        player.deck = shuf.shuffled;
+        pe.lookedCardIds = undefined;
+        const allRc: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+        const openCircles = allRc.filter((c) => !player.circles[c]);
+        const targetCircles = openCircles.length >= chosen.length ? openCircles : allRc;
+        for (let i = 0; i < chosen.length && i < targetCircles.length; i++) {
+          const cardId = chosen[i];
+          const circleId = targetCircles[i];
+          const existingId = player.circles[circleId];
+          if (existingId) retireUnit(state, registry, events, existingId);
+          const c = state.cards[cardId];
+          c.zone = 'RC';
+          c.circleId = circleId;
+          c.orientation = 'STAND';
+          c.faceUp = true;
+          player.circles[circleId] = cardId;
+          emit(state, events, 'UNIT_CALLED', input.playerId, {
+            cardInstanceId: cardId,
+            circleId,
+            cardName: getCardDef(registry, c).name,
+          });
+          queueAutoAbilities(state, registry, 'UNIT_PLACED', cardId);
+          notifyOtherAllyPlacedOnRc(state, registry, input.playerId, cardId);
+        }
+      } else if (
+        pe.step === 'SELECT_CALL_CARD_FROM_SOUL' ||
+        pe.step === 'SELECT_CALL_CARD_FROM_DROP' ||
+        pe.step === 'SELECT_CALL_CARD_FROM_HAND'
+      ) {
+        const player = state.players[input.playerId];
+        const fromZone =
+          pe.step === 'SELECT_CALL_CARD_FROM_SOUL'
+            ? 'SOUL'
+            : pe.step === 'SELECT_CALL_CARD_FROM_DROP'
+              ? 'DROP'
+              : 'HAND';
+        const allRc: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+        if (chosen.length === 1) {
+          const openCircles = allRc.filter((c) => !player.circles[c]);
+          const validCircles = pe.pendingCallOpenOnly
+            ? openCircles
+            : openCircles.length > 0
+              ? openCircles
+              : allRc;
+          if (validCircles.length === 1) {
+            finishCallToCircle(state, registry, events, input.playerId, chosen[0], fromZone, validCircles[0], {
+              asRest: pe.pendingCallAsRest,
+              returnToHandAtEnd: pe.pendingCallReturnToHandAtEnd,
+              buffSourceId: pe.pendingCallBuffSelfByPower ? pe.sourceInstanceId : undefined,
+            });
+          } else if (validCircles.length > 1) {
+            pe.step = 'SELECT_CALL_CIRCLE';
+            pe.pendingCallCardId = chosen[0];
+            pe.pendingCallFromZone = fromZone;
+            state.prompt = {
+              type: 'CHOOSE_CIRCLE',
+              playerId: input.playerId,
+              reason: `Choose a Rear-guard circle to call ${getCardDef(registry, state.cards[chosen[0]]).name}`,
+              validCircles,
+            };
+            return { state, events };
+          }
+        } else if (chosen.length > 1) {
+          const openCircles = allRc.filter((c) => !player.circles[c]);
+          const targetCircles = openCircles.length >= chosen.length ? openCircles : allRc;
+          for (let i = 0; i < chosen.length && i < targetCircles.length; i++) {
+            finishCallToCircle(state, registry, events, input.playerId, chosen[i], fromZone, targetCircles[i], {
+              asRest: pe.pendingCallAsRest,
+              returnToHandAtEnd: pe.pendingCallReturnToHandAtEnd,
+              buffSourceId: pe.pendingCallBuffSelfByPower ? pe.sourceInstanceId : undefined,
+            });
+          }
         }
       } else if (pe.step === 'SELECT_STAND_ALLY_RG') {
         for (const id of chosen) {
@@ -2583,9 +3914,20 @@ export function applyInput(
           emit(state, events, 'CARD_DRAWN', input.playerId, { cardInstanceId: foundId });
         }
       } else if (pe.step === 'SELECT_CALL_CARD_FROM_DECK') {
-        const chosenCardId = chosen[0];
         const player = state.players[input.playerId];
-        if (chosenCardId) {
+        const allRc: RearguardCircleId[] = ['FL', 'FR', 'BL', 'BC', 'BR'];
+        if (chosen.length > 1) {
+          const openCircles = allRc.filter((c) => !player.circles[c]);
+          const targetCircles = openCircles.length >= chosen.length ? openCircles : allRc;
+          for (let i = 0; i < chosen.length && i < targetCircles.length; i++) {
+            finishCallToCircle(state, registry, events, input.playerId, chosen[i], 'DECK', targetCircles[i], {
+              asRest: pe.pendingCallAsRest,
+              bottomAtEnd: pe.pendingCallBottomAtEnd,
+              skipShuffle: i < chosen.length - 1,
+            });
+          }
+        } else if (chosen[0]) {
+          const chosenCardId = chosen[0];
           const sourceCircle = state.cards[pe.sourceInstanceId]?.circleId;
           const pairedSameCol: Record<CircleId, RearguardCircleId> = {
             FL: 'BL',
@@ -2599,20 +3941,18 @@ export function applyInput(
             ? sourceCircle && !player.circles[pairedSameCol[sourceCircle]]
               ? [pairedSameCol[sourceCircle]]
               : []
-            : (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).filter(
-                (c) => !player.circles[c]
-              );
-          if (openCircles.length === 1) {
-            finishCallToCircle(
-              state,
-              registry,
-              events,
-              input.playerId,
-              chosenCardId,
-              'DECK',
-              openCircles[0]
-            );
-          } else if (openCircles.length > 1) {
+            : allRc.filter((c) => !player.circles[c]);
+          const validCircles = pe.pendingCallOpenOnly || pe.pendingCallSameColumn
+            ? openCircles
+            : openCircles.length > 0
+              ? openCircles
+              : allRc;
+          if (validCircles.length === 1) {
+            finishCallToCircle(state, registry, events, input.playerId, chosenCardId, 'DECK', validCircles[0], {
+              asRest: pe.pendingCallAsRest,
+              bottomAtEnd: pe.pendingCallBottomAtEnd,
+            });
+          } else if (validCircles.length > 1) {
             pe.step = 'SELECT_CALL_CIRCLE';
             pe.pendingCallCardId = chosenCardId;
             pe.pendingCallFromZone = 'DECK';
@@ -2620,7 +3960,7 @@ export function applyInput(
               type: 'CHOOSE_CIRCLE',
               playerId: input.playerId,
               reason: `Choose a Rear-guard circle to call ${getCardDef(registry, state.cards[chosenCardId]).name}`,
-              validCircles: openCircles,
+              validCircles,
             };
             return { state, events };
           }
@@ -2652,6 +3992,9 @@ export function applyInput(
             value: pe.buffEffect.value,
             duration: pe.buffEffect.duration,
           });
+          if (pe.buffEffect.retireAtEnd && !state.endOfTurnRetire.includes(targetId)) {
+            state.endOfTurnRetire.push(targetId);
+          }
         }
       }
 
@@ -2694,7 +4037,13 @@ export function applyInput(
             input.playerId,
             pe.pendingCallCardId,
             pe.pendingCallFromZone,
-            chosenCircle
+            chosenCircle,
+            {
+              asRest: pe.pendingCallAsRest,
+              bottomAtEnd: pe.pendingCallBottomAtEnd,
+              returnToHandAtEnd: pe.pendingCallReturnToHandAtEnd,
+              buffSourceId: pe.pendingCallBuffSelfByPower ? pe.sourceInstanceId : undefined,
+            }
           );
         } else {
           // Card already removed from top of deck (e.g. Badhabh Caar)
@@ -2743,6 +4092,9 @@ export function applyInput(
       return { state, events };
     }
     if (input.type === 'RIDE') {
+      if (state.cannotNormalRideThisTurn.includes(state.activePlayer)) {
+        return fail('You cannot normal ride during this Ride Phase.');
+      }
       const handIdx = player.hand.indexOf(input.cardInstanceId);
       if (handIdx === -1) return fail('Card is not in your hand.');
       const newCard = state.cards[input.cardInstanceId];
@@ -2782,6 +4134,9 @@ export function applyInput(
       // Trigger Forerunner / Break Ride / on-rode-over AUTO abilities + UNIT_PLACED on new VG!
       queueAutoAbilities(state, registry, 'CARD_RODE_OVER_SELF', currentVg.instanceId, {
         newVanguardId: newCard.instanceId,
+      });
+      queueAutoAbilities(state, registry, 'RODE_CLAN_UNIT', newCard.instanceId, {
+        previousVanguardId: currentVg.instanceId,
       });
       queueAutoAbilities(state, registry, 'UNIT_PLACED', newCard.instanceId);
 
@@ -2862,7 +4217,7 @@ export function applyInput(
       const def = getCardDef(registry, card);
       const ab = def.abilities.find((a) => a.id === input.abilityId && a.type === 'ACT');
       if (!ab) return fail('ACT ability not found.');
-      if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND')) {
+      if (!ab.zones.includes(card.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL')) {
         return fail(`Ability cannot be used in zone ${card.zone}.`);
       }
       if (!checkAllConditions(state, registry, card.instanceId, ab.id, ab.conditions)) {
@@ -2920,8 +4275,14 @@ export function applyInput(
       if (!atkId) return fail(`No unit on ${input.attackerCircle}.`);
       const atkCard = state.cards[atkId];
       if (atkCard.orientation !== 'STAND') return fail('Attacker must be standing.');
-      if (getEffectiveStats(state, registry, atkId).cannotAttack) {
+      const atkStats = getEffectiveStats(state, registry, atkId);
+      if (atkStats.cannotAttack) {
         return fail('This unit has Restraint and cannot attack.');
+      }
+      const isBackRowTarget =
+        input.targetCircle === 'BL' || input.targetCircle === 'BC' || input.targetCircle === 'BR';
+      if (isBackRowTarget && !atkStats.canAttackBackRow) {
+        return fail('Cannot attack an opponent unit in the back row.');
       }
 
       const opp = state.players[opponentOf(state.activePlayer)];
@@ -2930,8 +4291,7 @@ export function applyInput(
 
       let boosterId: string | undefined;
       if (input.boost) {
-        const atkStatsCheck = getEffectiveStats(state, registry, atkId);
-        if (atkStatsCheck.cannotBeBoosted) {
+        if (atkStats.cannotBeBoosted) {
           // Silently skip boost if attacker has CONT: cannot be boosted (e.g. King of Knights, Alfred)
           boosterId = undefined;
         } else {
@@ -2943,11 +4303,15 @@ export function applyInput(
           if (bCard.orientation !== 'STAND') return fail('Booster must be standing.');
           if (bDef.skillIcon !== 'BOOST') return fail(`${bDef.name} does not have Boost.`);
           bCard.orientation = 'REST';
+          notifyAllyRgRested(state, registry, state.activePlayer, bId);
           boosterId = bId;
         }
       }
 
       atkCard.orientation = 'REST';
+      if (input.attackerCircle !== 'VC') {
+        notifyAllyRgRested(state, registry, state.activePlayer, atkId);
+      }
 
       state.battle = {
         step: 'GUARD',

@@ -1,4 +1,19 @@
 import { CardDefinition } from '../engine/types.ts';
+import { BERMUDA_TRIANGLE_CARDS } from './clans/bermudaTriangle.ts';
+import { GRANBLUE_CARDS } from './clans/granblue.ts';
+import { KAGERO_EXPANSION_CARDS } from './clans/kageroExpansion.ts';
+import { MEGACOLONY_CARDS } from './clans/megacolony.ts';
+import { MURAKUMO_CARDS } from './clans/murakumo.ts';
+import { NEO_NECTAR_CARDS } from './clans/neoNectar.ts';
+import { NOVA_GRAPPLER_CARDS } from './clans/novaGrappler.ts';
+import { NUBATAMA_AND_GREAT_NATURE_CARDS } from './clans/nubatamaAndGreatNature.ts';
+import { ORACLE_THINK_TANK_CARDS } from './clans/oracleThinkTank.ts';
+import { PALE_MOON_CARDS } from './clans/paleMoon.ts';
+import { ROYAL_PALADIN_EXPANSION_CARDS } from './clans/royalPaladinExpansion.ts';
+import { SEASON1_COMBO_PRESETS } from './clans/season1ComboPresets.ts';
+import { SEASON1_EXPANSION_PRESETS } from './clans/season1Presets.ts';
+import { SPIKE_BROTHERS_CARDS } from './clans/spikeBrothers.ts';
+import { TACHIKAZE_CARDS } from './clans/tachikaze.ts';
 
 const CARDS: CardDefinition[] = [
   // ==========================================
@@ -4083,8 +4098,25 @@ const CARDS: CardDefinition[] = [
   },
 ];
 
+const ALL_CARDS: CardDefinition[] = [
+  ...CARDS,
+  ...ROYAL_PALADIN_EXPANSION_CARDS,
+  ...KAGERO_EXPANSION_CARDS,
+  ...ORACLE_THINK_TANK_CARDS,
+  ...NOVA_GRAPPLER_CARDS,
+  ...GRANBLUE_CARDS,
+  ...SPIKE_BROTHERS_CARDS,
+  ...TACHIKAZE_CARDS,
+  ...PALE_MOON_CARDS,
+  ...BERMUDA_TRIANGLE_CARDS,
+  ...MEGACOLONY_CARDS,
+  ...MURAKUMO_CARDS,
+  ...NEO_NECTAR_CARDS,
+  ...NUBATAMA_AND_GREAT_NATURE_CARDS,
+];
+
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
-  CARDS.map((c) => [c.id, c])
+  ALL_CARDS.map((c) => [c.id, c])
 );
 
 // All 28 cards use their original non-cutout artwork on the card itself
@@ -4266,7 +4298,9 @@ const CARD_RACES: Record<string, string> = {
 
 for (const id of Object.keys(CARD_REGISTRY)) {
   CARD_REGISTRY[id].imageUrl = `cards/non-cutouts/${id}.webp`;
-  CARD_REGISTRY[id].race = CARD_RACES[id];
+  if (CARD_RACES[id]) {
+    CARD_REGISTRY[id].race = CARD_RACES[id];
+  }
   if (CUTOUT_IDS.has(id)) {
     CARD_REGISTRY[id].cutoutUrl = `cards/cutouts/${id}.png`;
   }
@@ -4920,4 +4954,6 @@ export const DECK_PRESETS: DeckPreset[] = [
     subtitle: 'Miracle Beauty • Column Restand & Platinum Ace',
     getDeck: getMiracleBeautyStandDeck,
   },
+  ...SEASON1_EXPANSION_PRESETS,
+  ...SEASON1_COMBO_PRESETS,
 ];

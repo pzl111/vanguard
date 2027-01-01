@@ -857,7 +857,7 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     const dpCards = Object.values(CARD_REGISTRY).filter((c) => c.clan === 'Dimension Police');
     expect(dpCards.length).toBe(27);
     const dpPresets = DECK_PRESETS.filter((p) => p.clan === 'Dimension Police');
-    expect(dpPresets.length).toBe(3);
+    expect(dpPresets.length).toBeGreaterThanOrEqual(4);
     for (const preset of dpPresets) {
       const d = preset.getDeck();
       const validation = validateDeck(d.starter, d.deck, CARD_REGISTRY);

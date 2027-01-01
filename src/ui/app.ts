@@ -1112,8 +1112,12 @@ export class MinimalVanguardApp {
   }
 
   private getNationFlagUrl(clan: string): string | null {
-    if (clan === 'Royal Paladin') return 'icons/vg/USflag.jpg';
-    if (clan === 'Kagero') return 'icons/vg/DEflag.jpg';
+    if (clan === 'Royal Paladin' || clan === 'Oracle Think Tank' || clan === 'Shadow Paladin') {
+      return 'icons/vg/USflag.jpg';
+    }
+    if (clan === 'Kagero' || clan === 'Tachikaze' || clan === 'Nubatama' || clan === 'Murakumo') {
+      return 'icons/vg/DEflag.jpg';
+    }
     return null;
   }
 

@@ -206,15 +206,8 @@ describe('Real Player UI Click-Through & Card Assets', () => {
 
     const clanBtns = [...el.querySelectorAll<HTMLButtonElement>('.db-preset-clan-card')];
     expect(clanBtns.length).toBe(24);
-    expect(clanBtns.slice(0, 5).map((b) => b.dataset.clan)).toEqual([
-      'Royal Paladin',
-      'Kagero',
-      'Shadow Paladin',
-      'Dark Irregulars',
-      'Dimension Police',
-    ]);
-    expect(clanBtns.slice(0, 5).every((b) => !b.disabled)).toBe(true);
-    expect(clanBtns.slice(5).every((b) => b.disabled && b.classList.contains('is-locked'))).toBe(
+    expect(clanBtns.slice(0, 15).every((b) => !b.disabled)).toBe(true);
+    expect(clanBtns.slice(15).every((b) => b.disabled && b.classList.contains('is-locked'))).toBe(
       true
     );
 

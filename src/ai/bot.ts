@@ -96,17 +96,31 @@ export function chooseBotInput(
 
       // Only guard non-lethal attacks if defending VG and cost is reasonable, or always try if lethal
       if (isVgTarget && (isLethal || (bot.damage.length >= 3 && needed <= 15000))) {
-        // Prefer front-row Intercept first
-        for (const c of ['FL', 'FR'] as const) {
-          const uId = bot.circles[c];
-          if (uId && getCardDef(registry, state.cards[uId]).skillIcon === 'INTERCEPT') {
-            return { type: 'INTERCEPT', playerId: botId, circleId: c };
+        const atkStats = state.battle
+          ? getEffectiveStats(state, registry, state.battle.attackerId)
+          : null;
+        const oppVg = getVanguard(state, opponentOf(botId));
+        const blockIntercept =
+          atkStats?.cannotInterceptOpponent ||
+          (oppVg ? getEffectiveStats(state, registry, oppVg.instanceId).cannotInterceptOpponent : false);
+        // Prefer front-row Intercept first (if not blocked by Miss Splendor or Blockade)
+        if (!blockIntercept) {
+          for (const c of ['FL', 'FR'] as const) {
+            const uId = bot.circles[c];
+            if (uId && getCardDef(registry, state.cards[uId]).skillIcon === 'INTERCEPT') {
+              return { type: 'INTERCEPT', playerId: botId, circleId: c };
+            }
           }
         }
-        // Otherwise use highest-shield non-sentinel card from hand (must be <= VG grade)
+        // Otherwise use highest-shield non-sentinel card from hand (must be <= VG grade, respecting Silent Tom)
         const guardCandidates = bot.hand
           .map((id) => ({ id, def: getCardDef(registry, state.cards[id]) }))
-          .filter((c) => c.def.baseShield > 0 && c.def.grade <= botVgGrade)
+          .filter(
+            (c) =>
+              c.def.baseShield > 0 &&
+              c.def.grade <= botVgGrade &&
+              !(atkStats?.cannotGuardGrade0 && c.def.grade === 0)
+          )
           .sort((a, b) => b.def.baseShield - a.def.baseShield);
 
         if (guardCandidates.length > 0) {

@@ -32,10 +32,22 @@ export interface DeckBuilderOptions {
 type ClanFilter =
   | 'ALL'
   | 'Royal Paladin'
-  | 'Kagero'
+  | 'Oracle Think Tank'
   | 'Shadow Paladin'
+  | 'Kagero'
+  | 'Tachikaze'
+  | 'Nubatama'
+  | 'Murakumo'
+  | 'Nova Grappler'
+  | 'Dimension Police'
+  | 'Spike Brothers'
   | 'Dark Irregulars'
-  | 'Dimension Police';
+  | 'Pale Moon'
+  | 'Granblue'
+  | 'Bermuda Triangle'
+  | 'Megacolony'
+  | 'Great Nature'
+  | 'Neo Nectar';
 type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
 type MobileTab = 'CATALOG' | 'DECK';
 type ViewState =
@@ -372,15 +384,7 @@ export class DeckBuilderOverlay {
       const preset = matchPreset(deck);
       const cover = getDeckCoverCard(deck);
       const starterDef = CARD_REGISTRY[deck.starter];
-      const clanTone = isRandom
-        ? 'rp'
-        : stats.clanLabel.includes('Shadow Paladin') || stats.clanLabel.includes('Dark Irregulars')
-          ? 'sp'
-          : stats.clanLabel.includes('Kagero')
-            ? 'kagero'
-            : stats.clanLabel.includes('Dimension Police')
-              ? 'sg'
-              : 'rp';
+      const clanTone = isRandom ? 'rp' : getClanTone(stats.clanLabel.split(' / ')[0]);
 
       const box = document.createElement('div');
       box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}${isRandom ? ' is-random' : ''}`;
@@ -831,10 +835,22 @@ export class DeckBuilderOverlay {
     for (const [val, lbl] of [
       ['ALL', 'All Clans'],
       ['Royal Paladin', 'Royal Paladin'],
-      ['Kagero', 'Kagero'],
+      ['Oracle Think Tank', 'Oracle Think Tank'],
       ['Shadow Paladin', 'Shadow Paladin'],
-      ['Dark Irregulars', 'Dark Irregulars'],
+      ['Kagero', 'Kagero'],
+      ['Tachikaze', 'Tachikaze'],
+      ['Murakumo', 'Murakumo'],
+      ['Nubatama', 'Nubatama'],
+      ['Nova Grappler', 'Nova Grappler'],
       ['Dimension Police', 'Dimension Police'],
+      ['Spike Brothers', 'Spike Brothers'],
+      ['Dark Irregulars', 'Dark Irregulars'],
+      ['Pale Moon', 'Pale Moon'],
+      ['Granblue', 'Granblue'],
+      ['Bermuda Triangle', 'Bermuda Triangle'],
+      ['Megacolony', 'Megacolony'],
+      ['Neo Nectar', 'Neo Nectar'],
+      ['Great Nature', 'Great Nature'],
     ] as [ClanFilter, string][]) {
       const opt = document.createElement('option');
       opt.value = val;
