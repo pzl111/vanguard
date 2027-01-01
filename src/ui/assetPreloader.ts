@@ -1,5 +1,6 @@
 import { CARD_REGISTRY } from '../cards/starterDecks.ts';
 import { GRADE_HEX_ICON_URLS, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
+import { registerAssetServiceWorker, syncAssetCache } from './assetCache.ts';
 import { CLAN_ICON_URLS } from './deckBuilder.ts';
 import { ALL_BGM_URLS, ALL_SFX_URLS, preloadBgmAsset, preloadSfxAsset } from './sound.ts';
 
@@ -132,7 +133,7 @@ async function preloadFonts(): Promise<void> {
 }
 
 export async function preloadAllGameAssets(
-  onProgress?: (loaded: number, total: number) => void
+  onProgress?: (loaded: number, total: number, statusText?: string) => void
 ): Promise<void> {
   const isTestEnv =
     Boolean((globalThis as { __vitest_worker__?: unknown }).__vitest_worker__) ||
@@ -141,6 +142,26 @@ export async function preloadAllGameAssets(
   if (typeof window === 'undefined' || typeof Image === 'undefined' || isTestEnv) {
     return;
   }
+
+  // Register Service Worker and check/sync browser Cache Storage against asset-manifest.json
+  const [, syncResult] = await Promise.all([
+    registerAssetServiceWorker(),
+    syncAssetCache({
+      onProgress: (p) => {
+        if (p.phase === 'checking') {
+          onProgress?.(0, 0, 'Checking for updates...');
+        } else if (p.phase === 'updating') {
+          onProgress?.(
+            p.completed,
+            p.total,
+            `Saving updates to cache (${p.completed} / ${p.total})`
+          );
+        } else if (p.phase === 'offline') {
+          onProgress?.(0, 0, 'Offline — loading cached assets');
+        }
+      },
+    }),
+  ]);
 
   const imageUrls = collectImageUrls();
   const tasks: Array<() => Promise<void>> = [
@@ -152,11 +173,15 @@ export async function preloadAllGameAssets(
   const hasFonts = typeof document !== 'undefined' && Boolean(document.fonts);
   const total = tasks.length + (hasFonts ? 1 : 0);
   let loaded = 0;
-  onProgress?.(0, total);
+  const loadLabel =
+    syncResult.status === 'up-to-date' || syncResult.status === 'offline'
+      ? 'Loading from cache'
+      : 'Preparing assets';
+  onProgress?.(0, total, `${loadLabel} (0 / ${total})`);
 
   const tick = () => {
     loaded++;
-    onProgress?.(loaded, total);
+    onProgress?.(loaded, total, `${loadLabel} (${loaded} / ${total})`);
   };
 
   const fontPromise = hasFonts ? preloadFonts().then(tick, tick) : Promise.resolve();

@@ -223,7 +223,6 @@ export class MinimalVanguardApp {
         this.p2Deck = p2Deck;
         this.vsBot = vsBot;
         this.closeDeckBuilder();
-        startBattleMusic();
         if (this.scene3d) {
           this.scene3d.dispose();
           this.scene3d = null;
@@ -260,9 +259,13 @@ export class MinimalVanguardApp {
 
   private startAssetPreload(): void {
     const status = this.startupScreen?.querySelector('#startup-status');
-    void preloadAllGameAssets((loaded, total) => {
-      if (status && total > 0 && !this.startupAssetsReady) {
-        status.textContent = `Loading assets (${loaded} / ${total})`;
+    void preloadAllGameAssets((loaded, total, statusText) => {
+      if (status && !this.startupAssetsReady) {
+        if (statusText) {
+          status.textContent = statusText;
+        } else if (total > 0) {
+          status.textContent = `Loading assets (${loaded} / ${total})`;
+        }
       }
     }).finally(() => {
       this.startupAssetsReady = true;
@@ -373,7 +376,14 @@ export class MinimalVanguardApp {
     this.scene3d?.setCameraPan('CENTER');
     this.clearSelections();
     this.render(true);
+    const startupDismissed =
+      !this.startupScreen ||
+      !this.startupScreen.isConnected ||
+      this.startupScreen.classList.contains('is-dismissed');
     if (!this.isDeckSetupOpen) {
+      if (startupDismissed) {
+        startBattleMusic();
+      }
       this.scheduleBotIfNeeded();
     }
   }

@@ -1,3 +1,5 @@
+import { fetchCachedAsset } from './assetCache.ts';
+
 const CALL_SOUND_URLS = ['sounds/call_fast.mp3', 'sounds/summon_fast.mp3'] as const;
 const CARD_MOVE_SOUND_URLS = [
   'sounds/cardmove1.mp3',
@@ -205,7 +207,7 @@ export async function preloadSfxAsset(url: string): Promise<void> {
   if (decodedBuffers.has(url) || rawSoundBuffers.has(url)) return;
   if (typeof fetch === 'undefined') return;
   try {
-    const res = await fetch(url);
+    const res = await fetchCachedAsset(url);
     if (!res.ok) return;
     const arr = await res.arrayBuffer();
     rawSoundBuffers.set(url, arr);
@@ -234,7 +236,7 @@ function preloadBuffer(url: string): Promise<AudioBuffer | null> {
       if (cached) {
         arr = cached.slice(0);
       } else {
-        const res = await fetch(url);
+        const res = await fetchCachedAsset(url);
         if (!res.ok) return null;
         arr = await res.arrayBuffer();
         rawSoundBuffers.set(url, arr.slice(0));
@@ -570,7 +572,7 @@ export async function preloadBgmAsset(url: string): Promise<void> {
   let srcUrl = url;
   if (typeof fetch !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
     try {
-      const res = await fetch(url);
+      const res = await fetchCachedAsset(url);
       if (res.ok) {
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
@@ -619,15 +621,13 @@ function crossfadeToTrack(
   const previous = activeBgmAudio;
   activeBgmMode = mode;
 
-  if (previous && previous !== lobbyBgmAudio) {
-    fadeOutAndStop(previous, BGM_FADE_OUT_MS);
-  } else if (previous === lobbyBgmAudio && mode !== 'LOBBY') {
-    fadeOutAndStop(lobbyBgmAudio, BGM_FADE_OUT_MS);
-  }
-
   const nextAudio =
     mode === 'LOBBY' ? ensureLobbyBgm() : (preloadedAudio ?? new Audio(url));
   if (!nextAudio) return;
+
+  if (previous && previous !== nextAudio) {
+    fadeOutAndStop(previous, BGM_FADE_OUT_MS);
+  }
 
   nextAudio.loop = loop;
   nextAudio.preload = 'auto';
@@ -636,7 +636,7 @@ function crossfadeToTrack(
 
   try {
     cancelFade(nextAudio);
-    if (nextAudio.paused) {
+    if (mode !== 'LOBBY' || nextAudio.paused) {
       nextAudio.currentTime = 0;
       nextAudio.volume = 0;
       const p = nextAudio.play();
