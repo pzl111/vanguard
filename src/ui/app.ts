@@ -13,7 +13,9 @@ import {
   canCallFromHand,
   canGuardFromHand,
   canRideFromHand,
+  canUnitIntercept,
   createInitialState,
+  getExpectedInterceptShield,
   isHandCardUsable,
 } from '../engine/engine.ts';
 import { BEHIND_CIRCLE, getCardDef, opponentOf } from '../engine/state.ts';
@@ -137,7 +139,7 @@ export class MinimalVanguardApp {
   private redrawSelection = new Set<string>();
   private guardSelection = new Set<string>();
   private chooseCardSelection = new Set<string>();
-  private interceptSelection = new Set<'FL' | 'FR'>();
+  private interceptSelection = new Set<RearguardCircleId>();
   private isCommittingGuard = false;
   private undoStack: GameState[] = [];
   private redoStack: GameState[] = [];
@@ -1376,11 +1378,11 @@ export class MinimalVanguardApp {
     }
     for (const c of [...this.interceptSelection]) {
       const uid = player.circles[c];
-      if (!uid || getCardDef(CARD_REGISTRY, this.state.cards[uid]).skillIcon !== 'INTERCEPT') {
+      if (!uid || !canUnitIntercept(this.state, CARD_REGISTRY, playerId, c)) {
         this.interceptSelection.delete(c);
         continue;
       }
-      stagedShield += getEffectiveStats(this.state, CARD_REGISTRY, uid).shield;
+      stagedShield += getExpectedInterceptShield(this.state, CARD_REGISTRY, uid);
       stagedCount++;
     }
     return { stagedShield, stagedHasPG, stagedCount };
@@ -1859,14 +1861,14 @@ export class MinimalVanguardApp {
       }
     }
 
-    // 2. Intercept during Guard Step (toggle staged intercept selection)
+    // 2. Intercept during Guard Step (toggle staged intercept selection — supports front-row, back-row, and granted intercept)
     if (
       prompt?.type === 'GUARD_ACTION' &&
       !isTopPlayer &&
-      (circleId === 'FL' || circleId === 'FR') &&
+      circleId !== 'VC' &&
       unitId
     ) {
-      if (getCardDef(CARD_REGISTRY, this.state.cards[unitId]).skillIcon !== 'INTERCEPT') return;
+      if (!canUnitIntercept(this.state, CARD_REGISTRY, prompt.playerId, circleId)) return;
       if (this.interceptSelection.has(circleId)) {
         this.interceptSelection.delete(circleId);
       } else {
@@ -3154,10 +3156,9 @@ export class MinimalVanguardApp {
             !this.guardSelection.has(id) &&
             canGuardFromHand(this.state, CARD_REGISTRY, prompt.playerId, id)
         );
-        const canIntercept = (['FL', 'FR'] as const).some((c) => {
+        const canIntercept = (['FL', 'FR', 'BL', 'BC', 'BR'] as const).some((c) => {
           if (this.interceptSelection.has(c)) return false;
-          const uid = defender.circles[c];
-          return !!uid && getCardDef(CARD_REGISTRY, this.state.cards[uid]).skillIcon === 'INTERCEPT';
+          return canUnitIntercept(this.state, CARD_REGISTRY, prompt.playerId, c);
         });
         const canAddMore = canAddHandGuard || canIntercept;
         const hasAnyGuard = b.guardIds.length > 0 || stagedCount > 0;
@@ -4148,7 +4149,7 @@ export class MinimalVanguardApp {
         !isTopPlayer &&
         (this.selectedAttackerCircle === circleId ||
           this.selectedFieldCircle === circleId ||
-          ((circleId === 'FL' || circleId === 'FR') && this.interceptSelection.has(circleId)))
+          (circleId !== 'VC' && this.interceptSelection.has(circleId)))
       ) {
         el.classList.add('selected');
       }

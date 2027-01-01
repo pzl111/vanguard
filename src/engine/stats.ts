@@ -334,6 +334,8 @@ export interface ComputedStats {
   cannotHit: boolean;
   cannotBeBoosted: boolean;
   cannotAttack: boolean;
+  canIntercept: boolean;
+  canInterceptFromBackRow: boolean;
   cannotInterceptOpponent: boolean;
   cannotGuardGrade0: boolean;
   cannotStandNextStandPhase: boolean;
@@ -358,6 +360,9 @@ export function getEffectiveStats(
   let driveCount = def.skillIcon === 'TWIN_DRIVE' ? 2 : 1;
   let cannotHit = false;
   let cannotBeBoosted = false;
+  let grantIntercept = false;
+  let cannotInterceptSelf = false;
+  let canInterceptFromBackRow = false;
   let cannotInterceptOpponent = false;
   let cannotGuardGrade0 = false;
   let cannotStandNextStandPhase = false;
@@ -423,6 +428,15 @@ export function getEffectiveStats(
       if (mod.stat === 'CANNOT_INTERCEPT_OPPONENT' && typeof mod.value === 'boolean') {
         cannotInterceptOpponent = cannotInterceptOpponent || mod.value;
       }
+      if (mod.stat === 'GRANT_INTERCEPT' && typeof mod.value === 'boolean') {
+        grantIntercept = grantIntercept || mod.value;
+      }
+      if (mod.stat === 'CANNOT_INTERCEPT_SELF' && typeof mod.value === 'boolean') {
+        cannotInterceptSelf = cannotInterceptSelf || mod.value;
+      }
+      if (mod.stat === 'CAN_INTERCEPT_FROM_BACK_ROW' && typeof mod.value === 'boolean') {
+        canInterceptFromBackRow = canInterceptFromBackRow || mod.value;
+      }
       if (mod.stat === 'CANNOT_GUARD_GRADE_0' && typeof mod.value === 'boolean') {
         cannotGuardGrade0 = cannotGuardGrade0 || mod.value;
       }
@@ -469,6 +483,15 @@ export function getEffectiveStats(
     if (mod.stat === 'CANNOT_INTERCEPT_OPPONENT' && typeof mod.value === 'boolean') {
       cannotInterceptOpponent = cannotInterceptOpponent || mod.value;
     }
+    if (mod.stat === 'GRANT_INTERCEPT' && typeof mod.value === 'boolean') {
+      grantIntercept = grantIntercept || mod.value;
+    }
+    if (mod.stat === 'CANNOT_INTERCEPT_SELF' && typeof mod.value === 'boolean') {
+      cannotInterceptSelf = cannotInterceptSelf || mod.value;
+    }
+    if (mod.stat === 'CAN_INTERCEPT_FROM_BACK_ROW' && typeof mod.value === 'boolean') {
+      canInterceptFromBackRow = canInterceptFromBackRow || mod.value;
+    }
     if (mod.stat === 'CANNOT_GUARD_GRADE_0' && typeof mod.value === 'boolean') {
       cannotGuardGrade0 = cannotGuardGrade0 || mod.value;
     }
@@ -493,6 +516,8 @@ export function getEffectiveStats(
     cannotHit,
     cannotBeBoosted,
     cannotAttack: hasRestraint && !removeRestraint,
+    canIntercept: (def.skillIcon === 'INTERCEPT' || grantIntercept) && !cannotInterceptSelf,
+    canInterceptFromBackRow,
     cannotInterceptOpponent,
     cannotGuardGrade0,
     cannotStandNextStandPhase,

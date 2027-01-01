@@ -723,6 +723,67 @@ export function canCallFromHand(
   return cardGrade <= vgGrade;
 }
 
+export function canUnitIntercept(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId,
+  circleId: RearguardCircleId
+): boolean {
+  const prompt = state.prompt;
+  const battle = state.battle;
+  if (!prompt || prompt.type !== 'GUARD_ACTION' || prompt.playerId !== playerId || !battle) {
+    return false;
+  }
+  const atkVg = getVanguard(state, state.activePlayer);
+  if (
+    getEffectiveStats(state, registry, battle.attackerId).cannotInterceptOpponent ||
+    (atkVg && getEffectiveStats(state, registry, atkVg.instanceId).cannotInterceptOpponent)
+  ) {
+    return false;
+  }
+  const unitId = state.players[playerId].circles[circleId];
+  if (!unitId) return false;
+  const stats = getEffectiveStats(state, registry, unitId);
+  if (!stats.canIntercept) return false;
+  const isBackRow = circleId === 'BL' || circleId === 'BC' || circleId === 'BR';
+  if (isBackRow && !stats.canInterceptFromBackRow) return false;
+  return true;
+}
+
+export function getExpectedInterceptShield(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  unitId: string
+): number {
+  const card = state.cards[unitId];
+  if (!card) return 0;
+  let shield = getEffectiveStats(state, registry, unitId).shield;
+  const def = getCardDef(registry, card);
+  const allAbilities: AbilityDef[] = [
+    ...def.abilities,
+    ...state.grantedAbilities
+      .filter((g) => g.targetInstanceId === unitId)
+      .map((g) => g.ability),
+  ];
+  const ctx: AbilityContext = { attackedUnitId: state.battle?.targetId };
+  for (const ab of allAbilities) {
+    if (ab.type !== 'AUTO' || ab.trigger !== 'UNIT_INTERCEPTED') continue;
+    if (ab.costs && ab.costs.length > 0) continue;
+    if (!checkAllConditions(state, registry, unitId, ab.id, ab.conditions, ctx)) continue;
+    for (const eff of ab.effects ?? []) {
+      if (
+        eff.type === 'ADD_MODIFIER' &&
+        eff.target === 'SELF' &&
+        eff.stat === 'SHIELD' &&
+        typeof eff.value === 'number'
+      ) {
+        shield += eff.value;
+      }
+    }
+  }
+  return Math.max(0, shield);
+}
+
 export function canGuardFromHand(
   state: GameState,
   registry: Record<string, CardDefinition>,
@@ -3421,8 +3482,14 @@ export function applyInput(
         if (!unitId) return fail(`No unit on ${input.circleId} to intercept.`);
         const card = state.cards[unitId];
         const def = getCardDef(registry, card);
-        if (def.skillIcon !== 'INTERCEPT') {
-          return fail(`${def.name} does not have Intercept.`);
+        const unitStats = getEffectiveStats(state, registry, unitId);
+        if (!unitStats.canIntercept) {
+          return fail(`${def.name} cannot intercept.`);
+        }
+        const isBackRow =
+          input.circleId === 'BL' || input.circleId === 'BC' || input.circleId === 'BR';
+        if (isBackRow && !unitStats.canInterceptFromBackRow) {
+          return fail(`${def.name} cannot intercept from the back row.`);
         }
         defender.circles[input.circleId] = null;
         card.circleId = undefined;

@@ -48,6 +48,9 @@ export type ModifierStat =
   | 'CANNOT_HIT'
   | 'CANNOT_BE_BOOSTED'
   | 'CANNOT_INTERCEPT_OPPONENT'
+  | 'CANNOT_INTERCEPT_SELF'
+  | 'GRANT_INTERCEPT'
+  | 'CAN_INTERCEPT_FROM_BACK_ROW'
   | 'CANNOT_GUARD_GRADE_0'
   | 'CANNOT_STAND_NEXT_STAND_PHASE'
   | 'CAN_ATTACK_BACK_ROW'
@@ -368,7 +371,7 @@ export interface BattleContext {
   targetId: string;
   targetCircle: CircleId;
   guardIds: string[];
-  interceptOrigins?: Record<string, 'FL' | 'FR'>;
+  interceptOrigins?: Record<string, RearguardCircleId>;
   lockedGuardIds?: string[];
   remainingDrives: number;
   remainingDamage: number;
@@ -611,7 +614,7 @@ export type PlayerInput =
     }
   | { type: 'CALL_GUARD'; playerId: PlayerId; cardInstanceId: string }
   | { type: 'REMOVE_GUARD'; playerId: PlayerId; cardInstanceId: string }
-  | { type: 'INTERCEPT'; playerId: PlayerId; circleId: 'FL' | 'FR' }
+  | { type: 'INTERCEPT'; playerId: PlayerId; circleId: RearguardCircleId }
   | { type: 'PASS_GUARD'; playerId: PlayerId }
   | { type: 'END_BATTLE'; playerId: PlayerId }
   | { type: 'END_TURN'; playerId: PlayerId }

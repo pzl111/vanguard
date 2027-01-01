@@ -1,4 +1,4 @@
-import { canActivateAct } from '../engine/engine.ts';
+import { canActivateAct, canUnitIntercept } from '../engine/engine.ts';
 import {
   BEHIND_CIRCLE,
   FRONT_CIRCLES,
@@ -99,17 +99,10 @@ export function chooseBotInput(
         const atkStats = state.battle
           ? getEffectiveStats(state, registry, state.battle.attackerId)
           : null;
-        const oppVg = getVanguard(state, opponentOf(botId));
-        const blockIntercept =
-          atkStats?.cannotInterceptOpponent ||
-          (oppVg ? getEffectiveStats(state, registry, oppVg.instanceId).cannotInterceptOpponent : false);
-        // Prefer front-row Intercept first (if not blocked by Miss Splendor or Blockade)
-        if (!blockIntercept) {
-          for (const c of ['FL', 'FR'] as const) {
-            const uId = bot.circles[c];
-            if (uId && getCardDef(registry, state.cards[uId]).skillIcon === 'INTERCEPT') {
-              return { type: 'INTERCEPT', playerId: botId, circleId: c };
-            }
+        // Prefer Intercept first (front-row first, then any back-row special interceptors)
+        for (const c of ['FL', 'FR', 'BL', 'BC', 'BR'] as const) {
+          if (canUnitIntercept(state, registry, botId, c)) {
+            return { type: 'INTERCEPT', playerId: botId, circleId: c };
           }
         }
         // Otherwise use highest-shield non-sentinel card from hand (must be <= VG grade, respecting Silent Tom)

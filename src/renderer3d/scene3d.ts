@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { canCallFromHand, canRideFromHand } from '../engine/engine.ts';
+import { canUnitIntercept } from '../engine/engine.ts';
 import { getCardDef, opponentOf } from '../engine/state.ts';
 import { getEffectiveStats } from '../engine/stats.ts';
 import { CardDefinition, CircleId, GameEvent, GameState, PlayerId, Zone } from '../engine/types.ts';
@@ -3038,14 +3039,15 @@ export class Vanguard3DScene {
       hitCard.orientation === 'STAND' &&
       (hitCard.circleId === 'VC' || hitCard.circleId === 'FL' || hitCard.circleId === 'FR');
 
-    // Also allow pointer cursor on front-row Grade 2 Intercept units during Guard Step
+    // Also allow pointer cursor on eligible Intercept units during Guard Step (including back-row / granted)
     const isInterceptCandidate =
       prompt?.type === 'GUARD_ACTION' &&
       prompt.playerId === viewing &&
       !!hitCard &&
       hitCard.ownerId === viewing &&
-      (hitCard.circleId === 'FL' || hitCard.circleId === 'FR') &&
-      getCardDef(this.latestRegistry, hitCard).skillIcon === 'INTERCEPT';
+      !!hitCard.circleId &&
+      hitCard.circleId !== 'VC' &&
+      canUnitIntercept(this.latestState, this.latestRegistry, viewing, hitCard.circleId);
 
     const isClickableCard =
       !!hitCard &&
