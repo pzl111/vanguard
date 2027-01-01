@@ -605,6 +605,26 @@ export class MinimalVanguardApp {
             </div>
           </div>
           <div class="ride-plate">
+            <div class="ride-plate-top-border" aria-hidden="true">
+              <svg class="ride-plate-top-svg" viewBox="0 0 600 16" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="rpGoldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+                    <stop offset="16%" stop-color="#f59e0b" stop-opacity="0" />
+                    <stop offset="32%" stop-color="#fbbf24" stop-opacity="0.82" />
+                    <stop offset="45%" stop-color="#fef08a" stop-opacity="1" />
+                    <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                    <stop offset="55%" stop-color="#fef08a" stop-opacity="1" />
+                    <stop offset="68%" stop-color="#fbbf24" stop-opacity="0.82" />
+                    <stop offset="84%" stop-color="#f59e0b" stop-opacity="0" />
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <polyline points="0,11 224,11 236,6 278,6 286,11 314,11 322,6 364,6 376,11 600,11" fill="none" stroke="url(#rpGoldBeam)" stroke-width="1.6" />
+                <polygon points="300,3 306,8.5 300,14 294,8.5" fill="#071326" stroke="#fef08a" stroke-width="1.3" />
+                <polygon points="300,6 302.5,8.5 300,11 297.5,8.5" fill="#ffffff" />
+              </svg>
+            </div>
             <div class="ride-plate-inner">
               <div class="ride-name">${title}</div>
             </div>
