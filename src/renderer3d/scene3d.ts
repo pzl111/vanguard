@@ -113,6 +113,7 @@ interface CardMeshEntry {
   hideAfterAnim?: boolean;
   standUpStartTimeMs?: number;
   hideBadgesUntilLand?: boolean;
+  isTriggerReveal?: boolean;
 }
 
 interface PulseRing {
@@ -137,6 +138,22 @@ interface HoloEntry {
 }
 
 const ALL_CIRCLES: CircleId[] = ['FL', 'VC', 'FR', 'BL', 'BC', 'BR'];
+
+// Render layers so 3D elements can interleave cleanly with 2D HUD layers:
+// 0: Board (field cards, guard cards on GC, attack arrow)
+// 1: Trigger / drive / damage reveal cards & trigger icon bursts (above side UI, below modals)
+// 2: Battle clash power hexagons & power gain popups (above phase text, below hand & HUD)
+// 3: 3D hand cards (at hand/HUD tier, above hex power text, below side UI & trigger cards)
+const LAYER_BOARD = 0;
+const LAYER_TRIGGER_OVERLAY = 1;
+const LAYER_HEX_OVERLAY = 2;
+const LAYER_HAND_OVERLAY = 3;
+
+function setObjectLayer(obj: THREE.Object3D, layer: number): void {
+  obj.traverse((child) => {
+    child.layers.set(layer);
+  });
+}
 
 export interface ViewTuning {
   camY: number;
@@ -268,6 +285,16 @@ export class Vanguard3DScene {
   };
 
   private callbacks: Scene3DCallbacks;
+  private sceneBgColor = new THREE.Color('#070b14');
+  private hexOverlayCanvas: HTMLCanvasElement;
+  private hexOverlayCtx: CanvasRenderingContext2D | null;
+  private hexOverlayHasContent = false;
+  private handOverlayCanvas: HTMLCanvasElement;
+  private handOverlayCtx: CanvasRenderingContext2D | null;
+  private handOverlayHasContent = false;
+  private triggerOverlayCanvas: HTMLCanvasElement;
+  private triggerOverlayCtx: CanvasRenderingContext2D | null;
+  private triggerOverlayHasContent = false;
   private rafId = 0;
   private hasAnnouncedReady = false;
   private lastFrameTime = performance.now();
@@ -278,7 +305,7 @@ export class Vanguard3DScene {
     this.callbacks = callbacks;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#070b14');
+    this.scene.background = this.sceneBgColor;
     this.matGroup = new THREE.Group();
     this.matGroup.position.set(0, 0.8, -0.15);
     this.matGroup.rotation.set((10 * Math.PI) / 180, 0, 0);
@@ -289,12 +316,29 @@ export class Vanguard3DScene {
     this.camera = new THREE.PerspectiveCamera(59, w / h, 0.1, 60);
     this.applyCameraTransform();
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
+
+    this.raycaster.layers.enableAll();
+
+    const makeOverlayCanvas = (className: string): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.className = `scene-overlay-canvas ${className}`;
+      c.width = this.renderer.domElement.width;
+      c.height = this.renderer.domElement.height;
+      container.appendChild(c);
+      return c;
+    };
+    this.hexOverlayCanvas = makeOverlayCanvas('hex-overlay-canvas');
+    this.hexOverlayCtx = this.hexOverlayCanvas.getContext('2d');
+    this.handOverlayCanvas = makeOverlayCanvas('hand-overlay-canvas');
+    this.handOverlayCtx = this.handOverlayCanvas.getContext('2d');
+    this.triggerOverlayCanvas = makeOverlayCanvas('trigger-overlay-canvas');
+    this.triggerOverlayCtx = this.triggerOverlayCanvas.getContext('2d');
 
     this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
 
@@ -330,6 +374,9 @@ export class Vanguard3DScene {
 
   private setupLighting(): void {
     const ambient = new THREE.AmbientLight('#c7d2fe', 0.9);
+    ambient.layers.enable(LAYER_TRIGGER_OVERLAY);
+    ambient.layers.enable(LAYER_HEX_OVERLAY);
+    ambient.layers.enable(LAYER_HAND_OVERLAY);
     this.scene.add(ambient);
 
     const key = new THREE.DirectionalLight('#ffffff', 1.35);
@@ -342,10 +389,16 @@ export class Vanguard3DScene {
     key.shadow.camera.right = 8;
     key.shadow.camera.top = 8;
     key.shadow.camera.bottom = -8;
+    key.layers.enable(LAYER_TRIGGER_OVERLAY);
+    key.layers.enable(LAYER_HEX_OVERLAY);
+    key.layers.enable(LAYER_HAND_OVERLAY);
     this.scene.add(key);
 
     const rim = new THREE.PointLight('#3b82f6', 1.2, 22);
     rim.position.set(-5, 5, -6);
+    rim.layers.enable(LAYER_TRIGGER_OVERLAY);
+    rim.layers.enable(LAYER_HEX_OVERLAY);
+    rim.layers.enable(LAYER_HAND_OVERLAY);
     this.scene.add(rim);
   }
 
@@ -814,6 +867,7 @@ export class Vanguard3DScene {
     sprite.position.set(x, startY, startZ);
     sprite.renderOrder = 35;
     sprite.visible = delay <= 0;
+    setObjectLayer(sprite, LAYER_HEX_OVERLAY);
     sprite.userData = {
       isPowerGain: true,
       startY,
@@ -974,6 +1028,7 @@ export class Vanguard3DScene {
     iconSprite.userData = { isTriggerIcon: true };
     group.add(iconSprite);
 
+    setObjectLayer(group, LAYER_TRIGGER_OVERLAY);
     this.matGroup.add(group);
     this.pulseRings.push({ mesh: group, age: 0, maxAge: 1.55, delay });
   }
@@ -1001,10 +1056,12 @@ export class Vanguard3DScene {
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
       fog: false,
     });
     const aura = new THREE.Mesh(auraGeo, auraMat);
     aura.rotation.x = -Math.PI / 2;
+    aura.renderOrder = 12;
     aura.userData = { isAura: true };
     group.add(aura);
 
@@ -1018,12 +1075,14 @@ export class Vanguard3DScene {
         opacity: 1,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        depthTest: false,
         fog: false,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = isTop ? Math.PI : 0;
       mesh.position.y = scaleMult > 1 ? 0.004 : 0.002;
+      mesh.renderOrder = 13;
       group.add(mesh);
     }
 
@@ -1852,6 +1911,13 @@ export class Vanguard3DScene {
         frontMat.depthTest = true;
       }
 
+      if (!entry.isTriggerReveal) {
+        setObjectLayer(
+          entry.mesh,
+          inst.zone === 'HAND' ? LAYER_HAND_OVERLAY : LAYER_BOARD
+        );
+      }
+
       // Hide 3D hand meshes when portrait 2D hand overlay is active, during Heal Damage focus, or opponent hand is hidden
       const hideThisHandCard =
         inst.zone === 'HAND' &&
@@ -2034,6 +2100,11 @@ export class Vanguard3DScene {
             : new THREE.Vector3(2.0, 2.15, 2.15);
         entry.mesh.visible = true;
         entry.hideAfterAnim = hideWhenDone;
+        entry.isTriggerReveal = true;
+        setObjectLayer(
+          entry.mesh,
+          cumulativeDelay <= 0 ? LAYER_TRIGGER_OVERLAY : LAYER_BOARD
+        );
         const isSceneParent = entry.mesh.parent === this.scene;
         const spotPos = isSceneParent
           ? this.matGroup.localToWorld(matSpotPos.clone())
@@ -2328,7 +2399,7 @@ export class Vanguard3DScene {
     const chevronColors = ['#fde047', '#facc15', '#fb923c', '#f97316', '#ef4444', '#dc2626'];
     for (let i = 0; i < chevronColors.length; i++) {
       const chevronGroup = new THREE.Group();
-      const baseOrder = 24 + i * 4;
+      const baseOrder = 25 + i * 4;
 
       // 1. Soft luminous outer energy glow
       const glowGeo = new THREE.ShapeGeometry(glowShape);
@@ -2456,6 +2527,7 @@ export class Vanguard3DScene {
     sprite.position.set(pos.x + 0.54, 0.44, pos.z + 0.24);
     sprite.scale.set(0.01, 0.01, 1);
     sprite.renderOrder = 34;
+    setObjectLayer(sprite, LAYER_HEX_OVERLAY);
     this.matGroup.add(sprite);
 
     return {
@@ -3141,7 +3213,13 @@ export class Vanguard3DScene {
       } else {
         if (entry.startDelay > 0) {
           entry.startDelay = Math.max(0, entry.startDelay - dt);
+          if (entry.startDelay <= 0 && entry.isTriggerReveal) {
+            setObjectLayer(entry.mesh, LAYER_TRIGGER_OVERLAY);
+          }
           continue;
+        }
+        if (entry.isTriggerReveal && !entry.mesh.layers.isEnabled(LAYER_TRIGGER_OVERLAY)) {
+          setObjectLayer(entry.mesh, LAYER_TRIGGER_OVERLAY);
         }
         if (entry.playMoveSoundOnStart) {
           entry.playMoveSoundOnStart = false;
@@ -3188,6 +3266,13 @@ export class Vanguard3DScene {
                 const isVg = !!entry.playLandIsVanguard;
                 entry.playLandIsVanguard = false;
                 this.callbacks.onCardLand?.(isVg);
+              }
+              if (entry.isTriggerReveal) {
+                entry.isTriggerReveal = false;
+                setObjectLayer(
+                  entry.mesh,
+                  entry.lastZone === 'HAND' ? LAYER_HAND_OVERLAY : LAYER_BOARD
+                );
               }
               if (entry.hideAfterAnim) {
                 entry.hideAfterAnim = false;
@@ -3598,6 +3683,79 @@ export class Vanguard3DScene {
       didShake = true;
     }
 
+    const srcCanvas = this.renderer.domElement;
+    const renderOverlay = (
+      layer: number,
+      canvas: HTMLCanvasElement,
+      ctx: CanvasRenderingContext2D | null,
+      active: boolean,
+      hadContent: boolean
+    ): boolean => {
+      if (!ctx) return false;
+      if (!active) {
+        if (hadContent) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        return false;
+      }
+      if (canvas.width !== srcCanvas.width || canvas.height !== srcCanvas.height) {
+        canvas.width = srcCanvas.width;
+        canvas.height = srcCanvas.height;
+      }
+      this.camera.layers.set(layer);
+      this.renderer.setClearColor(0x000000, 0);
+      this.renderer.render(this.scene, this.camera);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(srcCanvas, 0, 0);
+      return true;
+    };
+
+    const hasHexOverlay =
+      !!this.battleAtkHex ||
+      !!this.battleDefHex ||
+      this.pulseRings.some((r) => r.mesh.visible && !!r.mesh.userData.isPowerGain);
+
+    let hasHandOverlay = false;
+    let hasTriggerOverlay = this.pulseRings.some(
+      (r) => r.mesh.visible && !!r.mesh.userData.isTriggerBurst
+    );
+    for (const entry of this.cardEntries.values()) {
+      if (!entry.mesh.visible) continue;
+      if (entry.isTriggerReveal && entry.startDelay <= 0) {
+        hasTriggerOverlay = true;
+      } else if (entry.mesh.layers.isEnabled(LAYER_HAND_OVERLAY)) {
+        hasHandOverlay = true;
+      }
+    }
+
+    if (hasHexOverlay || hasHandOverlay || hasTriggerOverlay) {
+      this.scene.background = null;
+    }
+    this.hexOverlayHasContent = renderOverlay(
+      LAYER_HEX_OVERLAY,
+      this.hexOverlayCanvas,
+      this.hexOverlayCtx,
+      hasHexOverlay,
+      this.hexOverlayHasContent
+    );
+    this.handOverlayHasContent = renderOverlay(
+      LAYER_HAND_OVERLAY,
+      this.handOverlayCanvas,
+      this.handOverlayCtx,
+      hasHandOverlay,
+      this.handOverlayHasContent
+    );
+    this.triggerOverlayHasContent = renderOverlay(
+      LAYER_TRIGGER_OVERLAY,
+      this.triggerOverlayCanvas,
+      this.triggerOverlayCtx,
+      hasTriggerOverlay,
+      this.triggerOverlayHasContent
+    );
+
+    this.scene.background = this.sceneBgColor;
+    this.renderer.setClearColor(this.sceneBgColor, 1);
+    this.camera.layers.set(LAYER_BOARD);
     this.renderer.render(this.scene, this.camera);
     if (didShake) {
       this.camera.position.copy(savedCamPos);
@@ -3735,8 +3893,15 @@ export class Vanguard3DScene {
     this.renderer.domElement.removeEventListener('click', this.onClick);
     this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenu);
     this.renderer.dispose();
-    if (this.renderer.domElement.parentElement === this.container) {
-      this.container.removeChild(this.renderer.domElement);
+    for (const el of [
+      this.renderer.domElement,
+      this.hexOverlayCanvas,
+      this.handOverlayCanvas,
+      this.triggerOverlayCanvas,
+    ]) {
+      if (el.parentElement === this.container) {
+        this.container.removeChild(el);
+      }
     }
   }
 }

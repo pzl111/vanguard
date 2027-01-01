@@ -2821,6 +2821,12 @@ export class MinimalVanguardApp {
       // Wait cleanly while the current reveal/animation finishes before showing ANY prompt or Game Over modal
     } else if (this.state.phase === 'GAME_OVER') {
       const winnerName = this.state.winner ? this.state.players[this.state.winner].name : '';
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.addEventListener('pointerdown', (e) => e.stopPropagation());
+      backdrop.addEventListener('click', (e) => e.stopPropagation());
+      this.hudLayer.appendChild(backdrop);
+
       const modal = document.createElement('div');
       modal.className = 'picker-modal';
       modal.innerHTML = `
@@ -2949,6 +2955,12 @@ export class MinimalVanguardApp {
           guideAccent = true;
         } else {
           // 2D fallback: compact frameless Heal Damage strip
+          const backdrop = document.createElement('div');
+          backdrop.className = 'modal-backdrop';
+          backdrop.addEventListener('pointerdown', (e) => e.stopPropagation());
+          backdrop.addEventListener('click', (e) => e.stopPropagation());
+          this.hudLayer.appendChild(backdrop);
+
           const modal = document.createElement('div');
           modal.className = 'picker-modal is-heal-picker';
           modal.innerHTML = `<div class="picker-title">Heal 1 Damage</div>`;
@@ -3048,6 +3060,13 @@ export class MinimalVanguardApp {
           ? getEffectiveStats(this.state, CARD_REGISTRY, prompt.sourceInstanceId)
           : null;
         const unitName = def?.name ?? 'Activate Skill';
+        if (!this.abilityCutinMinimized) {
+          const backdrop = document.createElement('div');
+          backdrop.className = 'modal-backdrop is-ability-backdrop';
+          backdrop.addEventListener('pointerdown', (e) => e.stopPropagation());
+          backdrop.addEventListener('click', (e) => e.stopPropagation());
+          this.hudLayer.appendChild(backdrop);
+        }
         const cutin = document.createElement('div');
         cutin.className = `ability-cutin${this.abilityCutinMinimized ? ' is-minimized' : ''}`;
 
@@ -3989,16 +4008,30 @@ export class MinimalVanguardApp {
     this.hudLayer = document.createElement('div');
     shell.appendChild(this.hudLayer);
 
+    const stopOverlayEvent = (e: Event) => {
+      e.stopPropagation();
+    };
+
     this.inspectorEl = document.createElement('div');
     this.inspectorEl.className = 'card-inspector hidden';
+    this.inspectorEl.addEventListener('pointerdown', stopOverlayEvent);
+    this.inspectorEl.addEventListener('click', stopOverlayEvent);
     shell.appendChild(this.inspectorEl);
 
     this.revealEl = document.createElement('div');
     this.revealEl.className = 'reveal-banner hidden';
+    this.revealEl.addEventListener('pointerdown', (e) => {
+      if (this.revealEl?.classList.contains('ride')) e.stopPropagation();
+    });
+    this.revealEl.addEventListener('click', (e) => {
+      if (this.revealEl?.classList.contains('ride')) e.stopPropagation();
+    });
     shell.appendChild(this.revealEl);
 
     this.standUpEl = document.createElement('div');
     this.standUpEl.className = 'standup-cinematic hidden';
+    this.standUpEl.addEventListener('pointerdown', stopOverlayEvent);
+    this.standUpEl.addEventListener('click', stopOverlayEvent);
     shell.appendChild(this.standUpEl);
 
     this.screenGlowEl = document.createElement('div');
