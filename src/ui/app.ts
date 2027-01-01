@@ -1187,9 +1187,47 @@ export class MinimalVanguardApp {
       const box = document.createElement('div');
       box.className = 'mobile-spotlight-box';
       box.innerHTML = `
-        <div class="mobile-insp-kicker">G${stats.grade} · ${def.clan} · ${skillLabel}${shieldPart}${trigPart}</div>
-        <div class="ability-cutin-title">${def.name}</div>
-        <div class="ability-cutin-desc">${abilitiesHtml}</div>
+        <div class="mobile-spotlight-top-border" aria-hidden="true">
+          <svg class="mobile-spotlight-top-svg" viewBox="0 0 600 20" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="msGoldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+                <stop offset="4%" stop-color="#f59e0b" stop-opacity="0" />
+                <stop offset="20%" stop-color="#fbbf24" stop-opacity="0.78" />
+                <stop offset="42%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="58%" stop-color="#fef08a" stop-opacity="1" />
+                <stop offset="80%" stop-color="#fbbf24" stop-opacity="0.78" />
+                <stop offset="96%" stop-color="#f59e0b" stop-opacity="0" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="msCyanSub" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+                <stop offset="14%" stop-color="#38bdf8" stop-opacity="0" />
+                <stop offset="32%" stop-color="#67e8f9" stop-opacity="0.72" />
+                <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.9" />
+                <stop offset="68%" stop-color="#67e8f9" stop-opacity="0.72" />
+                <stop offset="86%" stop-color="#38bdf8" stop-opacity="0" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <polyline points="0,15 186,15 204,7 272,7 284,15 316,15 328,7 396,7 414,15 600,15" fill="none" stroke="url(#msGoldBeam)" stroke-width="2.2" />
+            <line x1="60" y1="18.5" x2="540" y2="18.5" stroke="url(#msCyanSub)" stroke-width="1" />
+            <polygon points="214,11 262,11 258,14 218,14" fill="#fde047" opacity="0.78" />
+            <polygon points="338,11 386,11 382,14 342,14" fill="#fde047" opacity="0.78" />
+            <polygon points="300,3 309,11 300,19 291,11" fill="#071326" stroke="#fef08a" stroke-width="1.6" />
+            <polygon points="300,7 304,11 300,15 296,11" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="mobile-spotlight-rune-wrap" aria-hidden="true">
+          <img class="mobile-spotlight-rune-img" src="mat/vc_circle_rune.png" alt="" />
+        </div>
+        <div class="mobile-spotlight-content">
+          <div class="mobile-insp-kicker">G${stats.grade} · ${def.clan} · ${skillLabel}${shieldPart}${trigPart}</div>
+          <div class="ability-cutin-title">${def.name}</div>
+          <div class="mobile-spotlight-divider" aria-hidden="true"></div>
+          <div class="ability-cutin-desc mobile-spotlight-skills">${abilitiesHtml}</div>
+        </div>
       `;
       inner.appendChild(box);
       this.inspectorEl.appendChild(inner);

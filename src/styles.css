@@ -4521,7 +4521,7 @@ body {
   margin: 0;
   border: none;
   border-radius: 0;
-  padding: 20px 18px;
+  padding: 20px 0;
   background: rgba(2, 6, 23, 0.78);
   backdrop-filter: blur(4px);
   box-shadow: none;
@@ -4535,11 +4535,11 @@ body {
 
 .mobile-spotlight-stack {
   width: 100%;
-  max-width: 348px;
+  max-width: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
   animation: spotlightPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -4550,16 +4550,146 @@ body {
 }
 
 .mobile-spotlight-box {
-  width: 100%;
-  background: linear-gradient(180deg, rgba(10, 18, 38, 0.96) 0%, rgba(5, 10, 22, 0.99) 100%);
-  border: 1.5px solid rgba(56, 189, 248, 0.55);
-  border-radius: 16px;
-  padding: 16px 16px 14px;
+  position: relative;
+  width: min(94vw, 360px);
+  height: auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 18px 26px 26px;
   text-align: center;
+  overflow: visible;
+}
+
+.mobile-spotlight-box::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0 -28px 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 50% 84% at 50% 12%,
+    rgba(5, 14, 32, 0.94) 0%,
+    rgba(5, 13, 30, 0.86) 52%,
+    rgba(4, 11, 26, 0.45) 76%,
+    rgba(4, 10, 24, 0) 100%
+  );
+  clip-path: polygon(
+    0% 8px,
+    31% 8px,
+    34% 0px,
+    45.333% 0px,
+    47.333% 8px,
+    52.667% 8px,
+    54.667% 0px,
+    66% 0px,
+    69% 8px,
+    100% 8px,
+    100% 100%,
+    0% 100%
+  );
+}
+
+.mobile-spotlight-top-border {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -15px;
+  height: 20px;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mobile-spotlight-top-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-spotlight-rune-wrap {
+  position: absolute;
+  inset: -8px 0 -28px 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  clip-path: polygon(
+    0% 8px,
+    31% 8px,
+    34% 0px,
+    45.333% 0px,
+    47.333% 8px,
+    52.667% 8px,
+    54.667% 0px,
+    66% 0px,
+    69% 8px,
+    100% 8px,
+    100% 100%,
+    0% 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 48% 72% at 50% 22%,
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 60%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 48% 72% at 50% 22%,
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 60%,
+    transparent 100%
+  );
+}
+
+.mobile-spotlight-rune-img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 420px;
+  height: 420px;
+  margin-left: -210px;
+  margin-top: -210px;
+  object-fit: contain;
+  opacity: 0.055;
+  filter: hue-rotate(195deg) brightness(1.35) saturate(1.15);
+  pointer-events: none;
+  will-change: transform;
+  animation: cutinRuneSpinSlow 48s linear infinite;
+}
+
+.mobile-spotlight-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.85);
+}
+
+.mobile-spotlight-divider {
+  width: 84%;
+  height: 1px;
+  margin: 2px 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.45) 26%,
+    rgba(254, 240, 138, 0.58) 50%,
+    rgba(56, 189, 248, 0.45) 74%,
+    transparent 100%
+  );
+}
+
+.mobile-spotlight-skills {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 36dvh;
+  overflow-y: auto;
 }
 
 .mobile-spotlight-hint {
@@ -4572,15 +4702,22 @@ body {
 .mobile-insp-kicker {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #7dd3fc;
+  text-shadow: 0 1px 6px rgba(56, 189, 248, 0.35);
+}
+
+.mobile-portrait .card-inspector.mobile-spotlight-inspector .ability-cutin-title {
+  font-size: clamp(18px, 5vw, 22px);
+  text-shadow: 0 2px 12px rgba(250, 204, 21, 0.28);
 }
 
 .mobile-portrait .card-inspector.mobile-spotlight-inspector .vg-insp-skill-line {
   color: #f1f5f9;
   font-size: clamp(13.5px, 3.7vw, 15px);
-  line-height: 1.45;
+  line-height: 1.46;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 /* Mobile Modals & Option 5 Ability Cut-in */
