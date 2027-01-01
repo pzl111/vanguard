@@ -82,6 +82,7 @@ interface Waypoint {
 interface CardMeshEntry {
   mesh: THREE.Mesh;
   selectionGlow: THREE.Mesh;
+  pulseSelectionGlow?: boolean;
   powerSprite: THREE.Sprite;
   gradeSprite: THREE.Sprite;
   showBadges: boolean;
@@ -1336,7 +1337,8 @@ export class Vanguard3DScene {
       entry.powerSprite.visible = badgesVisible;
       entry.gradeSprite.visible = badgesVisible;
 
-      // Show golden selection glow on clicked/selected field units AND selected 3D hand cards
+      // Show golden selection glow on clicked/selected field units, selected 3D hand cards,
+      // and a pulsing fade-in/out glow on field units with an activatable ACT skill
       const isSelectedField =
         isFieldUnit &&
         !isTopOwner &&
@@ -1344,6 +1346,11 @@ export class Vanguard3DScene {
         (selection.selectedAttackerCircle === inst.circleId ||
           selection.selectedMoveCircle === inst.circleId ||
           !!selection.interceptSelection?.has(inst.circleId));
+      const isPlayableActField =
+        isFieldUnit &&
+        !isTopOwner &&
+        !!inst.circleId &&
+        !!selection.playableActCircles?.includes(inst.circleId);
       const isSelectedHand =
         inst.zone === 'HAND' &&
         !isTopOwner &&
@@ -1351,8 +1358,13 @@ export class Vanguard3DScene {
           selection.redrawSelection.has(id) ||
           !!selection.guardSelection?.has(id) ||
           !!selection.chooseCardSelection?.has(id));
-      entry.selectionGlow.visible =
+      const isSolidGlow =
         isSelectedField || isSelectedHand || !!selection.chooseCardSelection?.has(id);
+      entry.selectionGlow.visible = isSolidGlow || isPlayableActField;
+      entry.pulseSelectionGlow = isPlayableActField && !isSolidGlow;
+      if (!entry.pulseSelectionGlow) {
+        (entry.selectionGlow.material as THREE.MeshBasicMaterial).opacity = 1;
+      }
 
       // Board cards live in matGroup so they move & tilt with the mat; hand cards stay in scene space
       const desiredParent = inst.zone === 'HAND' ? this.scene : this.matGroup;
@@ -2607,6 +2619,15 @@ export class Vanguard3DScene {
       rMat.opacity = sMat.opacity * 0.72;
       const bMat = holo.beam.material as THREE.MeshBasicMaterial;
       bMat.opacity = sMat.opacity * 0.16;
+    }
+
+    // Smoothly fade-in/out the golden card border glow on field units with activatable ACT skills
+    const actGlowWave = 0.5 - 0.5 * Math.cos(this.elapsedClock * 3.4);
+    const actGlowOpacity = 0.12 + actGlowWave * 0.88;
+    for (const entry of this.cardEntries.values()) {
+      if (entry.pulseSelectionGlow && entry.selectionGlow.visible) {
+        (entry.selectionGlow.material as THREE.MeshBasicMaterial).opacity = actGlowOpacity;
+      }
     }
 
     // Expanded & brightened pulsing radial aura on active mat-circle highlights
