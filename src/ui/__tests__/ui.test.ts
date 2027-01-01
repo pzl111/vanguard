@@ -599,32 +599,44 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     editP1Btn.click();
     expect(root.querySelector('.deck-builder-overlay.is-editor')).toBeTruthy();
 
-    // Removing a card from P1 makes the deck 49/50 -> Start Game is disabled and error banner shows
+    // Editor top bar has only Done, Add Cards, and Deck (50/50)
+    const headerBtns = [...root.querySelectorAll<HTMLButtonElement>('.db-header button')];
+    expect(headerBtns.map((b) => b.textContent)).toEqual(['← Done', 'Add Cards', 'Deck (50/50)']);
+    expect(root.querySelector('.db-card-tile canvas.db-card-canvas')).toBeTruthy();
+
+    // Removing a card from P1 makes the deck 49/50 -> Deck tab reflects 49/50 and error banner shows
     const removeAlfredBtn = root.querySelector<HTMLButtonElement>(
       '.db-card-tile[data-card-id="rp_g3_alfred_breakride"] button[aria-label^="Remove"]'
     )!;
     expect(removeAlfredBtn).toBeTruthy();
     removeAlfredBtn.click();
-    expect(startBtn().disabled).toBe(true);
+    expect(root.querySelector('[data-mobile-tab="DECK"]')?.textContent).toBe('Deck (49/50)');
     expect(root.querySelector('.db-error-banner')?.textContent).toContain('50 cards');
 
-    // Add Soul Saver Dragon to replace it -> back to 50/50 and valid!
+    // Returning to lobby while invalid disables Start Game
+    findButton(root, 'Done')!.click();
+    expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
+    expect(startBtn().disabled).toBe(true);
+
+    // Re-open P1 editor and add Soul Saver Dragon to replace it -> back to 50/50 and valid!
+    root.querySelector<HTMLButtonElement>('button[data-edit-player="P1"]')!.click();
     const addSsdBtn = root.querySelector<HTMLButtonElement>(
       '.db-card-tile[data-card-id="rp_g3_soul_saver"] button[aria-label^="Add"]'
     )!;
     addSsdBtn.click();
-    expect(startBtn().disabled).toBe(false);
+    expect(root.querySelector('[data-mobile-tab="DECK"]')?.textContent).toBe('Deck (50/50)');
+    expect(root.querySelector('.db-error-banner')).toBeNull();
 
     // Set Barcgal as Player 1's Starting Vanguard
     const barcgalFvBtn = root.querySelector<HTMLButtonElement>(
       '.db-card-tile[data-card-id="rp_g0_barcgal"] .db-fv-btn'
     )!;
     barcgalFvBtn.click();
-    expect(startBtn().disabled).toBe(false);
 
     // Click Done to return to minimal lobby, then open P2's visual Preset Picker and select Amber Dragon Chain
     findButton(root, 'Done')!.click();
     expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
+    expect(startBtn().disabled).toBe(false);
     const p2PresetBtn = root.querySelector<HTMLButtonElement>('button[data-preset-player="P2"]')!;
     expect(p2PresetBtn).toBeTruthy();
     p2PresetBtn.click();

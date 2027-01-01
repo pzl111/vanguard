@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CardDefinition } from '../engine/types.ts';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
+const handCardCanvasCache = new Map<string, HTMLCanvasElement>();
 const powerBadgeCache = new Map<string, THREE.CanvasTexture>();
 const powerGainCache = new Map<number, THREE.CanvasTexture>();
 const gradeBadgeCache = new Map<number, THREE.CanvasTexture>();
@@ -755,6 +756,54 @@ export function getCardFrontTexture(
   paintCardFront(canvas, def, effectivePower, effectiveCritical, cachedImg, mode, gatherIcons());
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Returns a cached 2D canvas rendered with the exact same Vanguard ZERO hand-card design
+ * (concave iridescent frame, top-left Grade hex, top-right Trigger icon if any, bottom Power bar)
+ * for use in DOM UI such as the Deck Builder grid.
+ */
+export function getHandCardCanvas(def: CardDefinition): HTMLCanvasElement {
+  const existing = handCardCanvasCache.get(def.id);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_W;
+  canvas.height = TEX_H;
+  canvas.className = 'db-card-canvas';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', def.name);
+  handCardCanvasCache.set(def.id, canvas);
+
+  const trigUrl = def.triggerType ? TRIGGER_ICON_URLS[def.triggerType] : undefined;
+  const gradeHexUrl = GRADE_HEX_ICON_URLS[def.grade];
+
+  const gatherIcons = (): CardIconImages => ({
+    trigger: trigUrl ? (imageCache.get(trigUrl) ?? null) : null,
+    gradeHex: gradeHexUrl ? (imageCache.get(gradeHexUrl) ?? null) : null,
+    crit: imageCache.get(CRIT_SYMBOL_URL) ?? null,
+    shield: imageCache.get(SHIELD_SYMBOL_URL) ?? null,
+  });
+
+  const repaint = () => {
+    const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
+    paintCardFront(canvas, def, def.basePower, def.baseCritical, loadedArt, 'HAND', gatherIcons());
+  };
+
+  const cachedImg = def.imageUrl ? loadArtImage(def.imageUrl, repaint) : null;
+  if (trigUrl) loadArtImage(trigUrl, repaint);
+  if (gradeHexUrl) loadArtImage(gradeHexUrl, repaint);
+  loadArtImage(CRIT_SYMBOL_URL, repaint);
+
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts
+      .load('700 84px "VeraHumana"')
+      .then(repaint)
+      .catch(() => {});
+  }
+
+  paintCardFront(canvas, def, def.basePower, def.baseCritical, cachedImg, 'HAND', gatherIcons());
+  return canvas;
 }
 
 /**

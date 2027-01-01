@@ -7,6 +7,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
+import { getHandCardCanvas, TRIGGER_ICON_URLS } from '../renderer3d/cardTexture.ts';
 import { fitButtonsIn } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
@@ -759,13 +760,8 @@ export class DeckBuilderOverlay {
 
   /** Clean, mobile-first Deck Editor */
   private renderEditor(pid: PlayerId): void {
-    const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
-    const p2Val = validateDeck(this.p2Deck.starter, this.p2Deck.deck, CARD_REGISTRY);
-    const p1Valid = this.randomPlayers.P1 || p1Val.valid;
-    const p2Valid = this.randomPlayers.P2 || p2Val.valid;
-    const bothValid = p1Valid && p2Valid;
     const currentDeck = this.getDeck(pid);
-    const currentVal = pid === 'P1' ? p1Val : p2Val;
+    const currentVal = validateDeck(currentDeck.starter, currentDeck.deck, CARD_REGISTRY);
     const stats = getDeckStats(currentDeck);
 
     const prevCatalogScroll =
@@ -781,63 +777,19 @@ export class DeckBuilderOverlay {
     const shell = document.createElement('div');
     shell.className = 'db-shell';
 
-    // 1. Single-row compact top bar
+    // 1. Single-row floating top bar: Done, Add Cards, Deck
     const header = document.createElement('div');
     header.className = 'db-header';
 
     const backBtn = document.createElement('button');
     backBtn.type = 'button';
-    backBtn.className = 'db-btn small';
+    backBtn.className = 'db-btn small db-editor-done-btn';
     backBtn.textContent = '← Done';
     backBtn.onclick = () => {
       this.view = { kind: 'LOBBY' };
       this.inspectedCardId = null;
       this.render();
     };
-
-    const playerSwitch = document.createElement('div');
-    playerSwitch.className = 'db-player-tabs';
-    const makeTab = (id: PlayerId, label: string, val: { valid: boolean }) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `db-player-tab ${pid === id ? 'active' : ''} ${val.valid ? 'is-valid' : 'is-invalid'}`;
-      btn.dataset.playerTab = id;
-      btn.textContent = `${label} ${val.valid ? '✓' : '⚠'}`;
-      btn.onclick = () => {
-        this.randomPlayers[id] = false;
-        this.view = { kind: 'EDITOR', playerId: id };
-        this.inspectedCardId = null;
-        this.render();
-      };
-      return btn;
-    };
-    playerSwitch.append(
-      makeTab('P1', 'P1', { valid: p1Valid }),
-      makeTab('P2', 'P2', { valid: p2Valid })
-    );
-
-    const startBtn = document.createElement('button');
-    startBtn.type = 'button';
-    startBtn.className = 'db-btn primary small-primary';
-    startBtn.textContent = 'Start Game';
-    startBtn.disabled = !bothValid;
-    startBtn.onclick = () => {
-      if (!bothValid) return;
-      this.options.onStart({
-        p1Deck: this.resolveDeckForStart('P1'),
-        p2Deck: this.resolveDeckForStart('P2'),
-        p1Random: this.randomPlayers.P1,
-        p2Random: this.randomPlayers.P2,
-        vsBot: this.vsBot,
-      });
-    };
-
-    header.append(backBtn, playerSwitch, startBtn);
-    shell.appendChild(header);
-
-    // 2. Mobile-only View Switcher (Cards vs My Deck)
-    const mobileNav = document.createElement('div');
-    mobileNav.className = 'db-mobile-tabs';
 
     const catTabBtn = document.createElement('button');
     catTabBtn.type = 'button';
@@ -859,8 +811,8 @@ export class DeckBuilderOverlay {
       this.render();
     };
 
-    mobileNav.append(catTabBtn, deckTabBtn);
-    shell.appendChild(mobileNav);
+    header.append(backBtn, catTabBtn, deckTabBtn);
+    shell.appendChild(header);
 
     // 3. Body
     const body = document.createElement('div');
@@ -954,26 +906,7 @@ export class DeckBuilderOverlay {
 
       const artWrap = document.createElement('div');
       artWrap.className = 'db-card-art-wrap';
-      if (def.imageUrl) {
-        const img = document.createElement('img');
-        img.src = def.imageUrl;
-        img.alt = def.name;
-        img.loading = 'lazy';
-        artWrap.appendChild(img);
-      }
-
-      const badges = document.createElement('div');
-      badges.className = 'db-card-badges';
-      badges.innerHTML = `<span class="db-badge">G${def.grade}</span>`;
-      if (def.triggerType) {
-        badges.innerHTML += `<span class="db-badge trig-${def.triggerType.toLowerCase()}">${def.triggerType.slice(0, 4)}</span>`;
-      } else if (def.tags?.includes('SENTINEL')) {
-        badges.innerHTML += `<span class="db-badge sentinel">PG</span>`;
-      }
-      if (isStarter) {
-        badges.innerHTML += `<span class="db-badge fv">FV</span>`;
-      }
-      artWrap.appendChild(badges);
+      artWrap.appendChild(getHandCardCanvas(def));
 
       const meta = document.createElement('div');
       meta.className = 'db-card-meta';
@@ -1010,21 +943,22 @@ export class DeckBuilderOverlay {
 
       controls.append(minusBtn, qtySpan, plusBtn);
 
+      tile.append(artWrap, meta, controls);
+
       if (def.grade === 0) {
         const fvBtn = document.createElement('button');
         fvBtn.type = 'button';
         fvBtn.className = `db-fv-btn ${isStarter ? 'active' : ''}`;
-        fvBtn.textContent = isStarter ? '★' : 'FV';
+        fvBtn.textContent = isStarter ? '★ FV' : 'Set FV';
         fvBtn.title = 'Set as Starting Vanguard';
         fvBtn.disabled = isStarter;
         fvBtn.onclick = (e) => {
           e.stopPropagation();
           this.setStarter(pid, def.id);
         };
-        controls.appendChild(fvBtn);
+        tile.appendChild(fvBtn);
       }
 
-      tile.append(artWrap, meta, controls);
       grid.appendChild(tile);
     }
     catalogPane.appendChild(grid);
@@ -1142,11 +1076,12 @@ export class DeckBuilderOverlay {
         const nameEl = document.createElement('span');
         nameEl.className = 'db-row-name';
         nameEl.textContent = def.name;
-        if (def.triggerType) {
-          const tSpan = document.createElement('span');
-          tSpan.className = `db-row-trig trig-${def.triggerType.toLowerCase()}`;
-          tSpan.textContent = def.triggerType.slice(0, 1);
-          nameEl.appendChild(tSpan);
+        if (def.triggerType && TRIGGER_ICON_URLS[def.triggerType]) {
+          const tImg = document.createElement('img');
+          tImg.className = 'db-row-trig-icon';
+          tImg.src = TRIGGER_ICON_URLS[def.triggerType];
+          tImg.alt = `${def.triggerType} Trigger`;
+          nameEl.appendChild(tImg);
         }
 
         const actions = document.createElement('div');
@@ -1163,7 +1098,7 @@ export class DeckBuilderOverlay {
 
         const qty = document.createElement('span');
         qty.className = 'db-row-qty';
-        qty.textContent = `×${count}`;
+        qty.textContent = `${count}`;
 
         const plus = document.createElement('button');
         plus.type = 'button';

@@ -9380,3 +9380,249 @@ body {
     content: none;
   }
 }
+
+/* ==========================================
+   FLOATING DECK EDITOR LAYOUT & HAND-CARD TILES
+   ========================================== */
+.deck-builder-overlay.is-editor .db-shell {
+  gap: 10px;
+}
+
+/* Top bar: floating Done, Add Cards, Deck (no outer box) */
+.deck-builder-overlay.is-editor .db-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.deck-builder-overlay.is-editor .db-editor-done-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.deck-builder-overlay.is-editor .db-header .db-mobile-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Single-pane tabbed body across all viewports (no outer boxes) */
+.deck-builder-overlay.is-editor .db-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+}
+
+.deck-builder-overlay.is-editor.mobile-tab-catalog .db-deck-pane {
+  display: none;
+}
+
+.deck-builder-overlay.is-editor.mobile-tab-deck .db-catalog-pane {
+  display: none;
+}
+
+.deck-builder-overlay.is-editor .db-catalog-pane,
+.deck-builder-overlay.is-editor .db-deck-pane {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  gap: 10px;
+}
+
+/* Floating filter row: Clan, Grade, Search */
+.deck-builder-overlay.is-editor .db-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.deck-builder-overlay.is-editor .db-filter-select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 38px;
+}
+
+.deck-builder-overlay.is-editor .db-search {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 38px;
+}
+
+.deck-builder-overlay.is-editor .db-deck-top {
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.deck-builder-overlay.is-editor .db-error-banner {
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+/* Floating card grid (no box around grid, no box around each card) */
+.deck-builder-overlay.is-editor .db-catalog-grid {
+  padding: 4px 2px 14px;
+  gap: 14px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+}
+
+.deck-builder-overlay.is-editor .db-card-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  transition: transform 0.14s ease;
+}
+
+.deck-builder-overlay.is-editor .db-card-tile:hover {
+  transform: translateY(-2px);
+  border: none;
+}
+
+.deck-builder-overlay.is-editor .db-card-tile.in-deck {
+  background: transparent;
+  border: none;
+}
+
+.deck-builder-overlay.is-editor .db-card-tile.inspected {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.deck-builder-overlay.is-editor .db-card-art-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 512 / 746;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.deck-builder-overlay.is-editor .db-card-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.58));
+  transition: filter 0.14s ease;
+}
+
+.deck-builder-overlay.is-editor .db-card-tile.inspected .db-card-canvas {
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.85));
+}
+
+.deck-builder-overlay.is-editor .db-card-meta {
+  width: 100%;
+  text-align: center;
+}
+
+.deck-builder-overlay.is-editor .db-card-name {
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deck-builder-overlay.is-editor .db-card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 0;
+}
+
+.deck-builder-overlay.is-editor .db-qty-val {
+  min-width: 20px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.deck-builder-overlay.is-editor .db-card-tile.in-deck .db-qty-val {
+  color: #f8fafc;
+}
+
+.deck-builder-overlay.is-editor .db-row-qty {
+  min-width: 22px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.deck-builder-overlay.is-editor .db-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.deck-builder-overlay.is-editor .db-row-trig-icon {
+  height: 18px;
+  width: auto;
+  flex: 0 0 auto;
+  object-fit: contain;
+  display: inline-block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.deck-builder-overlay.is-editor .db-fv-btn {
+  margin: 2px auto 0;
+  padding: 2px 10px;
+  font-size: 11px;
+}
+
+.deck-builder-overlay.is-editor .db-deck-list {
+  padding: 2px 0 12px;
+}
+
+@media (max-width: 900px) {
+  .deck-builder-overlay.is-editor .db-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+    padding: 2px 0 12px;
+  }
+
+  .deck-builder-overlay.is-editor .db-card-name {
+    font-size: 11.5px;
+  }
+
+  .deck-builder-overlay.is-editor .db-qty-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+
+  .deck-builder-overlay.is-editor .db-qty-val {
+    min-width: 18px;
+    font-size: 12px;
+  }
+}
