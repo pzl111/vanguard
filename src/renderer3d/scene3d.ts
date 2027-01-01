@@ -9,6 +9,7 @@ import {
   getGradeBadgeTexture,
   getHologramCutoutTexture,
   getPowerBadgeTexture,
+  getPowerGainTexture,
   PowerBadgeBattleInfo,
   TRIGGER_ICON_URLS,
 } from './cardTexture.ts';
@@ -102,6 +103,7 @@ interface CardMeshEntry {
   arcHeight: number;
   queue: Waypoint[];
   lastZone: Zone | null;
+  lastFieldPower: number | null;
   lastTextureKey: string;
   playMoveSoundOnStart?: boolean;
   playLandSound?: boolean;
@@ -204,6 +206,8 @@ export class Vanguard3DScene {
   private attackPulses: THREE.Mesh[] = [];
   private attackTip: THREE.Mesh | null = null;
   private pulseRings: PulseRing[] = [];
+  private announcedPowerGain = new Map<string, number>();
+  private lastEventSeq = -1;
   private revealedCardIds = new Set<string>();
   private revealOrder: string[] = [];
   private pendingStandUpCardIds = new Map<string, number>();
@@ -588,8 +592,58 @@ export class Vanguard3DScene {
     const viewing: PlayerId =
       this.fixedPerspective ?? (state.prompt ? state.prompt.playerId : state.activePlayer);
 
+    const justPlacedIds = new Set<string>();
+    for (const ev of events) {
+      if (ev.type === 'CARD_RODE' || ev.type === 'UNIT_CALLED') {
+        const cid = String(ev.payload.cardInstanceId ?? '');
+        if (cid) justPlacedIds.add(cid);
+      }
+    }
+    const powerPopupCounts = new Map<string, number>();
+    const fieldScale = this.isPortraitViewport() ? 1.08 : 1.1;
+
+    const enqueueFieldPowerPopup = (targetId: string, amount: number) => {
+      if (amount <= 0) return;
+      const card = state.cards[targetId];
+      if (!card || !card.circleId || (card.zone !== 'VC' && card.zone !== 'RC')) return;
+      const isTop = card.ownerId !== viewing;
+      const pos = getCirclePosition(card.circleId, isTop);
+      const soulLift =
+        card.circleId === 'VC' ? state.players[card.ownerId].soul.length * 0.014 : 0;
+      const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2;
+      const count = powerPopupCounts.get(targetId) ?? 0;
+      powerPopupCounts.set(targetId, count + 1);
+      const baseDelay = justPlacedIds.has(targetId) ? 0.48 : 0;
+      this.spawnPowerGainPopup(pos.x, cardTopY, pos.z, amount, baseDelay + count * 0.15, fieldScale);
+    };
+
     let seenStandUp = false;
     for (const ev of events) {
+      if (ev.type === 'MODIFIER_ADDED') {
+        if (ev.payload.stat === 'POWER') {
+          const amount = Number(ev.payload.value ?? 0);
+          const targetId = String(ev.payload.targetId ?? '');
+          if (targetId && amount > 0) {
+            enqueueFieldPowerPopup(targetId, amount);
+            this.announcedPowerGain.set(
+              targetId,
+              (this.announcedPowerGain.get(targetId) ?? 0) + amount
+            );
+          }
+        }
+        continue;
+      }
+      if (ev.type === 'UNIT_BOOSTED') {
+        const attackerId = String(ev.payload.attackerId ?? '');
+        const boosterId = String(ev.payload.boosterId ?? '');
+        if (attackerId && boosterId && state.cards[boosterId] && this.latestRegistry[state.cards[boosterId].cardDefId]) {
+          const boostPwr = getEffectiveStats(state, this.latestRegistry, boosterId).power;
+          if (boostPwr > 0) {
+            enqueueFieldPowerPopup(attackerId, boostPwr);
+          }
+        }
+        continue;
+      }
       if (ev.type === 'STAND_UP_VANGUARD') {
         seenStandUp = true;
         const standUpStartMs = performance.now();
@@ -688,6 +742,45 @@ export class Vanguard3DScene {
         );
       }
     }
+  }
+
+  private spawnPowerGainPopup(
+    x: number,
+    y: number,
+    z: number,
+    amount: number,
+    delay = 0,
+    cardScale = 1
+  ): void {
+    const tex = getPowerGainTexture(amount, this.maxAnisotropy);
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const width = CARD_WIDTH * 1.18 * cardScale;
+    const height = width * (128 / 440);
+    sprite.scale.set(width, height, 1);
+
+    const startY = y + 0.34;
+    const startZ = z - 0.14;
+    sprite.position.set(x, startY, startZ);
+    sprite.renderOrder = 35;
+    sprite.visible = delay <= 0;
+    sprite.userData = {
+      isPowerGain: true,
+      startY,
+      startZ,
+      riseY: 0.62,
+      riseZ: -0.34,
+    };
+
+    this.matGroup.add(sprite);
+    this.pulseRings.push({ mesh: sprite, age: 0, maxAge: 0.4, delay });
   }
 
   private spawnTriggerIconBurst(
@@ -1580,10 +1673,30 @@ export class Vanguard3DScene {
           arcHeight: 0,
           queue: [],
           lastZone: inst.zone,
+          lastFieldPower: isFieldUnit ? stats.power : null,
           lastTextureKey: texKey,
         };
         this.cardEntries.set(id, entry);
       } else {
+        if (
+          isFieldUnit &&
+          entry.lastFieldPower !== null &&
+          state.eventSeq >= this.lastEventSeq
+        ) {
+          const rawDiff = stats.power - entry.lastFieldPower;
+          const announced = this.announcedPowerGain.get(id) ?? 0;
+          const unannouncedGain = rawDiff - announced;
+          if (unannouncedGain > 0 && inst.circleId) {
+            const pos = getCirclePosition(inst.circleId, isTopOwner);
+            const soulLift =
+              inst.circleId === 'VC' ? ownerState.soul.length * 0.014 : 0;
+            const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2;
+            const fScale = this.isPortraitViewport() ? 1.08 : 1.1;
+            this.spawnPowerGainPopup(pos.x, cardTopY, pos.z, unannouncedGain, 0, fScale);
+          }
+        }
+        entry.lastFieldPower = isFieldUnit ? stats.power : null;
+
         if (entry.lastTextureKey !== texKey) {
           const mats = entry.mesh.material as THREE.Material[];
           const frontMat = mats[2] as THREE.MeshBasicMaterial;
@@ -1949,6 +2062,8 @@ export class Vanguard3DScene {
       }
     }
     this.revealOrder = [];
+    this.announcedPowerGain.clear();
+    this.lastEventSeq = state.eventSeq;
 
     // Update 3D Attack Beam during battle
     this.updateAttackBeam(state, viewing);
@@ -2984,7 +3099,18 @@ export class Vanguard3DScene {
       }
       r.age += dt;
       const t = Math.min(1, r.age / r.maxAge);
-      if (r.mesh.userData.isTriggerBurst) {
+      if (r.mesh.userData.isPowerGain) {
+        const easeOut = 1 - Math.pow(1 - t, 2);
+        const startY = (r.mesh.userData.startY as number) ?? r.mesh.position.y;
+        const startZ = (r.mesh.userData.startZ as number) ?? r.mesh.position.z;
+        const riseY = (r.mesh.userData.riseY as number) ?? 0.62;
+        const riseZ = (r.mesh.userData.riseZ as number) ?? -0.34;
+        r.mesh.position.y = startY + riseY * easeOut;
+        r.mesh.position.z = startZ + riseZ * easeOut;
+        if (r.mesh instanceof THREE.Sprite) {
+          (r.mesh.material as THREE.SpriteMaterial).opacity = Math.max(0, 1 - t * t);
+        }
+      } else if (r.mesh.userData.isTriggerBurst) {
         // Steady, non-bouncing Trigger Icon with crisp fade-in, clear hold, and smooth fade-out
         const popIn = t < 0.1;
         const hold = t >= 0.1 && t < 0.72;
@@ -3096,6 +3222,8 @@ export class Vanguard3DScene {
           if (obj instanceof THREE.Mesh) {
             obj.geometry.dispose();
             (obj.material as THREE.Material).dispose();
+          } else if (obj instanceof THREE.Sprite) {
+            (obj.material as THREE.SpriteMaterial).dispose();
           }
         });
         this.pulseRings.splice(i, 1);

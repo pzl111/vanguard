@@ -137,6 +137,7 @@ export class MinimalVanguardApp {
   private cameraPan: CameraPanMode = 'CENTER';
   private finalTurnPlayer: PlayerId | null = null;
   private finalTurnTurnNumber: number | null = null;
+  private powerGainPopups2D: { cardId: string; amount: number; createdAt: number }[] = [];
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
@@ -1339,6 +1340,7 @@ export class MinimalVanguardApp {
     if (this.scene3d && collectedEvents.length > 0) {
       this.scene3d.playEventEffects(collectedEvents, this.state);
     }
+    this.record2DPowerGains(collectedEvents);
     this.render();
 
     // If a Sentinel / on-GC prompt is now active, let the player resolve it first
@@ -1525,6 +1527,7 @@ export class MinimalVanguardApp {
         nextBotDelay = Math.max(nextBotDelay, 3400);
       }
       this.scene3d?.playEventEffects(res.events, this.state);
+      this.record2DPowerGains(res.events);
 
       // Keep interactive prompts behind the reveal animation (3D) or banner (2D).
       if (this.promptDelayTimer !== null) {
@@ -3210,6 +3213,7 @@ export class MinimalVanguardApp {
       }
 
       // Field card HUD: compact 1-line action buttons on the right of the clicked card
+      // (or flipped to the left if there isn't enough room on the right)
       if (selUnitId && selDef && this.selectedFieldCircle) {
         const hasSoul = this.selectedFieldCircle === 'VC' && this.state.players[viewing].soul.length > 0;
         if (selActs.length > 0 || hasSoul) {
@@ -3219,28 +3223,6 @@ export class MinimalVanguardApp {
 
           const menu = document.createElement('div');
           menu.className = 'field-card-menu';
-
-          if (rect) {
-            const rightEdge = Math.round(rect.right + 10);
-            menu.style.left = `${rightEdge}px`;
-
-            const minTop = mobilePortrait ? 120 : 84;
-            const maxTop = Math.max(minTop, vh - (mobilePortrait ? 170 : 120));
-            const clampedY = Math.max(minTop, Math.min(maxTop, Math.round(rect.cy)));
-            menu.style.top = `${clampedY}px`;
-
-            // Keep inside viewport right edge after measuring real button width
-            requestAnimationFrame(() => {
-              const menuW = menu.offsetWidth;
-              if (menuW > 0 && rightEdge + menuW > vw - 8) {
-                menu.style.left = `${Math.max(8, vw - menuW - 8)}px`;
-              }
-            });
-          } else {
-            menu.classList.add('is-centered');
-            menu.style.left = '50%';
-            menu.style.top = '56%';
-          }
 
           for (const ab of selActs) {
             const btn = document.createElement('button');
@@ -3273,6 +3255,37 @@ export class MinimalVanguardApp {
           }
 
           this.hudLayer.appendChild(menu);
+
+          if (rect) {
+            const positionMenu = () => {
+              const containerW = this.hudLayer?.clientWidth || vw;
+              const containerH = this.hudLayer?.clientHeight || vh;
+              const menuW = Math.max(menu.offsetWidth, menu.scrollWidth);
+              const gap = 10;
+              const margin = 8;
+              const rightEdge = Math.round(rect.right + gap);
+
+              const minTop = mobilePortrait ? 120 : 84;
+              const maxTop = Math.max(minTop, containerH - (mobilePortrait ? 170 : 120));
+              const clampedY = Math.max(minTop, Math.min(maxTop, Math.round(rect.cy)));
+              menu.style.top = `${clampedY}px`;
+
+              if (menuW > 0 && rightEdge + menuW > containerW - margin) {
+                menu.classList.add('is-left');
+                const leftEdge = Math.round(rect.left - gap - menuW);
+                menu.style.left = `${Math.max(margin, leftEdge)}px`;
+              } else {
+                menu.classList.remove('is-left');
+                menu.style.left = `${rightEdge}px`;
+              }
+            };
+            positionMenu();
+            requestAnimationFrame(positionMenu);
+          } else {
+            menu.classList.add('is-centered');
+            menu.style.left = '50%';
+            menu.style.top = '56%';
+          }
         }
       }
 
@@ -3316,7 +3329,7 @@ export class MinimalVanguardApp {
       dock.appendChild(boostLabel);
 
       dock.appendChild(
-        this.makeBtn('End Battle', 'gold', () =>
+        this.makeBtn('End Turn', 'gold', () =>
           this.dispatch({ type: 'END_BATTLE', playerId: viewing })
         )
       );
@@ -3504,6 +3517,30 @@ export class MinimalVanguardApp {
     }
   }
 
+  private record2DPowerGains(events: GameEvent[]): void {
+    if (this.viewMode !== '2D') return;
+    const now = performance.now();
+    this.powerGainPopups2D = this.powerGainPopups2D.filter((p) => now - p.createdAt < 400);
+    for (const ev of events) {
+      if (ev.type === 'MODIFIER_ADDED' && ev.payload.stat === 'POWER') {
+        const amount = Number(ev.payload.value ?? 0);
+        const cardId = String(ev.payload.targetId ?? '');
+        if (cardId && amount > 0) {
+          this.powerGainPopups2D.push({ cardId, amount, createdAt: now });
+        }
+      } else if (ev.type === 'UNIT_BOOSTED') {
+        const attackerId = String(ev.payload.attackerId ?? '');
+        const boosterId = String(ev.payload.boosterId ?? '');
+        if (attackerId && boosterId && this.state.cards[boosterId]) {
+          const boostPwr = getEffectiveStats(this.state, CARD_REGISTRY, boosterId).power;
+          if (boostPwr > 0) {
+            this.powerGainPopups2D.push({ cardId: attackerId, amount: boostPwr, createdAt: now });
+          }
+        }
+      }
+    }
+  }
+
   private render2DCircle(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): HTMLElement {
     const el = document.createElement('div');
     const unitId = this.state.players[playerId].circles[circleId];
@@ -3574,7 +3611,19 @@ export class MinimalVanguardApp {
         card.faceUp && def.imageUrl
           ? `<img class="card-thumb" src="${def.imageUrl}" alt="${def.name}" />`
           : '';
+      const now = performance.now();
+      const activePopups = this.powerGainPopups2D.filter(
+        (p) => p.cardId === unitId && now - p.createdAt < 400
+      );
+      const popupsHtml = activePopups
+        .map(
+          (p) =>
+            `<div class="power-gain-popup"><img class="vg-inline-icon vg-sym-cyan" src="icons/symbols/power.png" alt="Power" /><span>+${Math.round(p.amount)}</span></div>`
+        )
+        .join('');
+
       el.innerHTML = `
+        ${popupsHtml}
         <div class="circle-label">
           <span>${circleId}</span>
           <span>G${stats.grade}</span>

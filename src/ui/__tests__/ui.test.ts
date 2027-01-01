@@ -270,7 +270,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       }
     }
 
-    findButton(root, 'End Battle')!.click();
+    findButton(root, 'End Turn')!.click();
     // Back to P1 Ride Phase on Turn 3
     expect(findButton(root, 'Skip Ride')).toBeTruthy();
   });

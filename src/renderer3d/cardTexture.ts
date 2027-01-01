@@ -3,6 +3,7 @@ import { CardDefinition } from '../engine/types.ts';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 const powerBadgeCache = new Map<string, THREE.CanvasTexture>();
+const powerGainCache = new Map<number, THREE.CanvasTexture>();
 const gradeBadgeCache = new Map<number, THREE.CanvasTexture>();
 const holoTextureCache = new Map<string, THREE.Texture>();
 const imageCache = new Map<string, HTMLImageElement>();
@@ -156,6 +157,7 @@ export const SKILL_ICON_URLS: Record<string, string> = {
 
 const CRIT_SYMBOL_URL = 'icons/symbols/critical.png';
 const SHIELD_SYMBOL_URL = 'icons/symbols/shield.png';
+const POWER_SYMBOL_URL = 'icons/symbols/power.png';
 
 function getTriggerStyle(trigger: string): { bg: string; fg: string; short: string } {
   // Official Cardfight!! Vanguard Trigger colors
@@ -987,6 +989,101 @@ export function getGradeBadgeTexture(
   };
 
   loadArtImage(url, paint);
+  paint();
+  return tex;
+}
+
+/**
+ * Floating "+5000" power gain popup texture with the official Power sword icon,
+ * rendered on a camera-facing THREE.Sprite that floats upward and fades out.
+ */
+export function getPowerGainTexture(
+  amount: number,
+  maxAnisotropy = 16
+): THREE.CanvasTexture {
+  const rounded = Math.round(amount);
+  const existing = powerGainCache.get(rounded);
+  if (existing) return existing;
+
+  const cw = 440;
+  const ch = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  powerGainCache.set(rounded, tex);
+
+  const paint = () => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cw, ch);
+
+    const text = `+${rounded}`;
+    const iconSize = 68;
+    const gap = 10;
+
+    ctx.save();
+    ctx.font = '700 72px "VeraHumana", sans-serif';
+    const textW = ctx.measureText(text).width;
+    const totalW = iconSize + gap + textW;
+    const startX = (cw - totalW) / 2;
+    const cy = ch / 2;
+
+    // 1. Official Power icon tinted vibrant cyan with crisp dark drop-shadow
+    const powerImg = imageCache.get(POWER_SYMBOL_URL);
+    if (powerImg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.shadowColor = 'rgba(2, 6, 23, 0.95)';
+      ctx.shadowBlur = 10;
+      ctx.filter =
+        'brightness(0.8) sepia(1) saturate(5) hue-rotate(165deg) brightness(1.22)';
+      ctx.drawImage(powerImg, startX, cy - iconSize / 2, iconSize, iconSize);
+      ctx.filter = 'none';
+      ctx.restore();
+    }
+
+    // 2. Bold italic "+VALUE" matching Vanguard ZERO power typography
+    ctx.save();
+    const textX = startX + iconSize + gap;
+    ctx.translate(textX, cy + 4);
+    ctx.transform(1, 0, -0.14, 1, 0, 0);
+    ctx.font = '700 72px "VeraHumana", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.95)';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#020617';
+    ctx.strokeText(text, 0, 0);
+
+    const grad = ctx.createLinearGradient(0, -34, 0, 34);
+    grad.addColorStop(0, '#e0f2fe');
+    grad.addColorStop(0.45, '#38bdf8');
+    grad.addColorStop(1, '#0ea5e9');
+    ctx.fillStyle = grad;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+
+    ctx.restore();
+    tex.needsUpdate = true;
+  };
+
+  loadArtImage(POWER_SYMBOL_URL, paint);
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts
+      .load('700 72px "VeraHumana"')
+      .then(paint)
+      .catch(() => {});
+  }
   paint();
   return tex;
 }
