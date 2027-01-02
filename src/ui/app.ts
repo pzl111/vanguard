@@ -5,13 +5,16 @@ import {
   getKageroStarterDeck,
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
-import { DeckBuilderOverlay, pickRandomPresetDeck } from './deckBuilder.ts';
+import {
+  DeckBuilderOverlay,
+  type MenuViewKind,
+  pickRandomPresetDeck,
+} from './deckBuilder.ts';
 import {
   type InputBroadcastPayload,
   type MatchStartPayload,
   OnlineRoomClient,
 } from '../net/multiplayer.ts';
-import { openOnlineRoomModal } from './onlineModal.ts';
 import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import {
   applyInput,
@@ -109,7 +112,7 @@ export class MinimalVanguardApp {
   private isApplyingRemoteInput = false;
   private pendingOnlineRedraws: Partial<Record<PlayerId, string[]>> = {};
   private rematchRequested = false;
-  private closeOnlineModal: (() => void) | null = null;
+  private lastMenuView: MenuViewKind = 'MAIN_MENU';
   private fixedSeed?: number;
   private botTimer: number | null = null;
   private revealTimer: number | null = null;
@@ -269,8 +272,13 @@ export class MinimalVanguardApp {
     }
     this.newGame(!options.skipDeckSetup);
     if (!options.skipDeckSetup) {
-      this.openDeckBuilder(false);
-      this.maybeAutoOpenInviteRoom();
+      const inviteRoom = this.getInviteRoomFromUrl();
+      if (inviteRoom) {
+        this.lastMenuView = 'MULTIPLAYER';
+        this.openDeckBuilder(false, 'MULTIPLAYER', inviteRoom);
+      } else {
+        this.openDeckBuilder(false, 'MAIN_MENU');
+      }
     }
     this.startAssetPreload();
     if (this.viewMode === '2D') {
@@ -278,7 +286,11 @@ export class MinimalVanguardApp {
     }
   }
 
-  private openDeckBuilder(allowCancel: boolean): void {
+  private openDeckBuilder(
+    allowCancel: boolean,
+    initialView: MenuViewKind = 'MAIN_MENU',
+    initialRoomCode?: string
+  ): void {
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
       this.botTimer = null;
@@ -292,10 +304,13 @@ export class MinimalVanguardApp {
       p1Random: this.p1Random,
       p2Random: this.p2Random,
       vsBot: this.vsBot,
+      initialView,
+      initialRoomCode,
       allowCancel,
       formatSkillHtml: (text: string) => this.formatSkillHtml(text),
       onStart: ({ p1Deck, p2Deck, p1Random, p2Random, vsBot }) => {
         this.disconnectOnlineRoom();
+        this.lastMenuView = 'LOBBY';
         this.p1Deck = p1Deck;
         this.p2Deck = p2Deck;
         this.p1Random = p1Random;
@@ -310,8 +325,11 @@ export class MinimalVanguardApp {
         }
         this.newGame(false);
       },
-      onOnline: () => {
-        this.openOnlineModal();
+      onOnlineMatchReady: ({ room, payload, localRole, p1Deck, p1Random }) => {
+        this.lastMenuView = 'MULTIPLAYER';
+        this.p1Deck = p1Deck;
+        this.p1Random = p1Random;
+        this.startOnlineMatch(room, payload, localRole);
       },
       onCancel: allowCancel
         ? () => {
@@ -358,6 +376,10 @@ export class MinimalVanguardApp {
   }
 
   private exitToMainMenu(): void {
+    const returnView: MenuViewKind =
+      this.isOnline() || this.lastMenuView === 'MULTIPLAYER'
+        ? 'MULTIPLAYER'
+        : 'LOBBY';
     this.disconnectOnlineRoom(true);
     this.mobileDrawerOpen = false;
     this.showViewTuner = false;
@@ -385,7 +407,7 @@ export class MinimalVanguardApp {
     clearGameplayTextureCaches();
     clearPlaymatTextureCache();
     pruneUnusedCardImages();
-    this.openDeckBuilder(false);
+    this.openDeckBuilder(false, returnView);
   }
 
   private startAssetPreload(): void {
@@ -535,37 +557,11 @@ export class MinimalVanguardApp {
     return this.onlineRoom !== null && this.onlineRole !== null;
   }
 
-  private maybeAutoOpenInviteRoom(): void {
-    if (typeof window === 'undefined') return;
+  private getInviteRoomFromUrl(): string | null {
+    if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    if (!roomParam) return;
-    this.openOnlineModal(roomParam);
-  }
-
-  private openOnlineModal(initialRoomCode?: string): void {
-    if (!this.deckBuilder) return;
-    this.closeOnlineModal?.();
-    const deckController = this.deckBuilder.createOnlineDeckController();
-    this.closeOnlineModal = openOnlineRoomModal({
-      deckController,
-      initialRoomCode,
-      onMatchReady: (room, payload, localRole) => {
-        this.closeOnlineModal = null;
-        if (this.deckBuilder) {
-          this.p1Deck = this.deckBuilder.getP1Deck();
-          this.p1Random = this.deckBuilder.isP1Random();
-        }
-        this.startOnlineMatch(room, payload, localRole);
-      },
-      onClose: () => {
-        this.closeOnlineModal = null;
-        if (this.deckBuilder) {
-          this.p1Deck = this.deckBuilder.getP1Deck();
-          this.p1Random = this.deckBuilder.isP1Random();
-        }
-      },
-    });
+    const roomParam = params.get('room')?.trim();
+    return roomParam || null;
   }
 
   private disconnectOnlineRoom(notifyLeave = false): void {

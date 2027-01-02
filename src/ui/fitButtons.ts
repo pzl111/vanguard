@@ -36,48 +36,47 @@ function isButtonOverflowing(btn: HTMLButtonElement): boolean {
   return false;
 }
 
-function fitButtonGroup(buttons: HTMLButtonElement[], minUniformSize = 10.5): void {
-  const visible = buttons.filter((b) => b.clientWidth > 0);
-  if (visible.length === 0) return;
+function fitSingleButton(b: HTMLButtonElement, minSize = 10.5): void {
+  if (b.clientWidth <= 0) return;
 
   // Reset prior inline adjustments so we always start from the CSS base size
-  for (const b of visible) {
-    b.classList.remove('is-wrapped');
-    b.style.fontSize = '';
-    b.style.letterSpacing = '';
-    b.style.paddingLeft = '';
-    b.style.paddingRight = '';
-  }
+  b.classList.remove('is-wrapped');
+  b.style.fontSize = '';
+  b.style.letterSpacing = '';
+  b.style.paddingLeft = '';
+  b.style.paddingRight = '';
 
-  const baseSize = parseFloat(getComputedStyle(visible[0]).fontSize) || 15;
+  const baseSize = parseFloat(getComputedStyle(b).fontSize) || 15;
   let size = baseSize;
 
-  // Step down uniformly across sibling buttons only while at least one overflows
-  while (size > minUniformSize && visible.some((b) => isButtonOverflowing(b))) {
-    size = Math.max(minUniformSize, size - 0.5);
-    for (const b of visible) {
-      b.style.fontSize = `${size}px`;
-      if (size <= 12.5) {
-        b.style.letterSpacing = '0.015em';
-        b.style.paddingLeft = '6px';
-        b.style.paddingRight = '6px';
-      } else if (size <= 14.5) {
-        b.style.letterSpacing = '0.03em';
-        b.style.paddingLeft = '8px';
-        b.style.paddingRight = '8px';
-      }
-    }
-  }
-
-  // Fallback: if an unusually long label still overflows at minUniformSize, wrap cleanly to 2 lines
-  for (const b of visible) {
-    if (isButtonOverflowing(b)) {
-      b.classList.add('is-wrapped');
-      b.style.fontSize = `${minUniformSize}px`;
+  // Step down only this button while it overflows; sibling buttons stay at their base size
+  while (size > minSize && isButtonOverflowing(b)) {
+    size = Math.max(minSize, size - 0.5);
+    b.style.fontSize = `${size}px`;
+    if (size <= 12.5) {
       b.style.letterSpacing = '0.015em';
       b.style.paddingLeft = '6px';
       b.style.paddingRight = '6px';
+    } else if (size <= 14.5) {
+      b.style.letterSpacing = '0.03em';
+      b.style.paddingLeft = '8px';
+      b.style.paddingRight = '8px';
     }
+  }
+
+  // Fallback: if an unusually long label still overflows at minSize, wrap cleanly to 2 lines
+  if (isButtonOverflowing(b)) {
+    b.classList.add('is-wrapped');
+    b.style.fontSize = `${minSize}px`;
+    b.style.letterSpacing = '0.015em';
+    b.style.paddingLeft = '6px';
+    b.style.paddingRight = '6px';
+  }
+}
+
+function fitButtonGroup(buttons: HTMLButtonElement[], minSize = 10.5): void {
+  for (const b of buttons) {
+    fitSingleButton(b, minSize);
   }
 }
 

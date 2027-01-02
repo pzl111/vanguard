@@ -238,7 +238,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     el.remove();
   });
 
-  it('adds a Random button above Select Preset and shows the Vanguard card back when active', () => {
+  it('orders Select Preset, Edit Deck, and Random top-to-bottom and shows the Vanguard card back when Random is active', () => {
     const onStart = vi.fn();
     const overlay = new DeckBuilderOverlay({
       p1Deck: getRoyalPaladinStarterDeck(),
@@ -251,10 +251,10 @@ describe('Real Player UI Click-Through & Card Assets', () => {
 
     const p2Card = el.querySelector<HTMLElement>('[data-player-card="P2"]')!;
     const p2Buttons = [...p2Card.querySelectorAll<HTMLButtonElement>('.db-lobby-player-actions button')];
-    expect(p2Buttons.map((b) => b.textContent)).toEqual(['Random', 'Select Preset', 'Edit Deck']);
+    expect(p2Buttons.map((b) => b.textContent)).toEqual(['Select Preset', 'Edit Deck', 'Random']);
 
     // Click Random for P2
-    p2Buttons[0].click();
+    p2Buttons[2].click();
 
     const updatedP2Card = el.querySelector<HTMLElement>('[data-player-card="P2"]')!;
     const coverImg = updatedP2Card.querySelector<HTMLImageElement>('.db-lobby-cover')!;
@@ -299,6 +299,9 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       seed: 42,
       skipDeckSetup: false,
     });
+
+    // Navigate from Main Menu -> Single Player lobby
+    findButton(root, 'Single Player')!.click();
 
     // Enemy (P2) defaults to Random Deck in the pre-game lobby
     const p2Card = root.querySelector<HTMLElement>('[data-player-card="P2"]')!;
@@ -673,7 +676,11 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       seed: 42,
     }) as any;
 
-    // Minimal pre-game lobby is shown initially (no full card catalog yet!)
+    // Main Menu is shown initially -> enter Single Player lobby
+    expect(root.querySelector('.deck-builder-overlay.is-main-menu')).toBeTruthy();
+    findButton(root, 'Single Player')!.click();
+
+    // Minimal pre-game lobby is shown (no full card catalog yet!)
     expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
     expect(root.querySelector('.db-catalog-grid')).toBeNull();
     const startBtn = () => findButton(root, 'Start Game')!;

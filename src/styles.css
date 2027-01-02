@@ -11021,3 +11021,97 @@ body {
 .online-wait-dots i:nth-child(3) {
   animation-delay: 0.36s;
 }
+
+/* ============================================================================
+   Main Menu & Full-Page Multiplayer Lobby
+   ============================================================================ */
+.db-main-menu-card {
+  position: relative;
+  justify-content: center;
+}
+
+.db-main-menu-topbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 2px;
+  pointer-events: none;
+}
+
+.db-main-menu-topbar .db-lobby-settings-btn {
+  pointer-events: auto;
+  position: static;
+  transform: none;
+}
+
+.db-main-menu-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: clamp(32px, 8dvh, 72px) 12px clamp(32px, 10dvh, 80px);
+}
+
+.db-main-menu-logo {
+  width: min(360px, 84%);
+  height: auto;
+  object-fit: contain;
+  margin-bottom: clamp(18px, 4dvh, 36px);
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.65));
+}
+
+.db-main-menu-btn {
+  width: min(320px, 86%);
+  min-height: 54px !important;
+  font-size: 18px !important;
+  letter-spacing: 0.1em;
+}
+
+.db-lobby-footer-even {
+  display: grid !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(8px, 2.2vw, 14px);
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 2px;
+}
+
+.db-lobby-footer-even .db-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.db-mp-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.db-mp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 8px 4px;
+}
+
+.db-mp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

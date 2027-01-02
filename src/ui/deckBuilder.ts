@@ -8,6 +8,13 @@ import {
 } from '../cards/starterDecks.ts';
 import { CardDefinition, PlayerId } from '../engine/types.ts';
 import {
+  isSupabaseConfigured,
+  isValidRoomCode,
+  normalizeRoomCode,
+  type MatchStartPayload,
+  OnlineRoomClient,
+} from '../net/multiplayer.ts';
+import {
   createCardFaceCanvas,
   getHandCardCanvas,
   TRIGGER_ICON_URLS,
@@ -16,16 +23,32 @@ import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
 
-export interface OnlineDeckController {
-  renderDeckCard: (opts: {
-    disabled?: boolean;
-    onChanged: () => void;
-    onNavigateOut: () => void;
-    onNavigateBack: () => void;
-  }) => HTMLElement;
-  isValid: () => boolean;
-  resolveDeckForMatch: () => DeckConfig;
+const PLAYER_NAME_STORAGE_KEY = 'vg_online_player_name';
+
+function getSavedPlayerName(): string {
+  try {
+    return window.localStorage.getItem(PLAYER_NAME_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
 }
+
+function savePlayerName(name: string): void {
+  try {
+    window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name.trim());
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getInviteLinkForRoom(code: string): string {
+  if (typeof window === 'undefined') return code;
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', code);
+  return url.toString();
+}
+
+export type MenuViewKind = 'MAIN_MENU' | 'LOBBY' | 'MULTIPLAYER';
 
 export interface DeckBuilderOptions {
   p1Deck: DeckConfig;
@@ -33,6 +56,8 @@ export interface DeckBuilderOptions {
   p1Random?: boolean;
   p2Random?: boolean;
   vsBot: boolean;
+  initialView?: MenuViewKind;
+  initialRoomCode?: string;
   allowCancel?: boolean;
   formatSkillHtml?: (text: string) => string;
   onStart: (result: {
@@ -42,7 +67,13 @@ export interface DeckBuilderOptions {
     p2Random: boolean;
     vsBot: boolean;
   }) => void;
-  onOnline?: () => void;
+  onOnlineMatchReady?: (result: {
+    room: OnlineRoomClient;
+    payload: MatchStartPayload;
+    localRole: PlayerId;
+    p1Deck: DeckConfig;
+    p1Random: boolean;
+  }) => void;
   onCancel?: () => void;
 }
 
@@ -72,9 +103,11 @@ type ClanFilter =
 type GradeFilter = 'ALL' | '0' | '1' | '2' | '3' | 'TRIGGER';
 type MobileTab = 'CATALOG' | 'DECK';
 type ViewState =
+  | { kind: 'MAIN_MENU' }
   | { kind: 'LOBBY' }
-  | { kind: 'PRESETS'; playerId: PlayerId; selectedClan?: string }
-  | { kind: 'EDITOR'; playerId: PlayerId };
+  | { kind: 'MULTIPLAYER' }
+  | { kind: 'PRESETS'; playerId: PlayerId; selectedClan?: string; returnTo: 'LOBBY' | 'MULTIPLAYER' }
+  | { kind: 'EDITOR'; playerId: PlayerId; returnTo: 'LOBBY' | 'MULTIPLAYER' };
 
 export const CLAN_ICON_URLS: Record<string, string> = {
   'Royal Paladin': 'icons/clans/Icon_RoyalPaladin.webp',
@@ -226,7 +259,13 @@ export class DeckBuilderOverlay {
   private randomPlayers: Record<PlayerId, boolean> = { P1: false, P2: false };
   private vsBot: boolean;
   private view: ViewState = { kind: 'LOBBY' };
-  private pendingReturnToLobby: (() => void) | null = null;
+  private mpRoom: OnlineRoomClient | null = null;
+  private mpHandoffComplete = false;
+  private mpMode: 'CHOOSING' | 'WAITING_HOST' | 'JOINING' = 'CHOOSING';
+  private mpStatusMessage = '';
+  private mpStatusTone: 'neutral' | 'ok' | 'err' = 'neutral';
+  private mpRoomCode = '';
+  private mpPlayerName = 'Fighter';
   private mobileTab: MobileTab = 'CATALOG';
   private clanFilter: ClanFilter = 'ALL';
   private gradeFilter: GradeFilter = 'ALL';
@@ -272,6 +311,14 @@ export class DeckBuilderOverlay {
       P2: Boolean(options.p2Random),
     };
     this.vsBot = options.vsBot;
+    const defaultView: MenuViewKind = options.onOnlineMatchReady ? 'MAIN_MENU' : 'LOBBY';
+    this.view = { kind: options.initialView ?? defaultView };
+    this.mpRoomCode = normalizeRoomCode(options.initialRoomCode ?? '');
+    this.mpPlayerName = getSavedPlayerName() || 'Fighter';
+    if (!isSupabaseConfigured()) {
+      this.mpStatusMessage = 'Online multiplayer is not configured.';
+      this.mpStatusTone = 'err';
+    }
     this.el = document.createElement('div');
     this.el.className = 'deck-builder-overlay';
     this.el.addEventListener('click', (ev) => {
@@ -446,6 +493,10 @@ export class DeckBuilderOverlay {
   }
 
   public dispose(): void {
+    if (this.mpRoom && !this.mpHandoffComplete) {
+      void this.mpRoom.disconnect();
+      this.mpRoom = null;
+    }
     this.catalogObserver?.disconnect();
     this.catalogObserver = null;
     this.hideHoldInspector();
@@ -564,66 +615,103 @@ export class DeckBuilderOverlay {
     return this.randomPlayers.P1;
   }
 
-  public createOnlineDeckController(): OnlineDeckController {
-    return {
-      renderDeckCard: ({ disabled, onChanged, onNavigateOut, onNavigateBack }) => {
-        const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
-        const p1Valid = this.randomPlayers.P1 || p1Val.valid;
-        return this.createLobbyPlayerBox(
-          'P1',
-          'Your Deck',
-          p1Valid,
-          this.randomPlayers.P1 ? [] : p1Val.errors,
-          {
-            disabled,
-            onRandom: () => {
-              this.randomPlayers.P1 = !this.randomPlayers.P1;
-              this.render();
-              onChanged();
-            },
-            onSelectPreset: () => {
-              onNavigateOut();
-              this.pendingReturnToLobby = onNavigateBack;
-              this.view = { kind: 'PRESETS', playerId: 'P1' };
-              this.render();
-            },
-            onEditDeck: () => {
-              onNavigateOut();
-              this.pendingReturnToLobby = onNavigateBack;
-              this.randomPlayers.P1 = false;
-              this.view = { kind: 'EDITOR', playerId: 'P1' };
-              this.mobileTab = 'CATALOG';
-              this.render();
-            },
-          }
-        );
-      },
-      isValid: () =>
-        this.randomPlayers.P1 ||
-        validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY).valid,
-      resolveDeckForMatch: () => this.resolveDeckForStart('P1'),
-    };
+  private disconnectWaitingMpRoom(): void {
+    if (this.mpRoom && !this.mpHandoffComplete) {
+      void this.mpRoom.disconnect();
+      this.mpRoom = null;
+    }
+    this.mpMode = 'CHOOSING';
+    this.mpStatusMessage = isSupabaseConfigured()
+      ? ''
+      : 'Online multiplayer is not configured.';
+    this.mpStatusTone = isSupabaseConfigured() ? 'neutral' : 'err';
   }
 
   private render(): void {
     this.catalogObserver?.disconnect();
     this.catalogObserver = null;
-    if (this.view.kind === 'LOBBY') {
+    if (this.view.kind === 'MAIN_MENU') {
+      this.renderMainMenu();
+    } else if (this.view.kind === 'LOBBY') {
       this.renderLobby();
-      if (this.pendingReturnToLobby) {
-        const cb = this.pendingReturnToLobby;
-        this.pendingReturnToLobby = null;
-        cb();
-      }
+    } else if (this.view.kind === 'MULTIPLAYER') {
+      this.renderMultiplayer();
     } else if (this.view.kind === 'PRESETS') {
-      this.renderPresetPicker(this.view.playerId, this.view.selectedClan);
+      this.renderPresetPicker(this.view.playerId, this.view.selectedClan, this.view.returnTo);
     } else {
-      this.renderEditor(this.view.playerId);
+      this.renderEditor(this.view.playerId, this.view.returnTo);
     }
     fitButtonsIn(this.el);
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => fitButtonsIn(this.el));
     }
+  }
+
+  private createLobbyHeader(): HTMLElement {
+    const head = document.createElement('div');
+    head.className = 'db-lobby-head';
+    head.innerHTML = `
+      <img class="db-lobby-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
+    `;
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'db-lobby-settings-btn';
+    settingsBtn.setAttribute('aria-label', 'Settings');
+    settingsBtn.title = 'Settings';
+    settingsBtn.textContent = '⚙';
+    settingsBtn.onclick = () => openAudioSettingsModal();
+    head.appendChild(settingsBtn);
+    return head;
+  }
+
+  private renderMainMenu(): void {
+    this.el.className = 'deck-builder-overlay is-lobby is-main-menu';
+    this.el.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'db-lobby-card db-main-menu-card';
+
+    const topBar = document.createElement('div');
+    topBar.className = 'db-main-menu-topbar';
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'db-lobby-settings-btn';
+    settingsBtn.setAttribute('aria-label', 'Settings');
+    settingsBtn.title = 'Settings';
+    settingsBtn.textContent = '⚙';
+    settingsBtn.onclick = () => openAudioSettingsModal();
+    topBar.appendChild(settingsBtn);
+    card.appendChild(topBar);
+
+    const center = document.createElement('div');
+    center.className = 'db-main-menu-center';
+
+    const logo = document.createElement('img');
+    logo.className = 'db-main-menu-logo';
+    logo.src = './icons/vg_logo.png';
+    logo.alt = 'Cardfight!! Vanguard';
+
+    const spBtn = document.createElement('button');
+    spBtn.type = 'button';
+    spBtn.className = 'db-btn secondary db-main-menu-btn';
+    spBtn.textContent = 'Single Player';
+    spBtn.onclick = () => {
+      this.view = { kind: 'LOBBY' };
+      this.render();
+    };
+
+    const mpBtn = document.createElement('button');
+    mpBtn.type = 'button';
+    mpBtn.className = 'db-btn secondary db-main-menu-btn';
+    mpBtn.textContent = 'Multiplayer';
+    mpBtn.onclick = () => {
+      this.view = { kind: 'MULTIPLAYER' };
+      this.render();
+    };
+
+    center.append(logo, spBtn, mpBtn);
+    card.appendChild(center);
+    this.el.appendChild(card);
   }
 
   private createLobbyPlayerBox(
@@ -714,7 +802,7 @@ export class DeckBuilderOverlay {
       if (overrides?.onSelectPreset) {
         overrides.onSelectPreset();
       } else {
-        this.view = { kind: 'PRESETS', playerId: pid };
+        this.view = { kind: 'PRESETS', playerId: pid, returnTo: 'LOBBY' };
         this.render();
       }
     };
@@ -730,7 +818,7 @@ export class DeckBuilderOverlay {
         overrides.onEditDeck();
       } else {
         this.randomPlayers[pid] = false;
-        this.view = { kind: 'EDITOR', playerId: pid };
+        this.view = { kind: 'EDITOR', playerId: pid, returnTo: 'LOBBY' };
         this.mobileTab = 'CATALOG';
         this.render();
       }
@@ -751,6 +839,292 @@ export class DeckBuilderOverlay {
     return box;
   }
 
+  private makeMpRoomClient(): OnlineRoomClient {
+    return new OnlineRoomClient({
+      onStatusChange: (msg) => {
+        this.mpStatusMessage = msg;
+        this.mpStatusTone = 'neutral';
+        if (this.view.kind === 'MULTIPLAYER') this.render();
+      },
+      onError: (msg) => {
+        this.mpStatusMessage = msg;
+        this.mpStatusTone = 'err';
+        this.mpMode = 'CHOOSING';
+        if (this.view.kind === 'MULTIPLAYER') this.render();
+      },
+      onMatchStart: (payload, localRole) => {
+        this.mpHandoffComplete = true;
+        const room = this.mpRoom!;
+        this.options.onOnlineMatchReady?.({
+          room,
+          payload,
+          localRole,
+          p1Deck: this.getP1Deck(),
+          p1Random: this.randomPlayers.P1,
+        });
+      },
+      onRemoteInput: () => {
+        // Handled after handoff to MinimalVanguardApp
+      },
+      onSyncRequested: () => {
+        // Handled after handoff to MinimalVanguardApp
+      },
+      onSyncState: () => {
+        // Handled after handoff to MinimalVanguardApp
+      },
+    });
+  }
+
+  private renderMultiplayer(): void {
+    const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
+    const p1Valid = this.randomPlayers.P1 || p1Val.valid;
+    const configured = isSupabaseConfigured();
+
+    this.el.className = 'deck-builder-overlay is-lobby is-multiplayer';
+    this.el.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'db-lobby-card db-mp-card';
+    card.appendChild(this.createLobbyHeader());
+
+    const body = document.createElement('div');
+    body.className = 'db-mp-body';
+
+    const deckWrap = document.createElement('div');
+    deckWrap.className = 'online-deck-card-wrap db-mp-deck-wrap';
+    deckWrap.appendChild(
+      this.createLobbyPlayerBox(
+        'P1',
+        'Your Deck',
+        p1Valid,
+        this.randomPlayers.P1 ? [] : p1Val.errors,
+        {
+          disabled: this.mpMode !== 'CHOOSING',
+          onRandom: () => {
+            this.randomPlayers.P1 = !this.randomPlayers.P1;
+            this.render();
+          },
+          onSelectPreset: () => {
+            this.view = { kind: 'PRESETS', playerId: 'P1', returnTo: 'MULTIPLAYER' };
+            this.render();
+          },
+          onEditDeck: () => {
+            this.randomPlayers.P1 = false;
+            this.view = { kind: 'EDITOR', playerId: 'P1', returnTo: 'MULTIPLAYER' };
+            this.mobileTab = 'CATALOG';
+            this.render();
+          },
+        }
+      )
+    );
+    body.appendChild(deckWrap);
+
+    const panel = document.createElement('div');
+    panel.className = 'db-mp-panel';
+
+    if (this.mpMode === 'WAITING_HOST') {
+      const waitBox = document.createElement('div');
+      waitBox.className = 'online-wait-box';
+      waitBox.innerHTML = `
+        <div class="online-wait-label">SHARE THIS ROOM CODE</div>
+        <div class="online-room-code">${this.mpRoomCode}</div>
+      `;
+
+      const copyRow = document.createElement('div');
+      copyRow.className = 'online-copy-row';
+
+      const copyCodeBtn = document.createElement('button');
+      copyCodeBtn.type = 'button';
+      copyCodeBtn.className = 'db-btn accent-outline';
+      copyCodeBtn.textContent = 'Copy Code';
+      copyCodeBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(this.mpRoomCode);
+          this.mpStatusMessage = `Copied room code ${this.mpRoomCode}!`;
+          this.mpStatusTone = 'ok';
+          this.render();
+        } catch {
+          this.mpStatusMessage = `Room code: ${this.mpRoomCode}`;
+          this.mpStatusTone = 'neutral';
+          this.render();
+        }
+      };
+
+      const copyLinkBtn = document.createElement('button');
+      copyLinkBtn.type = 'button';
+      copyLinkBtn.className = 'db-btn primary';
+      copyLinkBtn.textContent = 'Copy Invite Link';
+      copyLinkBtn.onclick = async () => {
+        const link = getInviteLinkForRoom(this.mpRoomCode);
+        try {
+          await navigator.clipboard.writeText(link);
+          this.mpStatusMessage = 'Invite link copied to clipboard!';
+          this.mpStatusTone = 'ok';
+          this.render();
+        } catch {
+          this.mpStatusMessage = link;
+          this.mpStatusTone = 'neutral';
+          this.render();
+        }
+      };
+
+      copyRow.append(copyCodeBtn, copyLinkBtn);
+      waitBox.appendChild(copyRow);
+      panel.appendChild(waitBox);
+
+      if (this.mpStatusMessage) {
+        const statusEl = document.createElement('div');
+        statusEl.className = `online-status is-${this.mpStatusTone}`;
+        statusEl.textContent = this.mpStatusMessage;
+        panel.appendChild(statusEl);
+      }
+
+      const cancelWaitBtn = document.createElement('button');
+      cancelWaitBtn.type = 'button';
+      cancelWaitBtn.className = 'db-btn secondary online-full-btn';
+      cancelWaitBtn.textContent = 'Cancel Room';
+      cancelWaitBtn.onclick = () => {
+        this.disconnectWaitingMpRoom();
+        this.render();
+      };
+      panel.appendChild(cancelWaitBtn);
+    } else {
+      const nameGroup = document.createElement('label');
+      nameGroup.className = 'online-field';
+      nameGroup.innerHTML = `<span>Display Name</span>`;
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 18;
+      nameInput.placeholder = 'Your Fighter Name';
+      nameInput.value = this.mpPlayerName;
+      nameInput.disabled = this.mpMode === 'JOINING';
+      nameInput.oninput = () => {
+        this.mpPlayerName = nameInput.value;
+      };
+      nameGroup.appendChild(nameInput);
+      panel.appendChild(nameGroup);
+
+      const createBtn = document.createElement('button');
+      createBtn.type = 'button';
+      createBtn.className = 'db-btn primary online-full-btn';
+      createBtn.textContent = 'Create Room';
+      createBtn.disabled = !configured || !p1Valid || this.mpMode === 'JOINING';
+      createBtn.onclick = async () => {
+        if (!p1Valid) return;
+        const resolvedDeck = this.resolveDeckForStart('P1');
+        const trimmedName = this.mpPlayerName.trim() || 'Player 1';
+        this.mpPlayerName = trimmedName;
+        savePlayerName(trimmedName);
+        this.mpMode = 'JOINING';
+        this.mpHandoffComplete = false;
+        this.mpStatusMessage = 'Creating room...';
+        this.mpStatusTone = 'neutral';
+        this.render();
+        try {
+          this.mpRoom = this.makeMpRoomClient();
+          const code = await this.mpRoom.createRoom(trimmedName, resolvedDeck);
+          this.mpRoomCode = code;
+          this.mpMode = 'WAITING_HOST';
+          this.mpStatusMessage = `Waiting for opponent to join room ${code}...`;
+          this.mpStatusTone = 'neutral';
+          this.render();
+        } catch (err) {
+          this.mpStatusMessage = err instanceof Error ? err.message : String(err);
+          this.mpStatusTone = 'err';
+          this.mpMode = 'CHOOSING';
+          this.render();
+        }
+      };
+      panel.appendChild(createBtn);
+
+      const divider = document.createElement('div');
+      divider.className = 'online-divider';
+      divider.innerHTML = '<span>OR JOIN EXISTING ROOM</span>';
+      panel.appendChild(divider);
+
+      const joinRow = document.createElement('div');
+      joinRow.className = 'online-join-row';
+
+      const codeInput = document.createElement('input');
+      codeInput.type = 'text';
+      codeInput.maxLength = 8;
+      codeInput.placeholder = 'ROOM CODE';
+      codeInput.value = this.mpRoomCode;
+      codeInput.className = 'online-code-input';
+      codeInput.disabled = !configured || this.mpMode === 'JOINING';
+      codeInput.oninput = () => {
+        this.mpRoomCode = normalizeRoomCode(codeInput.value);
+        codeInput.value = this.mpRoomCode;
+      };
+
+      const joinBtn = document.createElement('button');
+      joinBtn.type = 'button';
+      joinBtn.className = 'db-btn accent-outline';
+      joinBtn.textContent = this.mpMode === 'JOINING' ? 'Joining...' : 'Join Room';
+      joinBtn.disabled = !configured || !p1Valid || this.mpMode === 'JOINING';
+      joinBtn.onclick = async () => {
+        if (!p1Valid) return;
+        const code = normalizeRoomCode(codeInput.value);
+        if (!isValidRoomCode(code)) {
+          this.mpStatusMessage = 'Enter a valid 5-character room code.';
+          this.mpStatusTone = 'err';
+          this.render();
+          return;
+        }
+        const resolvedDeck = this.resolveDeckForStart('P1');
+        const trimmedName = this.mpPlayerName.trim() || 'Player 2';
+        this.mpPlayerName = trimmedName;
+        savePlayerName(trimmedName);
+        this.mpRoomCode = code;
+        this.mpMode = 'JOINING';
+        this.mpHandoffComplete = false;
+        this.mpStatusMessage = `Joining room ${code}...`;
+        this.mpStatusTone = 'neutral';
+        this.render();
+        try {
+          this.mpRoom = this.makeMpRoomClient();
+          await this.mpRoom.joinRoom(code, trimmedName, resolvedDeck);
+          this.mpStatusMessage = `Joined room ${code}! Waiting for host...`;
+          this.mpStatusTone = 'ok';
+          this.render();
+        } catch (err) {
+          this.mpStatusMessage = err instanceof Error ? err.message : String(err);
+          this.mpStatusTone = 'err';
+          this.mpMode = 'CHOOSING';
+          this.render();
+        }
+      };
+
+      joinRow.append(codeInput, joinBtn);
+      panel.appendChild(joinRow);
+
+      if (this.mpStatusMessage) {
+        const statusEl = document.createElement('div');
+        statusEl.className = `online-status is-${this.mpStatusTone}`;
+        statusEl.textContent = this.mpStatusMessage;
+        panel.appendChild(statusEl);
+      }
+    }
+
+    body.appendChild(panel);
+    card.appendChild(body);
+
+    const footer = document.createElement('div');
+    footer.className = 'db-lobby-footer';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'db-btn secondary';
+    backBtn.textContent = '← Back';
+    backBtn.onclick = () => {
+      this.disconnectWaitingMpRoom();
+      this.view = { kind: 'MAIN_MENU' };
+      this.render();
+    };
+    footer.appendChild(backBtn);
+    card.appendChild(footer);
+    this.el.appendChild(card);
+  }
+
   /** Modern full-screen Match Setup screen showcasing each deck's main ace card */
   private renderLobby(): void {
     const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
@@ -764,21 +1138,7 @@ export class DeckBuilderOverlay {
 
     const card = document.createElement('div');
     card.className = 'db-lobby-card';
-
-    const head = document.createElement('div');
-    head.className = 'db-lobby-head';
-    head.innerHTML = `
-      <img class="db-lobby-logo" src="./icons/vg_logo.png" alt="Cardfight!! Vanguard" />
-    `;
-    const settingsBtn = document.createElement('button');
-    settingsBtn.type = 'button';
-    settingsBtn.className = 'db-lobby-settings-btn';
-    settingsBtn.setAttribute('aria-label', 'Settings');
-    settingsBtn.title = 'Settings';
-    settingsBtn.textContent = '⚙';
-    settingsBtn.onclick = () => openAudioSettingsModal();
-    head.appendChild(settingsBtn);
-    card.appendChild(head);
+    card.appendChild(this.createLobbyHeader());
 
     const playersRow = document.createElement('div');
     playersRow.className = 'db-lobby-players';
@@ -805,7 +1165,19 @@ export class DeckBuilderOverlay {
     card.appendChild(playersRow);
 
     const footer = document.createElement('div');
-    footer.className = 'db-lobby-footer';
+    footer.className = 'db-lobby-footer db-lobby-footer-even';
+
+    if (this.options.onOnlineMatchReady) {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'db-btn secondary';
+      backBtn.textContent = '← Back';
+      backBtn.onclick = () => {
+        this.view = { kind: 'MAIN_MENU' };
+        this.render();
+      };
+      footer.appendChild(backBtn);
+    }
 
     const modeBtn = document.createElement('button');
     modeBtn.type = 'button';
@@ -817,27 +1189,13 @@ export class DeckBuilderOverlay {
     };
     footer.appendChild(modeBtn);
 
-    if (this.options.onOnline) {
-      const onlineBtn = document.createElement('button');
-      onlineBtn.type = 'button';
-      onlineBtn.className = 'db-btn accent-outline';
-      onlineBtn.textContent = '🌐 Online Duel';
-      onlineBtn.onclick = () => {
-        this.options.onOnline?.();
-      };
-      footer.appendChild(onlineBtn);
-    }
-
-    const rightBtns = document.createElement('div');
-    rightBtns.className = 'db-lobby-right-btns';
-
     if (this.options.allowCancel && this.options.onCancel) {
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'db-btn secondary';
       cancelBtn.textContent = 'Back';
       cancelBtn.onclick = () => this.options.onCancel?.();
-      rightBtns.appendChild(cancelBtn);
+      footer.appendChild(cancelBtn);
     }
 
     const startBtn = document.createElement('button');
@@ -855,18 +1213,27 @@ export class DeckBuilderOverlay {
         vsBot: this.vsBot,
       });
     };
-    rightBtns.appendChild(startBtn);
+    footer.appendChild(startBtn);
 
-    footer.appendChild(rightBtns);
     card.appendChild(footer);
     this.el.appendChild(card);
   }
 
   /** Clan-first Preset Picker: Select Clan (image + name) on top, Presets for that clan below */
-  private renderPresetPicker(pid: PlayerId, selectedClan?: string): void {
+  private renderPresetPicker(
+    pid: PlayerId,
+    selectedClan?: string,
+    returnTo: 'LOBBY' | 'MULTIPLAYER' = 'LOBBY'
+  ): void {
     const currentPreset = matchPreset(this.getDeck(pid));
     const playerLabel =
-      pid === 'P1' ? 'Player 1 (Aichi)' : this.vsBot ? 'Player 2 (Kai • AI)' : 'Player 2';
+      returnTo === 'MULTIPLAYER'
+        ? 'Your Deck'
+        : pid === 'P1'
+          ? 'Player 1 (Aichi)'
+          : this.vsBot
+            ? 'Player 2 (Kai • AI)'
+            : 'Player 2';
 
     const playableClans: string[] = [];
     for (const preset of DECK_PRESETS) {
@@ -901,7 +1268,7 @@ export class DeckBuilderOverlay {
     backBtn.className = 'db-btn small';
     backBtn.textContent = '← Back';
     backBtn.onclick = () => {
-      this.view = { kind: 'LOBBY' };
+      this.view = { kind: returnTo };
       this.render();
     };
 
@@ -1024,7 +1391,7 @@ export class DeckBuilderOverlay {
       if (!isLocked) {
         clanBtn.onclick = () => {
           if (dragMoved || clan === activeClan) return;
-          this.view = { kind: 'PRESETS', playerId: pid, selectedClan: clan };
+          this.view = { kind: 'PRESETS', playerId: pid, selectedClan: clan, returnTo };
           this.render();
         };
       }
@@ -1073,7 +1440,7 @@ export class DeckBuilderOverlay {
       selectBtn.onclick = () => {
         this.randomPlayers[pid] = false;
         this.setDeck(pid, cloneDeck(preset.getDeck()));
-        this.view = { kind: 'LOBBY' };
+        this.view = { kind: returnTo };
         this.render();
       };
 
@@ -1090,7 +1457,7 @@ export class DeckBuilderOverlay {
   }
 
   /** Clean, mobile-first Deck Editor */
-  private renderEditor(pid: PlayerId): void {
+  private renderEditor(pid: PlayerId, returnTo: 'LOBBY' | 'MULTIPLAYER' = 'LOBBY'): void {
     const currentDeck = this.getDeck(pid);
     const currentVal = validateDeck(currentDeck.starter, currentDeck.deck, CARD_REGISTRY);
     const stats = getDeckStats(currentDeck);
@@ -1117,7 +1484,7 @@ export class DeckBuilderOverlay {
     backBtn.className = 'db-btn small db-editor-done-btn';
     backBtn.textContent = '← Done';
     backBtn.onclick = () => {
-      this.view = { kind: 'LOBBY' };
+      this.view = { kind: returnTo };
       this.render();
     };
 
