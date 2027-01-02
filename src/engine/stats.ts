@@ -384,6 +384,16 @@ export function checkCondition(
       return state.activePlayer === card.ownerId;
     case 'IS_OPPONENT_TURN':
       return state.activePlayer !== card.ownerId;
+    case 'BATTLE_COUNT_EXACT':
+      return state.battlesThisTurn === condition.count;
+    case 'BATTLE_COUNT_AT_LEAST':
+      return state.battlesThisTurn >= condition.count;
+    case 'DAMAGE_AT_LEAST_OPPONENT':
+      return owner.damage.length >= state.players[opponentOf(card.ownerId)].damage.length;
+    case 'DAMAGE_CONTAINS_NAME':
+      return owner.damage.some(
+        (id) => state.cards[id] && getCardDef(registry, state.cards[id]).name === condition.cardName
+      );
   }
 }
 
@@ -418,6 +428,7 @@ export interface ComputedStats {
   cannotInterceptOpponent: boolean;
   cannotGuardGrade0: boolean;
   cannotNormalCallGuard: boolean;
+  cannotCallG1OrHigherGuard: boolean;
   doesNotDealDamage: boolean;
   cannotStandNextStandPhase: boolean;
   canAttackBackRow: boolean;
@@ -448,6 +459,7 @@ export function getEffectiveStats(
   let cannotInterceptOpponent = false;
   let cannotGuardGrade0 = false;
   let cannotNormalCallGuard = false;
+  let cannotCallG1OrHigherGuard = false;
   let doesNotDealDamage = false;
   let cannotStandNextStandPhase = false;
   let canAttackBackRow = false;
@@ -604,6 +616,12 @@ export function getEffectiveStats(
   for (const mod of state.modifiers) {
     if (mod.targetInstanceId !== instanceId) continue;
     if (mod.stat === 'POWER' && typeof mod.value === 'number') power += mod.value;
+    if (mod.stat === 'POWER_PER_ALLY_RG' && typeof mod.value === 'number') {
+      const allyRgCount = getRearguardIds(state, inst.ownerId).filter(
+        (id) => getCardDef(registry, state.cards[id]).clan === def.clan
+      ).length;
+      power += mod.value * allyRgCount;
+    }
     if (mod.stat === 'CRITICAL' && typeof mod.value === 'number') critical += mod.value;
     if (mod.stat === 'SHIELD' && typeof mod.value === 'number') shield += mod.value;
     if (mod.stat === 'GRADE' && typeof mod.value === 'number') grade += mod.value;
@@ -626,6 +644,12 @@ export function getEffectiveStats(
     }
     if (mod.stat === 'CANNOT_NORMAL_CALL_GUARD' && typeof mod.value === 'boolean') {
       cannotNormalCallGuard = cannotNormalCallGuard || mod.value;
+    }
+    if (mod.stat === 'CANNOT_CALL_G1_OR_HIGHER_GUARD' && typeof mod.value === 'boolean') {
+      cannotCallG1OrHigherGuard = cannotCallG1OrHigherGuard || mod.value;
+    }
+    if (mod.stat === 'LOSE_TWIN_DRIVE' && mod.value === true) {
+      driveCount = Math.min(driveCount, 1);
     }
     if (mod.stat === 'DOES_NOT_DEAL_DAMAGE' && typeof mod.value === 'boolean') {
       doesNotDealDamage = doesNotDealDamage || mod.value;
@@ -665,6 +689,7 @@ export function getEffectiveStats(
     cannotInterceptOpponent,
     cannotGuardGrade0,
     cannotNormalCallGuard,
+    cannotCallG1OrHigherGuard,
     doesNotDealDamage,
     cannotStandNextStandPhase,
     canAttackBackRow,

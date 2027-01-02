@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEASON2_CLAN_UPGRADE_CARDS } from '../../cards/clans/season2Upgrades.ts';
 import { SEASON2_UPGRADE_PRESETS } from '../../cards/clans/season2UpgradePresets.ts';
 import { validateDeck } from '../../cards/registry.ts';
-import { CARD_REGISTRY, getKageroStarterDeck, getRoyalPaladinStarterDeck } from '../../cards/starterDecks.ts';
+import { CARD_REGISTRY, DECK_PRESETS, getKageroStarterDeck, getRoyalPaladinStarterDeck } from '../../cards/starterDecks.ts';
 import { applyInput, createInitialState } from '../engine.ts';
 import { getEffectiveStats } from '../stats.ts';
 import { chooseBotInput } from '../../ai/bot.ts';
@@ -81,13 +81,22 @@ describe('Season 2 Upgrades for All 15 Season 1 Clans', () => {
         expect(d.includes('}}'), `Raw wiki markup on ${c.id}`).toBe(false);
       }
     }
-    expect(SEASON2_UPGRADE_PRESETS.length).toBe(13);
+    expect(SEASON2_UPGRADE_PRESETS.length).toBe(21);
     for (const preset of SEASON2_UPGRADE_PRESETS) {
       const d = preset.getDeck();
       const result = validateDeck(d.starter, d.deck, CARD_REGISTRY);
       expect(result.errors, `Preset ${preset.id} errors`).toEqual([]);
       expect(result.valid).toBe(true);
       expect(CARD_REGISTRY[preset.coverCardId]).toBeDefined();
+    }
+    // Every playable clan in DECK_PRESETS must have at least 5 valid presets
+    const countsByClan = new Map<string, number>();
+    for (const preset of DECK_PRESETS) {
+      countsByClan.set(preset.clan, (countsByClan.get(preset.clan) ?? 0) + 1);
+    }
+    expect(countsByClan.size).toBe(20);
+    for (const [clan, count] of countsByClan) {
+      expect(count, `${clan} has only ${count} presets`).toBeGreaterThanOrEqual(5);
     }
   });
 

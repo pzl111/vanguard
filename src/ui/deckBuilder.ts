@@ -38,7 +38,9 @@ type ClanFilter =
   | 'ALL'
   | 'Royal Paladin'
   | 'Oracle Think Tank'
+  | 'Angel Feather'
   | 'Shadow Paladin'
+  | 'Gold Paladin'
   | 'Kagero'
   | 'Tachikaze'
   | 'Nubatama'
@@ -51,6 +53,7 @@ type ClanFilter =
   | 'Pale Moon'
   | 'Granblue'
   | 'Bermuda Triangle'
+  | 'Aqua Force'
   | 'Megacolony'
   | 'Great Nature'
   | 'Neo Nectar';
@@ -1050,7 +1053,9 @@ export class DeckBuilderOverlay {
       ['ALL', 'All Clans'],
       ['Royal Paladin', 'Royal Paladin'],
       ['Oracle Think Tank', 'Oracle Think Tank'],
+      ['Angel Feather', 'Angel Feather'],
       ['Shadow Paladin', 'Shadow Paladin'],
+      ['Gold Paladin', 'Gold Paladin'],
       ['Kagero', 'Kagero'],
       ['Tachikaze', 'Tachikaze'],
       ['Murakumo', 'Murakumo'],
@@ -1063,6 +1068,7 @@ export class DeckBuilderOverlay {
       ['Pale Moon', 'Pale Moon'],
       ['Granblue', 'Granblue'],
       ['Bermuda Triangle', 'Bermuda Triangle'],
+      ['Aqua Force', 'Aqua Force'],
       ['Megacolony', 'Megacolony'],
       ['Neo Nectar', 'Neo Nectar'],
       ['Great Nature', 'Great Nature'],

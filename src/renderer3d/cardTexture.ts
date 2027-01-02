@@ -157,6 +157,8 @@ export function getHologramCutoutTexture(
 function getClanColor(clan: string): { primary: string; accent: string } {
   if (clan === 'Royal Paladin') return { primary: '#1e3a8a', accent: '#60a5fa' };
   if (clan === 'Oracle Think Tank') return { primary: '#854d0e', accent: '#facc15' };
+  if (clan === 'Angel Feather') return { primary: '#9d174d', accent: '#fbcfe8' };
+  if (clan === 'Gold Paladin') return { primary: '#a16207', accent: '#fde047' };
   if (clan === 'Kagero') return { primary: '#7f1d1d', accent: '#f97316' };
   if (clan === 'Tachikaze') return { primary: '#7c2d12', accent: '#fb923c' };
   if (clan === 'Nubatama') return { primary: '#312e81', accent: '#818cf8' };
@@ -170,6 +172,7 @@ function getClanColor(clan: string): { primary: string; accent: string } {
   if (clan === 'Dimension Police') return { primary: '#0c4a6e', accent: '#38bdf8' };
   if (clan === 'Granblue') return { primary: '#1e293b', accent: '#22d3ee' };
   if (clan === 'Bermuda Triangle') return { primary: '#0369a1', accent: '#f9a8d4' };
+  if (clan === 'Aqua Force') return { primary: '#0c4a6e', accent: '#06b6d4' };
   if (clan === 'Megacolony') return { primary: '#3f6212', accent: '#a3e635' };
   if (clan === 'Great Nature') return { primary: '#166534', accent: '#4ade80' };
   if (clan === 'Neo Nectar') return { primary: '#15803d', accent: '#86efac' };

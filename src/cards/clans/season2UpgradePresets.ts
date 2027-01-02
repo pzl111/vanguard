@@ -334,6 +334,206 @@ export function getDudleyEmperorSpikeDeck() {
   };
 }
 
+export function getGreatNaturePolarisDeck() {
+  return {
+    starter: 'gn_g0_blackboard_parrot',
+    deck: [
+      // 16 Triggers
+      ...repeat('gn_g0_ruler_chameleon', 4),
+      ...repeat('gn_g0_triangle_cobra', 4),
+      ...repeat('gn_g0_castanet_donkey', 4),
+      ...repeat('gn_g0_dictionary_goat', 4),
+      // 14 Grade 1
+      ...repeat('gn_g1_cable_sheep', 4),
+      ...repeat('gn_g1_coiling_duckbill', 4),
+      ...repeat('gn_g1_monoculus_tiger', 3),
+      ...repeat('gn_g1_feather_penguin', 3),
+      // 11 Grade 2
+      ...repeat('gn_g2_binoculus_tiger', 4),
+      ...repeat('gn_g2_compass_lion', 4),
+      ...repeat('gn_g2_barcode_zebra', 3),
+      // 8 Grade 3
+      ...repeat('gn_g3_battler_of_the_twin_brush_polaris', 4),
+      ...repeat('gn_g3_magnet_crocodile', 4),
+    ],
+  };
+}
+
+export function getGreatNatureBisonDeck() {
+  return {
+    starter: 'gn_g0_acorn_master',
+    deck: [
+      // 16 Triggers
+      ...repeat('gn_g0_ruler_chameleon', 4),
+      ...repeat('gn_g0_triangle_cobra', 4),
+      ...repeat('gn_g0_alarm_chicken', 4),
+      ...repeat('gn_g0_dictionary_goat', 4),
+      // 14 Grade 1
+      ...repeat('gn_g1_cable_sheep', 4),
+      ...repeat('gn_g1_coiling_duckbill', 4),
+      ...repeat('gn_g1_tick_tock_flamingo', 3),
+      ...repeat('gn_g1_tank_mouse', 3),
+      // 11 Grade 2
+      ...repeat('gn_g2_compass_lion', 4),
+      ...repeat('gn_g2_binoculus_tiger', 4),
+      ...repeat('gn_g2_lamp_camel', 3),
+      // 8 Grade 3
+      ...repeat('gn_g3_armed_instructor_bison', 4),
+      ...repeat('gn_g3_dumbbell_kangaroo', 4),
+    ],
+  };
+}
+
+export function getGreatNatureHammsukeDeck() {
+  return {
+    starter: 'gn_g0_flask_marmoset',
+    deck: [
+      // 16 Triggers
+      ...repeat('gn_g0_ruler_chameleon', 4),
+      ...repeat('gn_g0_triangle_cobra', 4),
+      ...repeat('gn_g0_fortune_bringing_cat', 4),
+      ...repeat('gn_g0_dictionary_goat', 4),
+      // 14 Grade 1
+      ...repeat('gn_g1_cable_sheep', 4),
+      ...repeat('gn_g1_pencil_squire_hammsuke', 4),
+      ...repeat('gn_g1_coiling_duckbill', 3),
+      ...repeat('gn_g1_monoculus_tiger', 3),
+      // 11 Grade 2
+      ...repeat('gn_g2_pencil_knight_hammsuke', 4),
+      ...repeat('gn_g2_binoculus_tiger', 4),
+      ...repeat('gn_g2_red_pencil_rhino', 3),
+      // 8 Grade 3
+      ...repeat('gn_g3_pencil_hero_hammsuke', 4),
+      ...repeat('gn_g3_school_dominator_apt', 4),
+    ],
+  };
+}
+
+export function getGreatNatureBandDeck() {
+  return {
+    starter: 'gn_g0_gardening_mole',
+    deck: [
+      // 16 Triggers
+      ...repeat('gn_g0_ruler_chameleon', 4),
+      ...repeat('gn_g0_triangle_cobra', 4),
+      ...repeat('gn_g0_eraser_alpaca', 4),
+      ...repeat('gn_g0_dictionary_goat', 4),
+      // 14 Grade 1
+      ...repeat('gn_g1_cable_sheep', 4),
+      ...repeat('gn_g1_recorder_dog', 4),
+      ...repeat('gn_g1_coiling_duckbill', 3),
+      ...repeat('gn_g1_sharpener_beaver', 3),
+      // 11 Grade 2
+      ...repeat('gn_g2_melodica_cat', 4),
+      ...repeat('gn_g2_binoculus_tiger', 4),
+      ...repeat('gn_g2_canvas_koala', 3),
+      // 8 Grade 3
+      ...repeat('gn_g3_vocal_chicken', 4),
+      ...repeat('gn_g3_calculator_hippo', 4),
+    ],
+  };
+}
+
+export function getKageroLawkeeperDeck() {
+  return {
+    starter: 'kg_g0_starter',
+    deck: [
+      // 16 Triggers
+      ...repeat('kg_g0_crit', 4),
+      ...repeat('kg_g0_draw', 4),
+      ...repeat('kg_g0_stand', 4),
+      ...repeat('kg_g0_heal', 4),
+      // 14 Grade 1
+      ...repeat('kg_g1_pg', 4),
+      ...repeat('kg_g1_vanilla', 4),
+      ...repeat('kg_g1_grapeshot_wyvern', 3),
+      ...repeat('kg_g1_aermo', 3),
+      // 11 Grade 2
+      ...repeat('kg_g2_dragon_armored_knight', 4),
+      ...repeat('kg_g2_cross_shot_garp', 4),
+      ...repeat('kg_g2_berserk', 3),
+      // 8 Grade 3
+      ...repeat('kg_g3_dragonic_lawkeeper', 4),
+      ...repeat('kg_g3_overlord', 4),
+    ],
+  };
+}
+
+export function getTachikazeDarkRexDeck() {
+  return {
+    starter: 'tk_g0_baby_ptero',
+    deck: [
+      // 16 Triggers
+      ...repeat('tk_g0_dragon_bird_firepteryx', 4),
+      ...repeat('tk_g0_black_cannon_tiger', 4),
+      ...repeat('tk_g0_carry_trilobite', 4),
+      ...repeat('tk_g0_ironclad_dragon_steelsaurus', 4),
+      // 14 Grade 1
+      ...repeat('tk_g1_archbird', 4),
+      ...repeat('tk_g1_transport_dragon_brachioporter', 4),
+      ...repeat('tk_g1_winged_dragon_beamptero', 3),
+      ...repeat('tk_g1_savage_magus', 3),
+      // 11 Grade 2
+      ...repeat('tk_g2_carrier_dragon_brachiocarrier', 4),
+      ...repeat('tk_g2_winged_dragon_slashptero', 4),
+      ...repeat('tk_g2_savage_warlock', 3),
+      // 8 Grade 3
+      ...repeat('tk_g3_destruction_dragon_dark_rex', 4),
+      ...repeat('tk_g3_citadel_dragon_brachiocastle', 4),
+    ],
+  };
+}
+
+export function getMurakumoShirayukiDeck() {
+  return {
+    starter: 'mk_g0_stealth_rogue_of_body_replacement_kokuenmaru',
+    deck: [
+      // 16 Triggers
+      ...repeat('mk_g0_fox_tamer_izuna', 4),
+      ...repeat('mk_g0_stealth_beast_cat_devil', 4),
+      ...repeat('mk_g0_stealth_fiend_monster_lantern', 4),
+      ...repeat('mk_g0_stealth_fiend_river_child', 4),
+      // 14 Grade 1
+      ...repeat('mk_g1_stealth_beast_leaves_mirage', 4),
+      ...repeat('mk_g1_stealth_beast_flame_fox', 4),
+      ...repeat('mk_g1_stealth_fiend_oboro_cart', 3),
+      ...repeat('mk_g1_stealth_rogue_of_summoning_jiraiya', 3),
+      // 11 Grade 2
+      ...repeat('mk_g2_stealth_beast_spell_hound', 4),
+      ...repeat('mk_g2_stealth_dragon_royale_nova', 4),
+      ...repeat('mk_g2_stealth_beast_bloody_mist', 3),
+      // 8 Grade 3
+      ...repeat('mk_g3_fantasy_petal_storm_shirayuki', 4),
+      ...repeat('mk_g3_platinum_blond_fox_spirit_tamamo', 4),
+    ],
+  };
+}
+
+export function getNeoNectarCeciliaDeck() {
+  return {
+    starter: 'nn_g0_broccolini_musketeer_kirah',
+    deck: [
+      // 16 Triggers
+      ...repeat('nn_g0_night_queen_musketeer_daniel', 4),
+      ...repeat('nn_g0_chestnut_bullet', 4),
+      ...repeat('nn_g0_four_leaf_fairy', 4),
+      ...repeat('nn_g0_hibiscus_musketeer_hanah', 4),
+      // 14 Grade 1
+      ...repeat('nn_g1_maiden_of_blossom_rain', 4),
+      ...repeat('nn_g1_lily_of_the_valley_musketeer_rebecca', 4),
+      ...repeat('nn_g1_water_lily_musketeer_ruth', 3),
+      ...repeat('nn_g1_tulip_musketeer_mina', 3),
+      // 11 Grade 2
+      ...repeat('nn_g2_cherry_blossom_musketeer_augusto', 4),
+      ...repeat('nn_g2_lily_of_the_valley_musketeer_kaivant', 4),
+      ...repeat('nn_g2_tulip_musketeer_almira', 3),
+      // 8 Grade 3
+      ...repeat('nn_g3_white_lily_musketeer_cecilia', 4),
+      ...repeat('nn_g3_black_lily_musketeer_hermann', 4),
+    ],
+  };
+}
+
 export const SEASON2_UPGRADE_PRESETS: DeckPreset[] = [
   {
     id: 'gn_leo_pald',
@@ -350,6 +550,70 @@ export const SEASON2_UPGRADE_PRESETS: DeckPreset[] = [
     coverCardId: 'gn_g3_guardian_of_truth_lox',
     subtitle: 'Season 2 BT07 • Lox Ride Chain & Persona Blast +1 Crit',
     getDeck: getGreatNatureLoxDeck,
+  },
+  {
+    id: 'gn_polaris_restand',
+    name: 'Battler of the Twin Brush, Polaris',
+    clan: 'Great Nature',
+    coverCardId: 'gn_g3_battler_of_the_twin_brush_polaris',
+    subtitle: 'Season 2 BT07 • LB4 Rear-Guard Restand +4k & Duckbill Draw',
+    getDeck: getGreatNaturePolarisDeck,
+  },
+  {
+    id: 'gn_bison_unflip',
+    name: 'Armed Instructor, Bison',
+    clan: 'Great Nature',
+    coverCardId: 'gn_g3_armed_instructor_bison',
+    subtitle: 'Season 2 BT07 • LB4 End-Phase Unflip 2 & Compass Lion',
+    getDeck: getGreatNatureBisonDeck,
+  },
+  {
+    id: 'gn_hammsuke_swarm',
+    name: 'Pencil Hero, Hammsuke',
+    clan: 'Great Nature',
+    coverCardId: 'gn_g3_pencil_hero_hammsuke',
+    subtitle: 'Season 2 BT07 • Full Hammsuke Search Engine & Apt',
+    getDeck: getGreatNatureHammsukeDeck,
+  },
+  {
+    id: 'gn_band_revive',
+    name: 'Vocal Chicken & Band',
+    clan: 'Great Nature',
+    coverCardId: 'gn_g3_vocal_chicken',
+    subtitle: 'Season 2 BT07 • Recorder Dog / Melodica Cat End-Phase Call',
+    getDeck: getGreatNatureBandDeck,
+  },
+  {
+    id: 'kg_lawkeeper_bind',
+    name: 'Dragonic Lawkeeper',
+    clan: 'Kagero',
+    coverCardId: 'kg_g3_dragonic_lawkeeper',
+    subtitle: 'Season 2 BT06 • LB4 Opponent Rear-Guard Bind Control',
+    getDeck: getKageroLawkeeperDeck,
+  },
+  {
+    id: 'tk_dark_rex_bind',
+    name: 'Destruction Dragon, Dark Rex',
+    clan: 'Tachikaze',
+    coverCardId: 'tk_g3_destruction_dragon_dark_rex',
+    subtitle: 'Season 2 BT08 • Hand-Bind Superior Ride & Brachio Chain',
+    getDeck: getTachikazeDarkRexDeck,
+  },
+  {
+    id: 'mk_shirayuki_frost',
+    name: 'Fantasy Petal Storm, Shirayuki',
+    clan: 'Murakumo',
+    coverCardId: 'mk_g3_fantasy_petal_storm_shirayuki',
+    subtitle: 'Season 2 BT09 • LB4 -20000 Guard Defense & Tamamo Clones',
+    getDeck: getMurakumoShirayukiDeck,
+  },
+  {
+    id: 'nn_cecilia_musketeers',
+    name: 'White Lily Musketeer, Cecilia',
+    clan: 'Neo Nectar',
+    coverCardId: 'nn_g3_white_lily_musketeer_cecilia',
+    subtitle: 'Season 2 BT08 • LB4 Musketeer Deck-Call Swarm & Hermann',
+    getDeck: getNeoNectarCeciliaDeck,
   },
   {
     id: 'dp_great_daiyusha',

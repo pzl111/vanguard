@@ -166,6 +166,8 @@ export function createInitialState(opts: CreateGameOptions): StepResult {
     endOfTurnReturnDamageToDeck: [],
     retiredClanThisTurn: [],
     lastRetiredCostOriginalPower: 0,
+    battlesThisTurn: 0,
+    endOfBattleExchangeColumn: [],
     battle: null,
     pendingAutos: [],
     pendingTrigger: null,
@@ -874,6 +876,12 @@ export function canGuardFromHand(
   ) {
     return false;
   }
+  if (
+    cardStats.grade >= 1 &&
+    getEffectiveStats(state, registry, state.battle.attackerId).cannotCallG1OrHigherGuard
+  ) {
+    return false;
+  }
   if (cardStats.grade === 3 && cardStats.shield === 0 && !def.tags?.includes('SENTINEL')) {
     return false;
   }
@@ -1127,6 +1135,28 @@ function canPayCosts(
         if (eligible.length < cost.count) return false;
         break;
       }
+      case 'PUT_HAND_TO_DAMAGE': {
+        const eligible = player.hand.filter((id) => {
+          if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+          return true;
+        });
+        if (eligible.length < cost.count) return false;
+        break;
+      }
+      case 'PUT_ALLY_RGS_TO_DAMAGE':
+      case 'PUT_ALLY_RGS_TO_BOTTOM_OF_DECK': {
+        const eligible = getRearguardIds(state, playerId).filter((id) => {
+          if (cost.excludeSelf && id === sourceInstanceId) return false;
+          if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+          return true;
+        });
+        if (eligible.length < cost.count) return false;
+        break;
+      }
+      case 'FLIP_SELF_FACEDOWN_IN_DAMAGE': {
+        if (sourceCard.zone !== 'DAMAGE' || !sourceCard.faceUp) return false;
+        break;
+      }
     }
   }
   return true;
@@ -1178,6 +1208,44 @@ function queueAutoAbilities(
       context,
     });
   }
+}
+
+function notifyCardPutToDamage(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  playerId: PlayerId
+): void {
+  for (const uId of getFieldUnitIds(state, playerId)) {
+    queueAutoAbilities(state, registry, 'CARD_PUT_TO_DAMAGE', uId);
+  }
+}
+
+function exchangeColumnPositions(
+  state: GameState,
+  registry: Record<string, CardDefinition>,
+  cardId: string,
+  clan?: string
+): void {
+  const card = state.cards[cardId];
+  if (!card || card.zone !== 'RC' || !card.circleId) return;
+  const paired: Partial<Record<CircleId, RearguardCircleId>> = {
+    FL: 'BL',
+    BL: 'FL',
+    FR: 'BR',
+    BR: 'FR',
+  };
+  const otherCircle = paired[card.circleId];
+  if (!otherCircle) return;
+  const owner = state.players[card.ownerId];
+  const otherId = owner.circles[otherCircle];
+  if (!otherId || !state.cards[otherId]) return;
+  if (clan && getCardDef(registry, state.cards[otherId]).clan !== clan) return;
+  const myCircle = card.circleId as RearguardCircleId;
+  const otherCard = state.cards[otherId];
+  owner.circles[myCircle] = otherId;
+  owner.circles[otherCircle] = cardId;
+  card.circleId = otherCircle;
+  otherCard.circleId = myCircle;
 }
 
 function queueMainPhaseStart(
@@ -1623,6 +1691,71 @@ function continueEffectResolution(
       player.deck.unshift(c.instanceId);
     } else if (cost.type === 'RETIRE_SELF') {
       retireUnit(state, registry, events, pe.sourceInstanceId);
+    } else if (cost.type === 'PUT_HAND_TO_DAMAGE') {
+      const eligible = player.hand.filter((id) => {
+        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        return true;
+      });
+      const chosen = eligible.slice(0, cost.count);
+      for (const id of chosen) {
+        const idx = player.hand.indexOf(id);
+        if (idx !== -1) player.hand.splice(idx, 1);
+        const c = state.cards[id];
+        c.zone = 'DAMAGE';
+        c.faceUp = cost.faceUp !== false;
+        player.damage.push(id);
+        emit(state, events, 'DAMAGE_PLACED', pe.playerId, {
+          cardInstanceId: id,
+          damageCount: player.damage.length,
+        });
+        notifyCardPutToDamage(state, registry, pe.playerId);
+      }
+    } else if (cost.type === 'PUT_ALLY_RGS_TO_DAMAGE') {
+      const eligible = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
+        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        return true;
+      });
+      for (const id of eligible.slice(0, cost.count)) {
+        const c = state.cards[id];
+        if (c.circleId) {
+          player.circles[c.circleId] = null;
+          c.circleId = undefined;
+        }
+        c.zone = 'DAMAGE';
+        c.orientation = 'STAND';
+        c.faceUp = true;
+        player.damage.push(id);
+        state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== id);
+        state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== id);
+        emit(state, events, 'DAMAGE_PLACED', pe.playerId, {
+          cardInstanceId: id,
+          damageCount: player.damage.length,
+        });
+        notifyCardPutToDamage(state, registry, pe.playerId);
+      }
+    } else if (cost.type === 'PUT_ALLY_RGS_TO_BOTTOM_OF_DECK') {
+      const eligible = getRearguardIds(state, pe.playerId).filter((id) => {
+        if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
+        if (cost.clan && getCardDef(registry, state.cards[id]).clan !== cost.clan) return false;
+        return true;
+      });
+      for (const id of eligible.slice(0, cost.count)) {
+        const c = state.cards[id];
+        if (c.circleId) {
+          player.circles[c.circleId] = null;
+          c.circleId = undefined;
+        }
+        c.zone = 'DECK';
+        c.orientation = 'STAND';
+        c.faceUp = false;
+        player.deck.push(id);
+        state.modifiers = state.modifiers.filter((m) => m.targetInstanceId !== id);
+        state.grantedAbilities = state.grantedAbilities.filter((g) => g.targetInstanceId !== id);
+      }
+    } else if (cost.type === 'FLIP_SELF_FACEDOWN_IN_DAMAGE') {
+      const c = state.cards[pe.sourceInstanceId];
+      if (c && c.zone === 'DAMAGE') c.faceUp = false;
     } else if (cost.type === 'RETIRE_ALLY_RGS') {
       const validRgs = getRearguardIds(state, pe.playerId).filter((id) => {
         if (cost.excludeSelf && id === pe.sourceInstanceId) return false;
@@ -2180,6 +2313,7 @@ function continueEffectResolution(
         const d = getCardDef(registry, state.cards[id]);
         if (eff.exactName && d.name !== eff.exactName) return false;
         if (eff.exactNames && !eff.exactNames.includes(d.name)) return false;
+        if (eff.nameContains && !d.name.includes(eff.nameContains)) return false;
         if (eff.grade !== undefined && d.grade !== eff.grade) return false;
         if (eff.clan && d.clan !== eff.clan) return false;
         return true;
@@ -3428,6 +3562,173 @@ function continueEffectResolution(
           value: totalPower,
         });
       }
+    } else if (eff.type === 'LOOK_TOP_CALL_OPEN_RC') {
+      const owner = state.players[pe.playerId];
+      const openCircle = (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).find(
+        (c) => !owner.circles[c]
+      );
+      const top = owner.deck.splice(0, eff.count);
+      const matchIdx = openCircle
+        ? top.findIndex((id) => !eff.clan || getCardDef(registry, state.cards[id]).clan === eff.clan)
+        : -1;
+      if (matchIdx !== -1 && openCircle) {
+        const calledId = top.splice(matchIdx, 1)[0];
+        // Put remaining looked cards on bottom of deck
+        for (const remId of top) owner.deck.push(remId);
+        finishCallToCircle(state, registry, events, pe.playerId, calledId, 'DECK', openCircle, {
+          skipShuffle: true,
+          asRest: eff.restCalled,
+        });
+        if (eff.buffSelfByCalledPower) {
+          const calledOrigPower = getCardDef(registry, state.cards[calledId]).basePower;
+          if (calledOrigPower > 0) {
+            state.modifiers.push({
+              id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+              sourceInstanceId: pe.sourceInstanceId,
+              targetInstanceId: pe.sourceInstanceId,
+              stat: 'POWER',
+              value: calledOrigPower,
+              duration: 'UNTIL_END_OF_TURN',
+            });
+          }
+        }
+      } else {
+        for (const remId of top) owner.deck.push(remId);
+      }
+    } else if (eff.type === 'PLATINA_EZEL_LB5') {
+      const rgs = getRearguardIds(state, pe.playerId).filter(
+        (id) => getCardDef(registry, state.cards[id]).clan === eff.clan
+      );
+      for (const rgId of rgs.slice(0, 5)) {
+        state.modifiers.push({
+          id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+          sourceInstanceId: pe.sourceInstanceId,
+          targetInstanceId: rgId,
+          stat: 'POWER',
+          value: eff.power,
+          duration: 'UNTIL_END_OF_TURN',
+        });
+      }
+      if (rgs.length >= 5) {
+        state.modifiers.push({
+          id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+          sourceInstanceId: pe.sourceInstanceId,
+          targetInstanceId: pe.sourceInstanceId,
+          stat: 'CRITICAL',
+          value: 1,
+          duration: 'UNTIL_END_OF_TURN',
+        });
+      }
+    } else if (eff.type === 'SUPERIOR_RIDE_SELF_FROM_RC_STAND') {
+      const owner = state.players[pe.playerId];
+      const selfCard = state.cards[pe.sourceInstanceId];
+      if (selfCard && selfCard.zone === 'RC' && selfCard.circleId) {
+        owner.circles[selfCard.circleId] = null;
+        const oldVg = getVanguard(state, pe.playerId);
+        if (oldVg) {
+          oldVg.zone = 'SOUL';
+          oldVg.circleId = undefined;
+          oldVg.orientation = 'STAND';
+          owner.soul.push(oldVg.instanceId);
+        }
+        selfCard.zone = 'VC';
+        selfCard.circleId = 'VC';
+        selfCard.orientation = 'STAND';
+        selfCard.faceUp = true;
+        owner.circles.VC = pe.sourceInstanceId;
+        emit(state, events, 'CARD_RODE', pe.playerId, {
+          cardInstanceId: pe.sourceInstanceId,
+          cardName: getCardDef(registry, selfCard).name,
+        });
+        queueAutoAbilities(state, registry, 'UNIT_PLACED', pe.sourceInstanceId);
+        queueAllyVgPlaced(state, registry, pe.playerId, pe.sourceInstanceId);
+      }
+    } else if (eff.type === 'TAKE_DAMAGE_TO_HAND') {
+      const owner = state.players[pe.playerId];
+      for (let i = 0; i < eff.count && owner.damage.length > 0; i++) {
+        // Prefer taking a face-down damage card if available, otherwise oldest damage card (not the one just placed)
+        const fdIdx = owner.damage.findIndex((id) => !state.cards[id].faceUp);
+        const takeIdx = fdIdx !== -1 ? fdIdx : 0;
+        const takeId = owner.damage.splice(takeIdx, 1)[0];
+        const c = state.cards[takeId];
+        c.zone = 'HAND';
+        c.faceUp = true;
+        owner.hand.push(takeId);
+      }
+    } else if (eff.type === 'CALL_FROM_DAMAGE_TO_RC') {
+      const owner = state.players[pe.playerId];
+      let calledCount = 0;
+      for (let i = 0; i < eff.count; i++) {
+        const openCircle =
+          (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).find((c) => !owner.circles[c]) ?? 'FL';
+        const matchIdx = owner.damage.findIndex((id) => {
+          const c = state.cards[id];
+          const d = getCardDef(registry, c);
+          if (eff.faceUpOnly && !c.faceUp) return false;
+          if (eff.clan && d.clan !== eff.clan) return false;
+          if (eff.exactName && d.name !== eff.exactName) return false;
+          return true;
+        });
+        if (matchIdx === -1) break;
+        const dmgId = owner.damage.splice(matchIdx, 1)[0];
+        finishCallToCircle(state, registry, events, pe.playerId, dmgId, 'DROP', openCircle, { skipShuffle: true });
+        calledCount++;
+      }
+      if (calledCount > 0 && (eff.replaceTopDeckFaceDown || eff.replaceTopDeckFaceUp)) {
+        for (let i = 0; i < calledCount; i++) {
+          const topId = owner.deck.shift();
+          if (!topId) break;
+          const c = state.cards[topId];
+          c.zone = 'DAMAGE';
+          c.faceUp = !!eff.replaceTopDeckFaceUp;
+          owner.damage.push(topId);
+          emit(state, events, 'DAMAGE_PLACED', pe.playerId, {
+            cardInstanceId: topId,
+            damageCount: owner.damage.length,
+          });
+          notifyCardPutToDamage(state, registry, pe.playerId);
+        }
+      }
+    } else if (eff.type === 'HEAL_DAMAGE') {
+      const owner = state.players[pe.playerId];
+      const healCount = eff.perAllyRgClan
+        ? getRearguardIds(state, pe.playerId).filter(
+            (id) => getCardDef(registry, state.cards[id]).clan === eff.perAllyRgClan
+          ).length
+        : (eff.count ?? 1);
+      for (let i = 0; i < healCount && owner.damage.length > 0; i++) {
+        const fdIdx = owner.damage.findIndex((id) => !state.cards[id].faceUp);
+        const idx = fdIdx !== -1 ? fdIdx : owner.damage.length - 1;
+        const hId = owner.damage.splice(idx, 1)[0];
+        const c = state.cards[hId];
+        c.zone = 'DROP';
+        c.faceUp = true;
+        owner.drop.push(hId);
+        emit(state, events, 'DAMAGE_HEALED', pe.playerId, { cardInstanceId: hId });
+      }
+    } else if (eff.type === 'EXCHANGE_SAME_COLUMN_RG') {
+      if (eff.atCloseStep) {
+        state.endOfBattleExchangeColumn.push({ cardId: pe.sourceInstanceId, clan: eff.clan });
+      } else {
+        exchangeColumnPositions(state, registry, pe.sourceInstanceId, eff.clan);
+      }
+    } else if (eff.type === 'RETIRE_ALL_OPPONENT_RGS') {
+      const opp = opponentOf(pe.playerId);
+      for (const rgId of getRearguardIds(state, opp)) {
+        retireUnit(state, registry, events, rgId, true);
+      }
+    } else if (eff.type === 'BUFF_ALLY_VG') {
+      const vg = getVanguard(state, pe.playerId);
+      if (vg) {
+        state.modifiers.push({
+          id: `m${state.eventSeq}_${state.modifiers.length + 1}`,
+          sourceInstanceId: pe.sourceInstanceId,
+          targetInstanceId: vg.instanceId,
+          stat: 'POWER',
+          value: eff.power,
+          duration: eff.duration,
+        });
+      }
     } else if (eff.type === 'BIND_TOP_DECK') {
       const owner = state.players[pe.playerId];
       for (let i = 0; i < eff.count; i++) {
@@ -4078,6 +4379,8 @@ function advanceGame(
       );
       state.usedOncePerTurn = [];
       state.cannotNormalRideThisTurn = [];
+      state.battlesThisTurn = 0;
+      state.endOfBattleExchangeColumn = [];
       state.retiredClanThisTurn = [];
       state.lastRetiredCostOriginalPower = 0;
       state.activePlayer = opponentOf(state.activePlayer);
@@ -4354,6 +4657,7 @@ function advanceGame(
               cardInstanceId: topId,
               damageCount: defOwner.damage.length,
             });
+            notifyCardPutToDamage(state, registry, defenderPlayer);
             state.pendingTrigger = {
               playerId: defenderPlayer,
               triggerCardId: topId,
@@ -4375,6 +4679,7 @@ function advanceGame(
               cardInstanceId: topId,
               damageCount: defOwner.damage.length,
             });
+            notifyCardPutToDamage(state, registry, defenderPlayer);
           }
           continue;
         }
@@ -4414,6 +4719,19 @@ function advanceGame(
 
         // Cat Butler: close step of battle where VG attacked and did not hit
         const vgMissed = battle.attackerCircle === 'VC' && battle.didHit === false;
+        const attackerIdBeforeClose = battle.attackerId;
+        const attackedVgBeforeClose =
+          battle.targetCircle === 'VC' ||
+          Boolean(battle.allTargets?.some((t) => t.targetCircle === 'VC'));
+
+        // Aqua Force Storm Riders: exchange column positions at beginning of close step
+        if (state.endOfBattleExchangeColumn.length > 0) {
+          const exchanges = [...state.endOfBattleExchangeColumn];
+          state.endOfBattleExchangeColumn = [];
+          for (const ex of exchanges) {
+            exchangeColumnPositions(state, registry, ex.cardId, ex.clan);
+          }
+        }
 
         const attackedTargetIds = battle.allTargets
           ? battle.allTargets.map((t) => t.targetId)
@@ -4457,6 +4775,9 @@ function advanceGame(
         }
         if (boosterIdBeforeClose && state.cards[boosterIdBeforeClose]?.circleId) {
           queueAutoAbilities(state, registry, 'CLOSE_STEP_AFTER_BOOST', boosterIdBeforeClose);
+        }
+        if (attackedVgBeforeClose && state.cards[attackerIdBeforeClose]?.circleId) {
+          queueAutoAbilities(state, registry, 'CLOSE_STEP_SELF_ATTACKED_VG', attackerIdBeforeClose);
         }
         if (state.pendingAutos.length > 0) continue;
         return;
@@ -5599,6 +5920,7 @@ export function applyInput(
         }
       }
 
+      state.battlesThisTurn += 1;
       state.battle = {
         step: 'GUARD',
         attackerId: atkId,

@@ -70,6 +70,8 @@ export type ModifierStat =
   | 'POWER_PER_SOUL_EXACT_NAME'
   | 'ARBOROS_SAME_NAME_AURA'
   | 'FRONT_ROW_ALLY_RG_POWER'
+  | 'CANNOT_CALL_G1_OR_HIGHER_GUARD'
+  | 'LOSE_TWIN_DRIVE'
   | 'RESTRAINT'
   | 'REMOVE_RESTRAINT';
 
@@ -110,12 +112,14 @@ export type TriggerEventName =
   | 'MAIN_PHASE_START'
   | 'END_PHASE_START'
   | 'CARD_PUT_TO_SOUL'
+  | 'CARD_PUT_TO_DAMAGE'
   | 'CARD_DRAWN'
   | 'OPPONENT_RG_RETIRED'
   | 'ATTACK_STEP_BEGIN'
   | 'GUARD_STEP_BEGIN'
   | 'CLOSE_STEP_ATTACK_DID_NOT_HIT'
   | 'CLOSE_STEP_SELF_ATTACKED'
+  | 'CLOSE_STEP_SELF_ATTACKED_VG'
   | 'CLOSE_STEP_AFTER_BOOST'
   | 'ATTACK_DECLARED'
   | 'ATTACK_DECLARED_VG'
@@ -214,7 +218,13 @@ export type ConditionDef =
   | { type: 'IS_STANDING' }
   | { type: 'ONCE_PER_TURN' }
   | { type: 'IS_YOUR_TURN' }
-  | { type: 'IS_OPPONENT_TURN' };
+  | { type: 'IS_OPPONENT_TURN' }
+  | { type: 'BATTLE_COUNT_EXACT'; count: number }
+  | { type: 'BATTLE_COUNT_AT_LEAST'; count: number }
+  | { type: 'DAMAGE_AT_LEAST_OPPONENT' }
+  | { type: 'DAMAGE_CONTAINS_NAME'; cardName: string }
+  | { type: 'BOOSTED_UNIT_NAME_CONTAINS'; substring: string }
+  | { type: 'ALLY_RG_CLAN_AT_LEAST'; clan: string; count: number };
 
 export type CostDef =
   | { type: 'COUNTER_BLAST'; count: number }
@@ -245,6 +255,10 @@ export type CostDef =
   | { type: 'RETIRE_ALLY_RGS'; count: number; clan?: string; minGrade?: number; excludeSelf?: boolean }
   | { type: 'RETIRE_ALLY_RGS_NAME_CONTAINS'; count: number; substring: string; excludeSelf?: boolean }
   | { type: 'RETIRE_ALLY_RG_NAMES'; cardNames: string[] }
+  | { type: 'PUT_HAND_TO_DAMAGE'; count: number; clan?: string; faceUp?: boolean }
+  | { type: 'PUT_ALLY_RGS_TO_DAMAGE'; count: number; clan?: string; excludeSelf?: boolean }
+  | { type: 'PUT_ALLY_RGS_TO_BOTTOM_OF_DECK'; count: number; clan?: string; excludeSelf?: boolean }
+  | { type: 'FLIP_SELF_FACEDOWN_IN_DAMAGE' }
   | { type: 'DISCARD_HAND'; count: number; sameClan?: boolean; exactName?: string; grade?: number; clan?: string };
 
 export type EffectDef =
@@ -345,6 +359,7 @@ export type EffectDef =
       count: number;
       exactName?: string;
       exactNames?: string[];
+      nameContains?: string;
       grade?: number;
       clan?: string;
       restToBottom?: boolean;
@@ -402,7 +417,30 @@ export type EffectDef =
   | { type: 'DRAW_AND_DISCARD'; drawCount: number; discardCount: number }
   | { type: 'LUQUIER_CALL_0_1_2_3'; clan: string }
   | { type: 'AMY_SOUL_SWAP_5'; clan: string }
-  | { type: 'ADD_RETIRED_COST_ORIGINAL_POWER'; duration: ModifierDuration };
+  | { type: 'ADD_RETIRED_COST_ORIGINAL_POWER'; duration: ModifierDuration }
+  | {
+      type: 'LOOK_TOP_CALL_OPEN_RC';
+      count: number;
+      clan?: string;
+      buffSelfByCalledPower?: boolean;
+      restCalled?: boolean;
+    }
+  | { type: 'PLATINA_EZEL_LB5'; clan: string; power: number }
+  | { type: 'SUPERIOR_RIDE_SELF_FROM_RC_STAND' }
+  | { type: 'TAKE_DAMAGE_TO_HAND'; count: number }
+  | {
+      type: 'CALL_FROM_DAMAGE_TO_RC';
+      count: number;
+      clan?: string;
+      faceUpOnly?: boolean;
+      replaceTopDeckFaceDown?: boolean;
+      replaceTopDeckFaceUp?: boolean;
+      exactName?: string;
+    }
+  | { type: 'HEAL_DAMAGE'; count?: number; perAllyRgClan?: string }
+  | { type: 'EXCHANGE_SAME_COLUMN_RG'; clan?: string; atCloseStep?: boolean }
+  | { type: 'RETIRE_ALL_OPPONENT_RGS' }
+  | { type: 'BUFF_ALLY_VG'; power: number; duration: ModifierDuration };
 
 export interface AbilityDef {
   id: string;
@@ -690,6 +728,8 @@ export interface GameState {
   endOfTurnReturnDamageToDeck: { playerId: PlayerId; count: number }[];
   retiredClanThisTurn: string[];
   lastRetiredCostOriginalPower: number;
+  battlesThisTurn: number;
+  endOfBattleExchangeColumn: { cardId: string; clan?: string }[];
   battle: BattleContext | null;
   pendingAutos: PendingAutoAbility[];
   pendingTrigger: PendingTriggerState | null;
