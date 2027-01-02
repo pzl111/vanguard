@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseBotInput } from '../../ai/bot.ts';
 import { validateDeck } from '../../cards/registry.ts';
 import {
   CARD_REGISTRY,
@@ -1131,5 +1132,55 @@ describe('Season 1 Royal Paladin & Kagero Skills', () => {
     spawnCard(state, 'P1', 'rp_g3_alfred_breakride', 'VC');
     expect(canCallFromHand(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
     expect(isHandCardUsable(state, CARD_REGISTRY, 'P1', gancelotId)).toBe(true);
+  });
+
+  it('auto-advances out of RIDE phase after Galahad ride chain superior ride and bot does not attempt normal ride when restricted', () => {
+    let state = startBlankGame(89);
+    state.activePlayer = 'P2';
+    state.turnNumber = 2;
+    state.phase = 'MAIN';
+    spawnCard(state, 'P2', 'rp_g0_drangal', 'VC');
+    // Put Knight of Quests, Galahad at index 1 (after the Draw Phase draw at index 0)
+    const drawCard = spawnCard(state, 'P2', 'rp_g1_vanilla', 'DECK');
+    const questsId = spawnCard(state, 'P2', 'rp_g1_knight_of_quests_galahad', 'DECK');
+    state.players.P2.deck = [
+      drawCard,
+      questsId,
+      ...state.players.P2.deck.filter((id) => id !== drawCard && id !== questsId),
+    ];
+    // Give P2 a Grade 2 in hand so a buggy bot would try to normal ride it over G1 Quests
+    spawnCard(state, 'P2', 'rp_g2_vanilla', 'HAND');
+
+    // End P1's turn to trigger P2's Stand -> Draw -> Ride Phase Start (Drangal)
+    state.activePlayer = 'P1';
+    state.phase = 'MAIN';
+    let res = applyInput(state, CARD_REGISTRY, { type: 'END_TURN', playerId: 'P1' });
+    expect(res.error).toBeUndefined();
+    expect(res.state.activePlayer).toBe('P2');
+    expect(res.state.phase).toBe('RIDE');
+    expect(res.state.prompt?.type).toBe('CHOOSE_CARD');
+
+    // Bot chooses to Superior Ride Knight of Quests, Galahad
+    const botPick = chooseBotInput(res.state, CARD_REGISTRY, 'P2');
+    expect(botPick).toEqual({
+      type: 'RESPOND_PROMPT',
+      playerId: 'P2',
+      selectedIds: [questsId],
+    });
+    res = applyInput(res.state, CARD_REGISTRY, botPick!);
+    expect(res.error).toBeUndefined();
+    expect(res.state.players.P2.circles.VC).toBe(questsId);
+    expect(res.state.cannotNormalRideThisTurn).toContain('P2');
+    // Engine auto-advances straight to MAIN phase since P2 cannot normal ride
+    expect(res.state.phase).toBe('MAIN');
+
+    // Even if state were manually held in RIDE phase with cannotNormalRideThisTurn, bot skips ride
+    const restrictedRideState: GameState = {
+      ...res.state,
+      phase: 'RIDE',
+      prompt: null,
+    };
+    const botRideAction = chooseBotInput(restrictedRideState, CARD_REGISTRY, 'P2');
+    expect(botRideAction).toEqual({ type: 'SKIP_RIDE', playerId: 'P2' });
   });
 });

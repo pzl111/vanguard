@@ -429,6 +429,8 @@ export type Prompt =
       playerId: PlayerId;
       reason: string;
       validCardIds: string[];
+      /** Optional fuller list of cards to display (e.g. all 5 looked cards, with only validCardIds selectable). */
+      displayCardIds?: string[];
       min: number;
       max: number;
     }

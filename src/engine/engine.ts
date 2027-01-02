@@ -1868,22 +1868,34 @@ function continueEffectResolution(
       }
     } else if (eff.type === 'LOOK_TOP_RIDE_AND_BOTTOM_REST') {
       const looked = player.deck.splice(0, Math.min(eff.count, player.deck.length));
-      const matchId = looked.find((id) => getCardDef(registry, state.cards[id]).name === eff.exactName);
-      if (matchId) {
+      if (looked.length > 0) {
+        const matchId = looked.find(
+          (id) => getCardDef(registry, state.cards[id]).name === eff.exactName
+        );
         pe.step = 'SELECT_LOOK_TOP_RIDE';
         pe.lookedCardIds = looked;
-        state.prompt = {
-          type: 'CHOOSE_CARD',
-          playerId: pe.playerId,
-          reason: `Superior Ride "${eff.exactName}" from top ${eff.count} cards (or select 0 to decline)`,
-          validCardIds: [matchId],
-          min: 0,
-          max: 1,
-        };
+        if (matchId) {
+          state.prompt = {
+            type: 'CHOOSE_CARD',
+            playerId: pe.playerId,
+            reason: `Top ${looked.length} cards: select "${eff.exactName}" to Superior Ride (rest go to bottom)`,
+            validCardIds: [matchId],
+            displayCardIds: looked,
+            min: 0,
+            max: 1,
+          };
+        } else {
+          state.prompt = {
+            type: 'CHOOSE_CARD',
+            playerId: pe.playerId,
+            reason: `Top ${looked.length} cards: no "${eff.exactName}" found (all go to bottom of deck)`,
+            validCardIds: [],
+            displayCardIds: looked,
+            min: 0,
+            max: 0,
+          };
+        }
         return;
-      } else {
-        // Put all looked cards on the bottom of deck
-        player.deck.push(...looked);
       }
     } else if (eff.type === 'LOOK_TOP_SEARCH_TO_HAND') {
       const looked = player.deck.splice(0, Math.min(eff.count, player.deck.length));
@@ -2132,11 +2144,14 @@ function continueEffectResolution(
         return;
       }
     } else if (eff.type === 'CALL_FROM_HAND_TO_RC') {
+      const hasOpen =
+        !eff.openOnly ||
+        (['FL', 'FR', 'BL', 'BC', 'BR'] as RearguardCircleId[]).some((c) => !player.circles[c]);
       const matches = player.hand.filter((id) => {
         const d = getCardDef(registry, state.cards[id]);
         return !eff.clan || d.clan === eff.clan;
       });
-      if (matches.length > 0) {
+      if (hasOpen && matches.length > 0) {
         pe.step = 'SELECT_CALL_CARD_FROM_HAND';
         pe.pendingCallFromZone = 'HAND';
         pe.pendingCallOpenOnly = eff.openOnly;
@@ -2891,6 +2906,19 @@ function advanceGame(
       const oppVg = getVanguard(state, opponentOf(state.activePlayer));
       if (oppVg) {
         queueAutoAbilities(state, registry, 'OPPONENT_RIDE_PHASE_START', oppVg.instanceId);
+      }
+      if (state.pendingAutos.length > 0) continue;
+      return;
+    }
+
+    if (
+      state.phase === 'RIDE' &&
+      state.cannotNormalRideThisTurn.includes(state.activePlayer)
+    ) {
+      state.phase = 'MAIN';
+      emit(state, events, 'PHASE_CHANGED', state.activePlayer, { phase: 'MAIN' });
+      for (const uId of getFieldUnitIds(state, state.activePlayer)) {
+        queueAutoAbilities(state, registry, 'MAIN_PHASE_START', uId);
       }
       if (state.pendingAutos.length > 0) continue;
       return;

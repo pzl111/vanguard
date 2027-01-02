@@ -2272,7 +2272,8 @@ export class MinimalVanguardApp {
   private renderVisualCardPicker(
     playerId: PlayerId,
     cardIds: string[],
-    showDamageFaceState: boolean
+    showDamageFaceState: boolean,
+    selectableIds?: Set<string>
   ): HTMLElement {
     const row = document.createElement('div');
     row.className = 'card-picker-row';
@@ -2281,9 +2282,11 @@ export class MinimalVanguardApp {
       if (!card) continue;
       const def = getCardDef(CARD_REGISTRY, card);
       const stats = getEffectiveStats(this.state, CARD_REGISTRY, cId);
+      const isSelectable = !selectableIds || selectableIds.has(cId);
 
       const tile = document.createElement('div');
       tile.className = 'picker-card';
+      if (!isSelectable) tile.classList.add('is-unselectable');
 
       const thumb = document.createElement('div');
       thumb.className = 'picker-card-thumb';
@@ -2319,6 +2322,7 @@ export class MinimalVanguardApp {
       }
 
       this.attachHoldToInspect(tile, cId, () => {
+        if (!isSelectable) return;
         playCardClickSound();
         if (this.state.prompt?.type === 'CHOOSE_CARD') {
           this.handleChooseCardClick(cId);
@@ -3306,9 +3310,15 @@ export class MinimalVanguardApp {
           if (isMulti) {
             const count = this.chooseCardSelection.size;
             const canConfirm = count >= prompt.min && count <= prompt.max;
+            const btnLabel =
+              prompt.min === 0 && prompt.max === 1
+                ? count === 0
+                  ? 'Decline'
+                  : 'Confirm'
+                : `Confirm (${count}/${prompt.max})`;
             const confirmBtn = this.makeBtn(
-              `Confirm (${count}/${prompt.max})`,
-              'gold',
+              btnLabel,
+              count === 0 && prompt.min === 0 ? 'ghost' : 'gold',
               () => {
                 if (!canConfirm) return;
                 this.dispatch({
@@ -3324,31 +3334,52 @@ export class MinimalVanguardApp {
         } else {
           const modal = document.createElement('div');
           modal.className = 'picker-modal is-card-select';
-          modal.innerHTML = `
-            <div class="picker-header">
-              <div class="picker-title">Choose Cards</div>
-            </div>
-          `;
+          const header = document.createElement('div');
+          header.className = 'picker-header';
+          const titleEl = document.createElement('div');
+          titleEl.className = 'picker-title';
+          titleEl.textContent =
+            prompt.min === 0 && prompt.max === 0 ? 'Revealed Cards' : 'Choose Cards';
+          header.appendChild(titleEl);
+          if (prompt.reason) {
+            const subEl = document.createElement('div');
+            subEl.className = 'picker-sub';
+            subEl.textContent = prompt.reason;
+            header.appendChild(subEl);
+          }
+          modal.appendChild(header);
+          const displayIds = prompt.displayCardIds ?? prompt.validCardIds;
+          const selectableSet = prompt.displayCardIds ? new Set(prompt.validCardIds) : undefined;
           modal.appendChild(
-            this.renderVisualCardPicker(prompt.playerId, prompt.validCardIds, false)
+            this.renderVisualCardPicker(prompt.playerId, displayIds, false, selectableSet)
           );
           if (isMulti) {
             const count = this.chooseCardSelection.size;
             const canConfirm = count >= prompt.min && count <= prompt.max;
             const confirmRow = document.createElement('div');
             confirmRow.className = 'picker-footer';
-            const confirmBtn = this.makeBtn(
-              `Confirm (${count}/${prompt.max})`,
-              'gold',
-              () => {
-                if (!canConfirm) return;
-                this.dispatch({
-                  type: 'RESPOND_PROMPT',
-                  playerId: prompt.playerId,
-                  selectedIds: [...this.chooseCardSelection],
-                });
-              }
-            );
+            const btnLabel =
+              prompt.min === 0 && prompt.max === 0
+                ? 'Continue'
+                : prompt.min === 0 && prompt.max === 1
+                  ? count === 0
+                    ? 'Decline'
+                    : 'Confirm'
+                  : `Confirm (${count}/${prompt.max})`;
+            const btnStyle =
+              prompt.min === 0 && prompt.max === 0
+                ? 'gold'
+                : count === 0 && prompt.min === 0
+                  ? 'ghost'
+                  : 'gold';
+            const confirmBtn = this.makeBtn(btnLabel, btnStyle, () => {
+              if (!canConfirm) return;
+              this.dispatch({
+                type: 'RESPOND_PROMPT',
+                playerId: prompt.playerId,
+                selectedIds: [...this.chooseCardSelection],
+              });
+            });
             confirmBtn.disabled = !canConfirm;
             confirmRow.appendChild(confirmBtn);
             modal.appendChild(confirmRow);
@@ -3493,11 +3524,15 @@ export class MinimalVanguardApp {
       const vgGrade = vgId ? getEffectiveStats(this.state, CARD_REGISTRY, vgId).grade : 0;
       const selCard = this.selectedHandCardId ? this.state.cards[this.selectedHandCardId] : null;
       const selDef = selCard ? getCardDef(CARD_REGISTRY, selCard) : null;
+      const cannotNormalRide = this.state.cannotNormalRideThisTurn.includes(viewing);
       const canRideSel =
         !!this.selectedHandCardId &&
         canRideFromHand(this.state, CARD_REGISTRY, viewing, this.selectedHandCardId);
 
-      if (selDef && canRideSel) {
+      if (cannotNormalRide) {
+        guideText = 'You cannot normal ride during this Ride Phase';
+        guideAccent = false;
+      } else if (selDef && canRideSel) {
         guideText = `Click your Vanguard circle to ride ${selDef.name}`;
         guideAccent = true;
       } else if (selDef) {
@@ -3527,7 +3562,7 @@ export class MinimalVanguardApp {
       }
 
       dock.appendChild(
-        this.makeBtn('Skip Ride', 'ghost', () =>
+        this.makeBtn(cannotNormalRide ? 'Main Phase' : 'Skip Ride', 'ghost', () =>
           this.dispatch({ type: 'SKIP_RIDE', playerId: viewing })
         )
       );

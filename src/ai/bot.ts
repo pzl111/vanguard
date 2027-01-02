@@ -230,7 +230,22 @@ export function chooseBotInput(
         return {
           type: 'RESPOND_PROMPT',
           playerId: botId,
-          selectedIds: sorted.slice(0, prompt.min),
+          selectedIds: sorted.slice(0, prompt.max),
+        };
+      }
+      // 3b. Calling a unit from hand to RC: pick highest-power non-sentinel/non-trigger
+      if (step === 'SELECT_CALL_CARD_FROM_HAND') {
+        const sorted = [...prompt.validCardIds].sort((a, b) => {
+          const da = getCardDef(registry, state.cards[a]);
+          const db = getCardDef(registry, state.cards[b]);
+          const aKeep = da.tags?.includes('SENTINEL') || da.triggerType ? 1 : 0;
+          const bKeep = db.tags?.includes('SENTINEL') || db.triggerType ? 1 : 0;
+          return aKeep - bKeep || db.basePower - da.basePower;
+        });
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botId,
+          selectedIds: sorted.slice(0, prompt.max),
         };
       }
       // 4. Retiring / sacrificing own RGs (or Stil Vampir picking weakest opp RG): pick lowest power
@@ -289,6 +304,10 @@ export function chooseBotInput(
   const vgDef = vg ? getCardDef(registry, vg) : null;
 
   if (state.phase === 'RIDE') {
+    if (state.cannotNormalRideThisTurn.includes(botId)) {
+      return { type: 'SKIP_RIDE', playerId: botId };
+    }
+
     // Prefer +1 Grade ride
     const nextGradeCandidates = bot.hand
       .map((id) => ({ id, def: getCardDef(registry, state.cards[id]) }))

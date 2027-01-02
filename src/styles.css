@@ -1356,6 +1356,12 @@ body {
   box-shadow: none;
 }
 
+.picker-modal.is-card-select .picker-card.is-unselectable {
+  opacity: 0.42;
+  filter: saturate(0.55);
+  cursor: default;
+}
+
 .picker-modal.is-card-select .picker-card-thumb {
   height: auto;
   aspect-ratio: 400 / 580;
