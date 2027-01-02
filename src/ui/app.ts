@@ -11,9 +11,13 @@ import {
   pickRandomPresetDeck,
 } from './deckBuilder.ts';
 import {
+  clearOnlineSession,
+  loadOnlineSession,
+  saveOnlineSession,
   type InputBroadcastPayload,
   type MatchStartPayload,
   OnlineRoomClient,
+  type SavedOnlineSession,
 } from '../net/multiplayer.ts';
 import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import {
@@ -101,7 +105,6 @@ export interface AppOptions {
 export class MinimalVanguardApp {
   private root: HTMLElement;
   private state!: GameState;
-  private lastError: string | null = null;
   private viewMode: '3D' | '2D' = '3D';
   private vsBot = true;
   private onlineRoom: OnlineRoomClient | null = null;
@@ -111,6 +114,10 @@ export class MinimalVanguardApp {
   private remoteDrainTimer: number | null = null;
   private isApplyingRemoteInput = false;
   private pendingOnlineRedraws: Partial<Record<PlayerId, string[]>> = {};
+  private disconnectTimer: number | null = null;
+  private disconnectDeadlineMs: number | null = null;
+  private disconnectedOpponentName: string | null = null;
+  private rejoinTimeoutTimer: number | null = null;
   private rematchRequested = false;
   private lastMenuView: MenuViewKind = 'MAIN_MENU';
   private fixedSeed?: number;
@@ -272,8 +279,12 @@ export class MinimalVanguardApp {
     }
     this.newGame(!options.skipDeckSetup);
     if (!options.skipDeckSetup) {
+      const savedSession = loadOnlineSession();
       const inviteRoom = this.getInviteRoomFromUrl();
-      if (inviteRoom) {
+      if (savedSession) {
+        this.lastMenuView = 'MULTIPLAYER';
+        this.attemptRejoinOnlineMatch(savedSession);
+      } else if (inviteRoom) {
         this.lastMenuView = 'MULTIPLAYER';
         this.openDeckBuilder(false, 'MULTIPLAYER', inviteRoom);
       } else {
@@ -530,7 +541,6 @@ export class MinimalVanguardApp {
       registry: CARD_REGISTRY,
     });
     this.state = res.state;
-    this.lastError = null;
     this.undoStack = [];
     this.redoStack = [];
     this.cameraPan = 'CENTER';
@@ -564,7 +574,44 @@ export class MinimalVanguardApp {
     return roomParam || null;
   }
 
+  private clearDisconnectCountdown(): void {
+    if (this.disconnectTimer !== null) {
+      window.clearInterval(this.disconnectTimer);
+      this.disconnectTimer = null;
+    }
+    this.disconnectDeadlineMs = null;
+    this.disconnectedOpponentName = null;
+  }
+
+  private startDisconnectCountdown(opponentName: string): void {
+    if (this.state.phase === 'GAME_OVER' || !this.onlineRole) return;
+    this.clearDisconnectCountdown();
+    this.disconnectedOpponentName = opponentName;
+    this.disconnectDeadlineMs = Date.now() + 30_000;
+    this.render();
+
+    this.disconnectTimer = window.setInterval(() => {
+      if (!this.disconnectDeadlineMs || !this.onlineRole || this.state.phase === 'GAME_OVER') {
+        this.clearDisconnectCountdown();
+        return;
+      }
+      const remainingMs = this.disconnectDeadlineMs - Date.now();
+      if (remainingMs <= 0) {
+        const oppRole = opponentOf(this.onlineRole);
+        this.clearDisconnectCountdown();
+        this.applyOnlineForfeit(oppRole, 'DISCONNECTED');
+        return;
+      }
+      this.render();
+    }, 1000);
+  }
+
   private disconnectOnlineRoom(notifyLeave = false): void {
+    this.clearDisconnectCountdown();
+    if (this.rejoinTimeoutTimer !== null) {
+      window.clearTimeout(this.rejoinTimeoutTimer);
+      this.rejoinTimeoutTimer = null;
+    }
     if (this.remoteDrainTimer !== null) {
       window.clearTimeout(this.remoteDrainTimer);
       this.remoteDrainTimer = null;
@@ -574,6 +621,7 @@ export class MinimalVanguardApp {
     this.pendingOnlineRedraws = {};
     this.rematchRequested = false;
     this.onlineStatusBanner = null;
+    clearOnlineSession();
     if (this.onlineRoom) {
       const room = this.onlineRoom;
       const role = this.onlineRole;
@@ -595,9 +643,11 @@ export class MinimalVanguardApp {
 
   private applyOnlineForfeit(
     forfeitingPlayer: PlayerId,
-    reason: 'SURRENDER' | 'LEFT'
+    reason: 'SURRENDER' | 'LEFT' | 'DISCONNECTED'
   ): void {
     if (this.state.phase === 'GAME_OVER') return;
+    this.clearDisconnectCountdown();
+    clearOnlineSession();
     const winner = opponentOf(forfeitingPlayer);
     const forfeiterName = this.state.players[forfeitingPlayer].name;
     this.state = {
@@ -607,7 +657,9 @@ export class MinimalVanguardApp {
       winReason:
         reason === 'SURRENDER'
           ? `${forfeiterName} surrendered`
-          : `${forfeiterName} left the match`,
+          : reason === 'DISCONNECTED'
+            ? `${forfeiterName} disconnected`
+            : `${forfeiterName} left the match`,
       prompt: null,
     };
     this.pendingOnlineRedraws = {};
@@ -624,11 +676,155 @@ export class MinimalVanguardApp {
     this.applyOnlineForfeit(this.onlineRole, 'SURRENDER');
   }
 
+  private persistOnlineSession(): void {
+    if (!this.onlineRoom || !this.onlineRole || !this.onlineRoom.matchId || !this.state) return;
+    if (this.state.phase === 'GAME_OVER') {
+      clearOnlineSession();
+      return;
+    }
+    saveOnlineSession({
+      roomCode: this.onlineRoom.roomCode,
+      role: this.onlineRole,
+      clientId: this.onlineRoom.clientId,
+      playerName: this.onlineRoom.localName,
+      matchId: this.onlineRoom.matchId,
+      seq: this.onlineRoom.seq,
+      state: this.state,
+      pendingRedraws: { ...this.pendingOnlineRedraws },
+      deck: this.onlineRole === 'P1' ? this.p1Deck : this.p2Deck,
+      p1Deck: this.p1Deck,
+      p2Deck: this.p2Deck,
+      savedAt: Date.now(),
+    });
+  }
+
+  private bindOnlineRoomCallbacks(room: OnlineRoomClient): void {
+    room.setCallbacks({
+      onMatchStart: (nextPayload, nextRole) => {
+        this.startOnlineMatch(room, nextPayload, nextRole);
+      },
+      onRemoteInput: (msg) => {
+        this.remoteInputQueue.push(msg);
+        this.remoteInputQueue.sort((a, b) => a.seq - b.seq);
+        this.drainRemoteInputQueue();
+      },
+      onRemoteRedraw: (msg) => {
+        this.pendingOnlineRedraws[msg.playerId] = msg.returnCardIds;
+        this.persistOnlineSession();
+        this.tryResolveSimultaneousOnlineRedraws();
+      },
+      onRemoteForfeit: (msg) => {
+        this.applyOnlineForfeit(msg.playerId, msg.reason);
+      },
+      onSyncRequested: () => {
+        if (this.onlineRoom && this.state) {
+          void this.onlineRoom.sendStateSync(
+            this.state,
+            this.onlineRoom.seq,
+            this.pendingOnlineRedraws
+          );
+        }
+      },
+      onSyncState: (sync) => {
+        if (this.rejoinTimeoutTimer !== null) {
+          window.clearTimeout(this.rejoinTimeoutTimer);
+          this.rejoinTimeoutTimer = null;
+        }
+        this.clearDisconnectCountdown();
+        this.remoteInputQueue = [];
+        this.pendingOnlineRedraws = sync.pendingRedraws ? { ...sync.pendingRedraws } : {};
+        this.state = sync.state;
+        this.clearSelections();
+        this.onlineStatusBanner = null;
+        this.persistOnlineSession();
+        this.closeDeckBuilder();
+        this.render(true);
+        startBattleMusic();
+      },
+      onOpponentDisconnected: (name) => {
+        this.startDisconnectCountdown(name);
+      },
+      onOpponentReconnected: (name) => {
+        if (this.rejoinTimeoutTimer !== null) {
+          window.clearTimeout(this.rejoinTimeoutTimer);
+          this.rejoinTimeoutTimer = null;
+        }
+        this.clearDisconnectCountdown();
+        this.onlineStatusBanner = `${name} reconnected!`;
+        if (this.onlineRoom && this.state) {
+          void this.onlineRoom.sendStateSync(
+            this.state,
+            this.onlineRoom.seq,
+            this.pendingOnlineRedraws
+          );
+        }
+        this.render();
+        window.setTimeout(() => {
+          if (this.onlineStatusBanner === `${name} reconnected!`) {
+            this.onlineStatusBanner = null;
+            this.render();
+          }
+        }, 2500);
+      },
+      onError: (msg) => {
+        this.onlineStatusBanner = msg;
+        this.render();
+      },
+    });
+  }
+
+  private attemptRejoinOnlineMatch(session: SavedOnlineSession): void {
+    this.p1Deck = session.p1Deck;
+    this.p2Deck = session.p2Deck;
+    this.vsBot = false;
+    this.revealOpponentHand = false;
+    this.onlineRole = session.role;
+    this.state = session.state;
+    this.pendingOnlineRedraws = session.pendingRedraws ? { ...session.pendingRedraws } : {};
+    this.clearSelections();
+    this.onlineStatusBanner = `Reconnecting to room ${session.roomCode}...`;
+
+    const room = new OnlineRoomClient({
+      onMatchStart: () => {},
+      onRemoteInput: () => {},
+      onSyncRequested: () => {},
+      onSyncState: () => {},
+    });
+    this.onlineRoom = room;
+    this.bindOnlineRoomCallbacks(room);
+    this.render(true);
+
+    this.rejoinTimeoutTimer = window.setTimeout(() => {
+      this.rejoinTimeoutTimer = null;
+      if (this.onlineStatusBanner === `Reconnecting to room ${session.roomCode}...`) {
+        this.onlineStatusBanner = null;
+        if (this.onlineRole) {
+          const oppName = this.state.players[opponentOf(this.onlineRole)].name;
+          this.startDisconnectCountdown(oppName);
+        }
+      }
+    }, 5000);
+
+    void room.rejoinRoom(session).catch(() => {
+      if (this.rejoinTimeoutTimer !== null) {
+        window.clearTimeout(this.rejoinTimeoutTimer);
+        this.rejoinTimeoutTimer = null;
+      }
+      this.disconnectOnlineRoom(false);
+      this.openDeckBuilder(false, 'MULTIPLAYER');
+    });
+  }
+
   private startOnlineMatch(
     room: OnlineRoomClient,
     payload: MatchStartPayload,
     localRole: PlayerId
   ): void {
+    this.clearDisconnectCountdown();
+    if (this.rejoinTimeoutTimer !== null) {
+      window.clearTimeout(this.rejoinTimeoutTimer);
+      this.rejoinTimeoutTimer = null;
+    }
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
       this.botTimer = null;
@@ -658,57 +854,7 @@ export class MinimalVanguardApp {
     this.p1Deck = payload.p1Deck;
     this.p2Deck = payload.p2Deck;
 
-    room.setCallbacks({
-      onMatchStart: (nextPayload, nextRole) => {
-        this.startOnlineMatch(room, nextPayload, nextRole);
-      },
-      onRemoteInput: (msg) => {
-        this.remoteInputQueue.push(msg);
-        this.remoteInputQueue.sort((a, b) => a.seq - b.seq);
-        this.drainRemoteInputQueue();
-      },
-      onRemoteRedraw: (msg) => {
-        this.pendingOnlineRedraws[msg.playerId] = msg.returnCardIds;
-        this.tryResolveSimultaneousOnlineRedraws();
-      },
-      onRemoteForfeit: (msg) => {
-        this.applyOnlineForfeit(msg.playerId, msg.reason);
-      },
-      onSyncRequested: () => {
-        if (this.onlineRoom) {
-          void this.onlineRoom.sendStateSync(this.state, this.onlineRoom.seq);
-        }
-      },
-      onSyncState: (sync) => {
-        this.remoteInputQueue = [];
-        this.pendingOnlineRedraws = {};
-        this.state = sync.state;
-        this.clearSelections();
-        this.onlineStatusBanner = null;
-        this.render(true);
-      },
-      onOpponentDisconnected: (name) => {
-        this.onlineStatusBanner = `${name} disconnected — waiting for reconnect...`;
-        this.render();
-      },
-      onOpponentReconnected: (name) => {
-        this.onlineStatusBanner = `${name} reconnected!`;
-        if (this.onlineRoom) {
-          void this.onlineRoom.sendStateSync(this.state, this.onlineRoom.seq);
-        }
-        this.render();
-        window.setTimeout(() => {
-          if (this.onlineStatusBanner === `${name} reconnected!`) {
-            this.onlineStatusBanner = null;
-            this.render();
-          }
-        }, 2500);
-      },
-      onError: (msg) => {
-        this.onlineStatusBanner = msg;
-        this.render();
-      },
-    });
+    this.bindOnlineRoomCallbacks(room);
 
     this.closeDeckBuilder();
     if (this.scene3d) {
@@ -732,7 +878,7 @@ export class MinimalVanguardApp {
       registry: CARD_REGISTRY,
     });
     this.state = res.state;
-    this.lastError = null;
+    this.persistOnlineSession();
     this.undoStack = [];
     this.redoStack = [];
     this.cameraPan = 'CENTER';
@@ -801,6 +947,7 @@ export class MinimalVanguardApp {
     const ids = [...returnCardIds];
     this.pendingOnlineRedraws[this.onlineRole] = ids;
     this.redrawSelection.clear();
+    this.persistOnlineSession();
     void this.onlineRoom.sendRedrawChoice(this.onlineRole, ids);
     this.tryResolveSimultaneousOnlineRedraws();
     this.render();
@@ -877,7 +1024,6 @@ export class MinimalVanguardApp {
       }
     }
     this.state = target;
-    this.lastError = null;
     this.clearSelections();
     this.revealEl?.classList.add('hidden');
     this.render();
@@ -910,7 +1056,6 @@ export class MinimalVanguardApp {
       }
     }
     this.state = target;
-    this.lastError = null;
     this.clearSelections();
     this.revealEl?.classList.add('hidden');
     this.render();
@@ -1854,6 +1999,7 @@ export class MinimalVanguardApp {
       for (const ci of committedInputs) {
         void this.onlineRoom.sendInput(ci);
       }
+      this.persistOnlineSession();
     }
 
     if (collectedEvents.some((e) => e.type === 'UNIT_BOOSTED')) {
@@ -1974,17 +2120,22 @@ export class MinimalVanguardApp {
     const prevSnapshot = structuredClone(this.state);
     const res = applyInput(this.state, CARD_REGISTRY, input);
     let nextBotDelay = 1250;
-    if (res.error) {
-      this.lastError = res.error;
-    } else {
+    if (!res.error) {
       if (this.isOnline() && !this.isApplyingRemoteInput && this.onlineRoom) {
         void this.onlineRoom.sendInput(input);
       }
       this.undoStack.push(prevSnapshot);
       if (this.undoStack.length > 100) this.undoStack.shift();
       this.redoStack = [];
-      this.lastError = null;
       this.state = res.state;
+      if (this.isOnline()) {
+        if (this.state.phase === 'GAME_OVER') {
+          this.clearDisconnectCountdown();
+          clearOnlineSession();
+        } else {
+          this.persistOnlineSession();
+        }
+      }
       this.clearSelections();
       const hasStandUpEv = res.events.some((e) => e.type === 'STAND_UP_VANGUARD');
       if (hasStandUpEv) {
@@ -2228,7 +2379,7 @@ export class MinimalVanguardApp {
   }
 
   private onCircleClick(playerId: PlayerId, circleId: CircleId, isTopPlayer: boolean): void {
-    if (this.isPresentingReveal) return;
+    if (this.isPresentingReveal || this.isOpponentTurn()) return;
     const viewing = this.getViewingPlayer();
     const prompt = this.state.prompt;
     const unitId = this.state.players[playerId].circles[circleId];
@@ -2440,7 +2591,7 @@ export class MinimalVanguardApp {
   }
 
   private onHandCardClick(cId: string): void {
-    if (this.isPresentingReveal) return;
+    if (this.isPresentingReveal || this.isOpponentTurn()) return;
     const viewing = this.getViewingPlayer();
     const prompt = this.state.prompt;
     if (this.getDisabledHandCardIds(viewing).has(cId)) {
@@ -3508,6 +3659,14 @@ export class MinimalVanguardApp {
       overlay.addEventListener('pointerdown', (e) => e.stopPropagation());
       overlay.addEventListener('click', (e) => e.stopPropagation());
 
+      const winReason = this.state.winReason ?? '';
+      if (/surrendered|disconnected|left the match/i.test(winReason)) {
+        const reasonBadge = document.createElement('div');
+        reasonBadge.className = 'gameover-reason-badge';
+        reasonBadge.textContent = winReason;
+        overlay.appendChild(reasonBadge);
+      }
+
       const stage = document.createElement('div');
       stage.className = 'gameover-stage';
 
@@ -3590,9 +3749,6 @@ export class MinimalVanguardApp {
     } else if (this.isOpponentTurn()) {
       // Keep human action controls hidden while the opponent acts
       if (this.isOnline()) {
-        if (this.onlineStatusBanner) {
-          guideText = this.onlineStatusBanner;
-        }
         const oppName = this.state.players[opp].name;
         const waitBar = document.createElement('div');
         waitBar.className = 'online-wait-dock-bar';
@@ -4310,6 +4466,19 @@ export class MinimalVanguardApp {
       }
     }
 
+    if (this.isOnline() && (this.disconnectedOpponentName || this.onlineStatusBanner)) {
+      const connBanner = document.createElement('div');
+      const isWarning = Boolean(this.disconnectedOpponentName);
+      connBanner.className = `online-conn-banner${isWarning ? ' is-warn' : ''}`;
+      if (this.disconnectedOpponentName && this.disconnectDeadlineMs) {
+        const secs = Math.max(0, Math.ceil((this.disconnectDeadlineMs - Date.now()) / 1000));
+        connBanner.textContent = `⚠ ${this.disconnectedOpponentName} disconnected — waiting for reconnect (${secs}s)…`;
+      } else {
+        connBanner.textContent = this.onlineStatusBanner ?? '';
+      }
+      topCenter.appendChild(connBanner);
+    }
+
     if (guideText && !mobilePortrait) {
       const guide = document.createElement('div');
       guide.className = `guide-banner ${guideAccent ? 'accent' : ''}`;
@@ -4426,13 +4595,6 @@ export class MinimalVanguardApp {
       }
 
       this.hudLayer.append(leftBtn, rightBtn);
-    }
-
-    if (this.lastError) {
-      const err = document.createElement('div');
-      err.className = 'toast-error';
-      err.textContent = this.lastError;
-      topCenter.appendChild(err);
     }
 
     // Compact Soul / Drop / Bind Zone Viewer Modal

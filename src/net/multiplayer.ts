@@ -54,6 +54,67 @@ export interface SyncStatePayload {
   matchId: string;
   seq: number;
   state: GameState;
+  pendingRedraws?: Partial<Record<PlayerId, string[]>>;
+}
+
+export interface SavedOnlineSession {
+  roomCode: string;
+  role: PlayerId;
+  clientId: string;
+  playerName: string;
+  matchId: string;
+  seq: number;
+  state: GameState;
+  pendingRedraws?: Partial<Record<PlayerId, string[]>>;
+  deck: DeckConfig;
+  p1Deck: DeckConfig;
+  p2Deck: DeckConfig;
+  savedAt: number;
+}
+
+const ONLINE_SESSION_KEY = 'vg_active_online_session';
+const ONLINE_SESSION_TTL_MS = 15 * 60 * 1000;
+
+export function saveOnlineSession(session: SavedOnlineSession): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    window.sessionStorage.setItem(ONLINE_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+export function loadOnlineSession(): SavedOnlineSession | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(ONLINE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedOnlineSession;
+    if (
+      !parsed?.roomCode ||
+      !parsed?.matchId ||
+      !parsed?.role ||
+      !parsed?.clientId ||
+      !parsed?.state ||
+      Date.now() - (parsed.savedAt ?? 0) > ONLINE_SESSION_TTL_MS
+    ) {
+      clearOnlineSession();
+      return null;
+    }
+    return parsed;
+  } catch {
+    clearOnlineSession();
+    return null;
+  }
+}
+
+export function clearOnlineSession(): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    window.sessionStorage.removeItem(ONLINE_SESSION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export interface RematchReadyPayload {
@@ -124,7 +185,7 @@ export class OnlineRoomClient {
   private channel: RealtimeChannel | null = null;
   private callbacks: OnlineRoomCallbacks;
 
-  public readonly clientId: string = makeClientId();
+  public clientId: string = makeClientId();
   public roomCode = '';
   public localRole: PlayerId = 'P1';
   public localName = 'Player';
@@ -182,11 +243,26 @@ export class OnlineRoomClient {
     return code;
   }
 
+  public async rejoinRoom(session: SavedOnlineSession): Promise<void> {
+    this.clientId = session.clientId;
+    await this.connect(
+      session.roomCode,
+      session.role,
+      session.playerName,
+      session.deck,
+      session.matchId,
+      session.seq
+    );
+    await this.requestSync();
+  }
+
   private async connect(
     code: string,
     role: PlayerId,
     playerName: string,
-    deck: DeckConfig
+    deck: DeckConfig,
+    existingMatchId?: string,
+    existingSeq = 0
   ): Promise<void> {
     await this.disconnect();
 
@@ -195,10 +271,10 @@ export class OnlineRoomClient {
     this.localRole = role;
     this.localName = playerName.trim() || (role === 'P1' ? 'Player 1' : 'Player 2');
     this.localDeck = { starter: deck.starter, deck: [...deck.deck] };
-    this.matchId = '';
-    this.seq = 0;
-    this.matchStarted = false;
-    this.opponentPreviouslyPresent = false;
+    this.matchId = existingMatchId ?? '';
+    this.seq = existingSeq;
+    this.matchStarted = Boolean(existingMatchId);
+    this.opponentPreviouslyPresent = Boolean(existingMatchId);
     this.rematchReady = {};
 
     const ch = sb.channel(`vanguard-room-${code}`, {
@@ -255,6 +331,8 @@ export class OnlineRoomClient {
       const data = payload as SyncStatePayload;
       if (!data || !data.state) return;
       if (this.matchId && data.matchId !== this.matchId) return;
+      // Only adopt incoming sync if it is at least as recent as our local seq
+      if (data.seq < this.seq) return;
       this.matchId = data.matchId;
       this.seq = data.seq;
       this.matchStarted = true;
@@ -470,12 +548,17 @@ export class OnlineRoomClient {
     });
   }
 
-  public async sendStateSync(state: GameState, seq: number): Promise<void> {
+  public async sendStateSync(
+    state: GameState,
+    seq: number,
+    pendingRedraws?: Partial<Record<PlayerId, string[]>>
+  ): Promise<void> {
     if (!this.channel || !this.matchId) return;
     const payload: SyncStatePayload = {
       matchId: this.matchId,
       seq,
       state,
+      pendingRedraws,
     };
     await this.channel.send({
       type: 'broadcast',

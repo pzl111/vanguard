@@ -9721,8 +9721,10 @@ body {
   inset: 0;
   z-index: 90;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 18px;
   padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
   pointer-events: auto;
   backdrop-filter: blur(5px);
@@ -9880,16 +9882,49 @@ body {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
+  padding: 14px 24px;
   background: linear-gradient(
     90deg,
-    rgba(56, 189, 248, 0.08) 0%,
+    transparent 0%,
+    transparent 4%,
+    rgba(56, 189, 248, 0.04) 18%,
     rgba(10, 18, 36, 0.62) 50%,
-    rgba(244, 63, 94, 0.08) 100%
+    rgba(244, 63, 94, 0.04) 82%,
+    transparent 96%,
+    transparent 100%
   );
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(8px);
+  border-top: none;
+  border-bottom: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.gameover-scoreboard::before,
+.gameover-scoreboard::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 6%,
+    rgba(255, 255, 255, 0.06) 20%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 255, 255, 0.06) 80%,
+    transparent 94%,
+    transparent 100%
+  );
+}
+
+.gameover-scoreboard::before {
+  top: 0;
+}
+
+.gameover-scoreboard::after {
+  bottom: 0;
 }
 
 .gameover-score-side {
@@ -11114,4 +11149,91 @@ body {
   border: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+.online-conn-banner {
+  padding: 7px 16px;
+  border-radius: 0;
+  background: rgba(8, 15, 30, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.online-conn-banner.is-warn {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(45, 20, 6, 0.88);
+  color: #fde68a;
+}
+
+.gameover-reason-badge {
+  --reason-line: rgba(255, 255, 255, 0.24);
+  position: relative;
+  z-index: 3;
+  min-width: min(360px, 86vw);
+  padding: 9px 36px;
+  border-radius: 0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgba(241, 245, 249, 0.92);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 8%,
+    rgba(10, 18, 36, 0.24) 24%,
+    rgba(10, 18, 36, 0.68) 50%,
+    rgba(10, 18, 36, 0.24) 76%,
+    transparent 92%,
+    transparent 100%
+  );
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.gameover-reason-badge::before,
+.gameover-reason-badge::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 10%,
+    var(--reason-line) 50%,
+    transparent 90%,
+    transparent 100%
+  );
+}
+
+.gameover-reason-badge::before {
+  top: 0;
+}
+
+.gameover-reason-badge::after {
+  bottom: 0;
+}
+
+.gameover-overlay.is-victory .gameover-reason-badge {
+  --reason-line: rgba(245, 185, 66, 0.48);
+  color: #fde68a;
+}
+
+.gameover-overlay.is-defeat .gameover-reason-badge {
+  --reason-line: rgba(239, 68, 68, 0.48);
+  color: #fecaca;
 }
