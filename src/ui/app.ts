@@ -310,10 +310,8 @@ export class MinimalVanguardApp {
         }
         this.newGame(false);
       },
-      onOnline: ({ deck, deckLabel, p1Random }) => {
-        this.p1Deck = deck;
-        this.p1Random = p1Random;
-        this.openOnlineModal(deck, deckLabel);
+      onOnline: () => {
+        this.openOnlineModal();
       },
       onCancel: allowCancel
         ? () => {
@@ -542,25 +540,30 @@ export class MinimalVanguardApp {
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     if (!roomParam) return;
-    this.openOnlineModal(this.p1Deck, 'Selected Deck', roomParam);
+    this.openOnlineModal(roomParam);
   }
 
-  private openOnlineModal(
-    deck: DeckConfig,
-    deckLabel: string,
-    initialRoomCode?: string
-  ): void {
+  private openOnlineModal(initialRoomCode?: string): void {
+    if (!this.deckBuilder) return;
     this.closeOnlineModal?.();
+    const deckController = this.deckBuilder.createOnlineDeckController();
     this.closeOnlineModal = openOnlineRoomModal({
-      deck,
-      deckLabel,
+      deckController,
       initialRoomCode,
       onMatchReady: (room, payload, localRole) => {
         this.closeOnlineModal = null;
+        if (this.deckBuilder) {
+          this.p1Deck = this.deckBuilder.getP1Deck();
+          this.p1Random = this.deckBuilder.isP1Random();
+        }
         this.startOnlineMatch(room, payload, localRole);
       },
       onClose: () => {
         this.closeOnlineModal = null;
+        if (this.deckBuilder) {
+          this.p1Deck = this.deckBuilder.getP1Deck();
+          this.p1Random = this.deckBuilder.isP1Random();
+        }
       },
     });
   }

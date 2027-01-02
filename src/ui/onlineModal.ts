@@ -1,4 +1,3 @@
-import type { DeckConfig } from '../cards/registry.ts';
 import {
   isSupabaseConfigured,
   isValidRoomCode,
@@ -7,13 +6,13 @@ import {
   OnlineRoomClient,
 } from '../net/multiplayer.ts';
 import type { PlayerId } from '../engine/types.ts';
+import type { OnlineDeckController } from './deckBuilder.ts';
 import { playMenuClickSound } from './sound.ts';
 
 const PLAYER_NAME_STORAGE_KEY = 'vg_online_player_name';
 
 export interface OnlineModalOptions {
-  deck: DeckConfig;
-  deckLabel: string;
+  deckController: OnlineDeckController;
   initialRoomCode?: string;
   onMatchReady: (
     room: OnlineRoomClient,
@@ -48,18 +47,18 @@ export function getInviteLinkForRoom(code: string): string {
 
 export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
   const overlay = document.createElement('div');
-  overlay.className = 'online-modal-overlay';
+  overlay.className = 'mobile-drawer-backdrop online-modal-overlay';
 
   const card = document.createElement('div');
-  card.className = 'online-modal-card';
+  card.className = 'mobile-drawer online-modal-card';
   overlay.appendChild(card);
 
   let activeRoom: OnlineRoomClient | null = null;
   let handoffComplete = false;
   let mode: 'CHOOSING' | 'WAITING_HOST' | 'JOINING' = 'CHOOSING';
   let statusMessage = isSupabaseConfigured()
-    ? 'Create a private room or enter a friend’s code.'
-    : 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.';
+    ? ''
+    : 'Online multiplayer is not configured.';
   let statusTone: 'neutral' | 'ok' | 'err' = isSupabaseConfigured() ? 'neutral' : 'err';
   let currentRoomCode = normalizeRoomCode(options.initialRoomCode ?? '');
   let playerName = getSavedPlayerName() || 'Fighter';
@@ -115,16 +114,11 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     card.innerHTML = '';
 
     const head = document.createElement('div');
-    head.className = 'online-modal-head';
-    head.innerHTML = `
-      <div>
-        <div class="online-modal-kicker">SUPABASE REALTIME • LOCKSTEP</div>
-        <h2 class="online-modal-title">Online Duel</h2>
-      </div>
-    `;
+    head.className = 'mobile-drawer-head online-modal-head';
+    head.innerHTML = `<span>ONLINE DUEL</span>`;
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'online-modal-close';
+    closeBtn.className = 'mobile-drawer-close';
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.textContent = '✕';
     closeBtn.onclick = () => {
@@ -134,10 +128,22 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     head.appendChild(closeBtn);
     card.appendChild(head);
 
-    const deckBadge = document.createElement('div');
-    deckBadge.className = 'online-deck-badge';
-    deckBadge.innerHTML = `<span>Your Deck</span><strong>${options.deckLabel}</strong>`;
-    card.appendChild(deckBadge);
+    const deckWrap = document.createElement('div');
+    deckWrap.className = 'online-deck-card-wrap';
+    deckWrap.appendChild(
+      options.deckController.renderDeckCard({
+        disabled: mode !== 'CHOOSING',
+        onChanged: () => render(),
+        onNavigateOut: () => {
+          overlay.style.display = 'none';
+        },
+        onNavigateBack: () => {
+          overlay.style.display = '';
+          render();
+        },
+      })
+    );
+    card.appendChild(deckWrap);
 
     if (mode === 'WAITING_HOST') {
       const waitBox = document.createElement('div');
@@ -191,10 +197,12 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
       waitBox.appendChild(copyRow);
       card.appendChild(waitBox);
 
-      const statusEl = document.createElement('div');
-      statusEl.className = `online-status is-${statusTone}`;
-      statusEl.textContent = statusMessage;
-      card.appendChild(statusEl);
+      if (statusMessage) {
+        const statusEl = document.createElement('div');
+        statusEl.className = `online-status is-${statusTone}`;
+        statusEl.textContent = statusMessage;
+        card.appendChild(statusEl);
+      }
 
       const cancelWaitBtn = document.createElement('button');
       cancelWaitBtn.type = 'button';
@@ -207,7 +215,7 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
           activeRoom = null;
         }
         mode = 'CHOOSING';
-        statusMessage = 'Room cancelled.';
+        statusMessage = '';
         statusTone = 'neutral';
         render();
       };
@@ -216,6 +224,7 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     }
 
     const configured = isSupabaseConfigured();
+    const deckValid = options.deckController.isValid();
 
     const nameGroup = document.createElement('label');
     nameGroup.className = 'online-field';
@@ -236,9 +245,11 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     createBtn.type = 'button';
     createBtn.className = 'db-btn primary online-full-btn';
     createBtn.textContent = 'Create Room';
-    createBtn.disabled = !configured || mode === 'JOINING';
+    createBtn.disabled = !configured || !deckValid || mode === 'JOINING';
     createBtn.onclick = async () => {
       playMenuClickSound();
+      if (!options.deckController.isValid()) return;
+      const resolvedDeck = options.deckController.resolveDeckForMatch();
       const trimmedName = playerName.trim() || 'Player 1';
       playerName = trimmedName;
       savePlayerName(trimmedName);
@@ -248,7 +259,7 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
       render();
       try {
         activeRoom = makeRoomClient();
-        const code = await activeRoom.createRoom(trimmedName, options.deck);
+        const code = await activeRoom.createRoom(trimmedName, resolvedDeck);
         currentRoomCode = code;
         mode = 'WAITING_HOST';
         statusMessage = `Waiting for opponent to join room ${code}...`;
@@ -287,9 +298,10 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     joinBtn.type = 'button';
     joinBtn.className = 'db-btn accent-outline';
     joinBtn.textContent = mode === 'JOINING' ? 'Joining...' : 'Join Room';
-    joinBtn.disabled = !configured || mode === 'JOINING';
+    joinBtn.disabled = !configured || !deckValid || mode === 'JOINING';
     joinBtn.onclick = async () => {
       playMenuClickSound();
+      if (!options.deckController.isValid()) return;
       const code = normalizeRoomCode(codeInput.value);
       if (!isValidRoomCode(code)) {
         statusMessage = 'Enter a valid 5-character room code.';
@@ -297,6 +309,7 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
         render();
         return;
       }
+      const resolvedDeck = options.deckController.resolveDeckForMatch();
       const trimmedName = playerName.trim() || 'Player 2';
       playerName = trimmedName;
       savePlayerName(trimmedName);
@@ -307,7 +320,7 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
       render();
       try {
         activeRoom = makeRoomClient();
-        await activeRoom.joinRoom(code, trimmedName, options.deck);
+        await activeRoom.joinRoom(code, trimmedName, resolvedDeck);
         statusMessage = `Joined room ${code}! Waiting for host to start duel...`;
         statusTone = 'ok';
         render();
@@ -322,10 +335,12 @@ export function openOnlineRoomModal(options: OnlineModalOptions): () => void {
     joinRow.append(codeInput, joinBtn);
     card.appendChild(joinRow);
 
-    const statusEl = document.createElement('div');
-    statusEl.className = `online-status is-${statusTone}`;
-    statusEl.textContent = statusMessage;
-    card.appendChild(statusEl);
+    if (statusMessage) {
+      const statusEl = document.createElement('div');
+      statusEl.className = `online-status is-${statusTone}`;
+      statusEl.textContent = statusMessage;
+      card.appendChild(statusEl);
+    }
   };
 
   render();

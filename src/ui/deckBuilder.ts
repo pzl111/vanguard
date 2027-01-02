@@ -16,6 +16,17 @@ import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
 
+export interface OnlineDeckController {
+  renderDeckCard: (opts: {
+    disabled?: boolean;
+    onChanged: () => void;
+    onNavigateOut: () => void;
+    onNavigateBack: () => void;
+  }) => HTMLElement;
+  isValid: () => boolean;
+  resolveDeckForMatch: () => DeckConfig;
+}
+
 export interface DeckBuilderOptions {
   p1Deck: DeckConfig;
   p2Deck: DeckConfig;
@@ -31,11 +42,7 @@ export interface DeckBuilderOptions {
     p2Random: boolean;
     vsBot: boolean;
   }) => void;
-  onOnline?: (result: {
-    deck: DeckConfig;
-    deckLabel: string;
-    p1Random: boolean;
-  }) => void;
+  onOnline?: () => void;
   onCancel?: () => void;
 }
 
@@ -219,6 +226,7 @@ export class DeckBuilderOverlay {
   private randomPlayers: Record<PlayerId, boolean> = { P1: false, P2: false };
   private vsBot: boolean;
   private view: ViewState = { kind: 'LOBBY' };
+  private pendingReturnToLobby: (() => void) | null = null;
   private mobileTab: MobileTab = 'CATALOG';
   private clanFilter: ClanFilter = 'ALL';
   private gradeFilter: GradeFilter = 'ALL';
@@ -548,11 +556,65 @@ export class DeckBuilderOverlay {
       });
   }
 
+  public getP1Deck(): DeckConfig {
+    return cloneDeck(this.p1Deck);
+  }
+
+  public isP1Random(): boolean {
+    return this.randomPlayers.P1;
+  }
+
+  public createOnlineDeckController(): OnlineDeckController {
+    return {
+      renderDeckCard: ({ disabled, onChanged, onNavigateOut, onNavigateBack }) => {
+        const p1Val = validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY);
+        const p1Valid = this.randomPlayers.P1 || p1Val.valid;
+        return this.createLobbyPlayerBox(
+          'P1',
+          'Your Deck',
+          p1Valid,
+          this.randomPlayers.P1 ? [] : p1Val.errors,
+          {
+            disabled,
+            onRandom: () => {
+              this.randomPlayers.P1 = !this.randomPlayers.P1;
+              this.render();
+              onChanged();
+            },
+            onSelectPreset: () => {
+              onNavigateOut();
+              this.pendingReturnToLobby = onNavigateBack;
+              this.view = { kind: 'PRESETS', playerId: 'P1' };
+              this.render();
+            },
+            onEditDeck: () => {
+              onNavigateOut();
+              this.pendingReturnToLobby = onNavigateBack;
+              this.randomPlayers.P1 = false;
+              this.view = { kind: 'EDITOR', playerId: 'P1' };
+              this.mobileTab = 'CATALOG';
+              this.render();
+            },
+          }
+        );
+      },
+      isValid: () =>
+        this.randomPlayers.P1 ||
+        validateDeck(this.p1Deck.starter, this.p1Deck.deck, CARD_REGISTRY).valid,
+      resolveDeckForMatch: () => this.resolveDeckForStart('P1'),
+    };
+  }
+
   private render(): void {
     this.catalogObserver?.disconnect();
     this.catalogObserver = null;
     if (this.view.kind === 'LOBBY') {
       this.renderLobby();
+      if (this.pendingReturnToLobby) {
+        const cb = this.pendingReturnToLobby;
+        this.pendingReturnToLobby = null;
+        cb();
+      }
     } else if (this.view.kind === 'PRESETS') {
       this.renderPresetPicker(this.view.playerId, this.view.selectedClan);
     } else {
@@ -562,6 +624,131 @@ export class DeckBuilderOverlay {
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => fitButtonsIn(this.el));
     }
+  }
+
+  private createLobbyPlayerBox(
+    pid: PlayerId,
+    title: string,
+    valid: boolean,
+    errors: string[],
+    overrides?: {
+      disabled?: boolean;
+      onRandom?: () => void;
+      onSelectPreset?: () => void;
+      onEditDeck?: () => void;
+    }
+  ): HTMLElement {
+    const isRandom = this.randomPlayers[pid];
+    const deck = this.getDeck(pid);
+    const stats = getDeckStats(deck);
+    const preset = matchPreset(deck);
+    const cover = getDeckCoverCard(deck);
+    const starterDef = CARD_REGISTRY[deck.starter];
+    const clanTone = isRandom ? 'rp' : getClanTone(stats.clanLabel.split(' / ')[0]);
+
+    const box = document.createElement('div');
+    box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}${isRandom ? ' is-random' : ''}`;
+    box.dataset.playerCard = pid;
+
+    const hero = document.createElement('div');
+    hero.className = 'db-lobby-hero';
+
+    if (isRandom || cover) {
+      const coverWrap = document.createElement('div');
+      coverWrap.className = `db-lobby-cover-wrap${!isRandom ? ' is-vg-card' : ''}`;
+      if (isRandom) {
+        const img = document.createElement('img');
+        img.className = 'db-lobby-cover';
+        img.src = 'cards/card_back.webp';
+        img.alt = 'Cardfight!! Vanguard Card Back';
+        coverWrap.appendChild(img);
+      } else if (cover) {
+        const canvas = createCardFaceCanvas(cover, cover.basePower, cover.baseCritical);
+        canvas.classList.add('db-lobby-cover');
+        coverWrap.appendChild(canvas);
+      }
+      hero.appendChild(coverWrap);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'db-lobby-info';
+    const totalDisplay = isRandom ? 50 : stats.total;
+    info.innerHTML = `
+      <div class="db-lobby-role-row">
+        <span class="db-lobby-role">${title}</span>
+        <span class="db-lobby-status ${valid ? 'ok' : 'err'}">
+          ${valid ? `✓ ${totalDisplay}/50` : `⚠ ${totalDisplay}/50`}
+        </span>
+      </div>
+      <div class="db-lobby-deck-name">${isRandom ? 'Random Deck' : preset ? preset.name : 'Custom Deck'}</div>
+      <div class="db-lobby-clan">${isRandom ? '???' : stats.clanLabel}</div>
+      <div class="db-lobby-fv">Ace: ${isRandom ? '???' : (cover?.name ?? '—')}</div>
+      <div class="db-lobby-fv">FV: ${isRandom ? '???' : (starterDef?.name ?? 'None')}</div>
+    `;
+
+    const actions = document.createElement('div');
+    actions.className = 'db-lobby-player-actions';
+
+    const randomBtn = document.createElement('button');
+    randomBtn.type = 'button';
+    randomBtn.className = `db-btn ${isRandom ? 'selected-pill' : 'accent-outline'} db-lobby-random-btn`;
+    randomBtn.dataset.randomPlayer = pid;
+    randomBtn.textContent = isRandom ? 'Random ✓' : 'Random';
+    randomBtn.disabled = !!overrides?.disabled;
+    randomBtn.onclick = () => {
+      if (overrides?.onRandom) {
+        overrides.onRandom();
+      } else {
+        this.randomPlayers[pid] = !this.randomPlayers[pid];
+        this.render();
+      }
+    };
+
+    const presetBtn = document.createElement('button');
+    presetBtn.type = 'button';
+    presetBtn.className = 'db-btn accent-outline';
+    presetBtn.dataset.presetPlayer = pid;
+    presetBtn.textContent = 'Select Preset';
+    presetBtn.disabled = !!overrides?.disabled;
+    presetBtn.onclick = () => {
+      if (overrides?.onSelectPreset) {
+        overrides.onSelectPreset();
+      } else {
+        this.view = { kind: 'PRESETS', playerId: pid };
+        this.render();
+      }
+    };
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'db-btn secondary';
+    editBtn.dataset.editPlayer = pid;
+    editBtn.textContent = 'Edit Deck';
+    editBtn.disabled = !!overrides?.disabled;
+    editBtn.onclick = () => {
+      if (overrides?.onEditDeck) {
+        overrides.onEditDeck();
+      } else {
+        this.randomPlayers[pid] = false;
+        this.view = { kind: 'EDITOR', playerId: pid };
+        this.mobileTab = 'CATALOG';
+        this.render();
+      }
+    };
+
+    actions.append(randomBtn, presetBtn, editBtn);
+    info.appendChild(actions);
+
+    if (!valid && errors.length > 0) {
+      const err = document.createElement('div');
+      err.className = 'db-lobby-err';
+      err.textContent = errors[0];
+      info.appendChild(err);
+    }
+
+    hero.appendChild(info);
+    box.appendChild(hero);
+    return box;
   }
 
   /** Modern full-screen Match Setup screen showcasing each deck's main ace card */
@@ -596,113 +783,19 @@ export class DeckBuilderOverlay {
     const playersRow = document.createElement('div');
     playersRow.className = 'db-lobby-players';
 
-    const makePlayerBox = (pid: PlayerId, title: string, valid: boolean, errors: string[]) => {
-      const isRandom = this.randomPlayers[pid];
-      const deck = this.getDeck(pid);
-      const stats = getDeckStats(deck);
-      const preset = matchPreset(deck);
-      const cover = getDeckCoverCard(deck);
-      const starterDef = CARD_REGISTRY[deck.starter];
-      const clanTone = isRandom ? 'rp' : getClanTone(stats.clanLabel.split(' / ')[0]);
-
-      const box = document.createElement('div');
-      box.className = `db-lobby-player tone-${clanTone} ${valid ? 'is-valid' : 'is-invalid'}${isRandom ? ' is-random' : ''}`;
-      box.dataset.playerCard = pid;
-
-      const hero = document.createElement('div');
-      hero.className = 'db-lobby-hero';
-
-      if (isRandom || cover) {
-        const coverWrap = document.createElement('div');
-        coverWrap.className = `db-lobby-cover-wrap${!isRandom ? ' is-vg-card' : ''}`;
-        if (isRandom) {
-          const img = document.createElement('img');
-          img.className = 'db-lobby-cover';
-          img.src = 'cards/card_back.webp';
-          img.alt = 'Cardfight!! Vanguard Card Back';
-          coverWrap.appendChild(img);
-        } else if (cover) {
-          const canvas = getHandCardCanvas(cover);
-          canvas.classList.add('db-lobby-cover');
-          coverWrap.appendChild(canvas);
-        }
-        hero.appendChild(coverWrap);
-      }
-
-      const info = document.createElement('div');
-      info.className = 'db-lobby-info';
-      const totalDisplay = isRandom ? 50 : stats.total;
-      info.innerHTML = `
-        <div class="db-lobby-role-row">
-          <span class="db-lobby-role">${title}</span>
-          <span class="db-lobby-status ${valid ? 'ok' : 'err'}">
-            ${valid ? `✓ ${totalDisplay}/50` : `⚠ ${totalDisplay}/50`}
-          </span>
-        </div>
-        <div class="db-lobby-deck-name">${isRandom ? 'Random Deck' : preset ? preset.name : 'Custom Deck'}</div>
-        <div class="db-lobby-clan">${isRandom ? '???' : stats.clanLabel}</div>
-        <div class="db-lobby-fv">Ace: ${isRandom ? '???' : (cover?.name ?? '—')}</div>
-        <div class="db-lobby-fv">FV: ${isRandom ? '???' : (starterDef?.name ?? 'None')}</div>
-      `;
-
-      const actions = document.createElement('div');
-      actions.className = 'db-lobby-player-actions';
-
-      const randomBtn = document.createElement('button');
-      randomBtn.type = 'button';
-      randomBtn.className = `db-btn ${isRandom ? 'selected-pill' : 'accent-outline'} db-lobby-random-btn`;
-      randomBtn.dataset.randomPlayer = pid;
-      randomBtn.textContent = isRandom ? 'Random ✓' : 'Random';
-      randomBtn.onclick = () => {
-        this.randomPlayers[pid] = !this.randomPlayers[pid];
-        this.render();
-      };
-
-      const presetBtn = document.createElement('button');
-      presetBtn.type = 'button';
-      presetBtn.className = 'db-btn accent-outline';
-      presetBtn.dataset.presetPlayer = pid;
-      presetBtn.textContent = 'Select Preset';
-      presetBtn.onclick = () => {
-        this.view = { kind: 'PRESETS', playerId: pid };
-        this.render();
-      };
-
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'db-btn secondary';
-      editBtn.dataset.editPlayer = pid;
-      editBtn.textContent = 'Edit Deck';
-      editBtn.onclick = () => {
-        this.randomPlayers[pid] = false;
-        this.view = { kind: 'EDITOR', playerId: pid };
-        this.mobileTab = 'CATALOG';
-        this.render();
-      };
-
-      actions.append(randomBtn, presetBtn, editBtn);
-      info.appendChild(actions);
-
-      if (!valid && errors.length > 0) {
-        const err = document.createElement('div');
-        err.className = 'db-lobby-err';
-        err.textContent = errors[0];
-        info.appendChild(err);
-      }
-
-      hero.appendChild(info);
-      box.appendChild(hero);
-      return box;
-    };
-
     const vsDivider = document.createElement('div');
     vsDivider.className = 'db-vs-divider';
     vsDivider.innerHTML = '<span>VS</span>';
 
     playersRow.append(
-      makePlayerBox('P1', 'Player 1 • Aichi', p1Valid, this.randomPlayers.P1 ? [] : p1Val.errors),
+      this.createLobbyPlayerBox(
+        'P1',
+        'Player 1 • Aichi',
+        p1Valid,
+        this.randomPlayers.P1 ? [] : p1Val.errors
+      ),
       vsDivider,
-      makePlayerBox(
+      this.createLobbyPlayerBox(
         'P2',
         this.vsBot ? 'Player 2 • Kai (AI)' : 'Player 2 • Human',
         p2Valid,
@@ -729,21 +822,8 @@ export class DeckBuilderOverlay {
       onlineBtn.type = 'button';
       onlineBtn.className = 'db-btn accent-outline';
       onlineBtn.textContent = '🌐 Online Duel';
-      onlineBtn.disabled = !p1Valid;
       onlineBtn.onclick = () => {
-        if (!p1Valid) return;
-        const resolvedDeck = this.resolveDeckForStart('P1');
-        const preset = matchPreset(resolvedDeck);
-        const deckLabel = this.randomPlayers.P1
-          ? `Random (${preset?.name ?? 'Preset'})`
-          : preset
-            ? preset.name
-            : 'Custom Deck';
-        this.options.onOnline?.({
-          deck: resolvedDeck,
-          deckLabel,
-          p1Random: this.randomPlayers.P1,
-        });
+        this.options.onOnline?.();
       };
       footer.appendChild(onlineBtn);
     }
