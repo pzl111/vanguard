@@ -1127,7 +1127,13 @@ export class MinimalVanguardApp {
     if (clan === 'Royal Paladin' || clan === 'Oracle Think Tank' || clan === 'Shadow Paladin') {
       return 'icons/vg/USflag.jpg';
     }
-    if (clan === 'Kagero' || clan === 'Tachikaze' || clan === 'Nubatama' || clan === 'Murakumo') {
+    if (
+      clan === 'Kagero' ||
+      clan === 'Tachikaze' ||
+      clan === 'Nubatama' ||
+      clan === 'Murakumo' ||
+      clan === 'Narukami'
+    ) {
       return 'icons/vg/DEflag.jpg';
     }
     return null;
@@ -1597,8 +1603,15 @@ export class MinimalVanguardApp {
         playStandUpVanguardSound();
         this.showStandUpCinematic();
       }
-      if (res.events.some((e) => e.type === 'ABILITY_ACTIVATED')) {
-        playSkillActivateSound();
+      const abilityEvents = res.events.filter((e) => e.type === 'ABILITY_ACTIVATED');
+      if (abilityEvents.length > 0) {
+        const hasLimitBreakEv = abilityEvents.some((e) => Boolean(e.payload.isLimitBreak));
+        if (hasLimitBreakEv) {
+          // Limit Break activation plays the Rear-guard placement sound
+          playCallSound(false);
+        } else {
+          playSkillActivateSound();
+        }
       }
       if (res.events.some((e) => e.type === 'ATTACK_HIT')) {
         playAttackSound();

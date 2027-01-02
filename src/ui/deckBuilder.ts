@@ -43,6 +43,7 @@ type ClanFilter =
   | 'Tachikaze'
   | 'Nubatama'
   | 'Murakumo'
+  | 'Narukami'
   | 'Nova Grappler'
   | 'Dimension Police'
   | 'Spike Brothers'
@@ -1014,6 +1015,7 @@ export class DeckBuilderOverlay {
       ['Tachikaze', 'Tachikaze'],
       ['Murakumo', 'Murakumo'],
       ['Nubatama', 'Nubatama'],
+      ['Narukami', 'Narukami'],
       ['Nova Grappler', 'Nova Grappler'],
       ['Dimension Police', 'Dimension Police'],
       ['Spike Brothers', 'Spike Brothers'],

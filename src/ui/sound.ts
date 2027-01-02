@@ -759,8 +759,8 @@ export function playFinalTurnMusic(clan?: string): void {
   if (!isMediaAvailable()) return;
   const normalizedClan = clan?.trim().toLowerCase() ?? '';
   let idx: number;
-  if (normalizedClan === 'kagero') {
-    idx = 0; // final_turn_1.wav
+  if (normalizedClan === 'kagero' || normalizedClan === 'narukami') {
+    idx = 0; // final_turn_1.wav (Kai's theme)
   } else if (normalizedClan === 'shadow paladin') {
     idx = 1; // final_turn_2.wav
   } else {

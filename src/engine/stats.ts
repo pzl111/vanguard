@@ -1,4 +1,12 @@
-import { BEHIND_CIRCLE, getCardDef, getFieldUnitIds, getRearguardIds, getVanguard, opponentOf } from './state.ts';
+import {
+  BEHIND_CIRCLE,
+  FRONT_OF_CIRCLE,
+  getCardDef,
+  getFieldUnitIds,
+  getRearguardIds,
+  getVanguard,
+  opponentOf,
+} from './state.ts';
 import { AbilityContext, CardDefinition, ConditionDef, GameState } from './types.ts';
 
 export function checkCondition(
@@ -17,6 +25,8 @@ export function checkCondition(
   switch (condition.type) {
     case 'DAMAGE_AT_LEAST':
       return owner.damage.length >= condition.count;
+    case 'OPPONENT_DAMAGE_AT_LEAST':
+      return state.players[opponentOf(card.ownerId)].damage.length >= condition.count;
     case 'SOUL_CONTAINS_NAME':
       return owner.soul.some((id) => {
         const inst = state.cards[id];
@@ -48,6 +58,38 @@ export function checkCondition(
     }
     case 'SOUL_AT_MOST':
       return owner.soul.length <= condition.count;
+    case 'BIND_COUNT_EXACT':
+      return owner.bind.length === condition.count;
+    case 'NO_OTHER_CLAN_IN_SAME_COLUMN': {
+      if (!card.circleId) return false;
+      const otherCircle =
+        card.circleId === 'FL' || card.circleId === 'VC' || card.circleId === 'FR'
+          ? BEHIND_CIRCLE[card.circleId]
+          : FRONT_OF_CIRCLE[card.circleId];
+      const otherId = owner.circles[otherCircle];
+      if (!otherId) return true;
+      return getCardDef(registry, state.cards[otherId]).clan !== condition.clan;
+    }
+    case 'OTHER_ALLY_RG_CLAN_AT_LEAST': {
+      const count = getRearguardIds(state, card.ownerId).filter(
+        (id) => id !== sourceInstanceId && getCardDef(registry, state.cards[id]).clan === condition.clan
+      ).length;
+      return count >= condition.count;
+    }
+    case 'RODE_BY_CLAN_MIN_GRADE': {
+      if (!context.newVanguardId) return false;
+      const newVg = state.cards[context.newVanguardId];
+      if (!newVg) return false;
+      const d = getCardDef(registry, newVg);
+      return d.clan === condition.clan && d.grade >= condition.minGrade;
+    }
+    case 'PLACED_UNIT_CLAN_GRADE': {
+      if (!context.placedUnitId) return false;
+      const placed = state.cards[context.placedUnitId];
+      if (!placed) return false;
+      const d = getCardDef(registry, placed);
+      return d.clan === condition.clan && d.grade === condition.grade;
+    }
     case 'HAND_AT_LEAST':
       return owner.hand.length >= condition.count;
     case 'HAND_EXACT':
@@ -334,12 +376,16 @@ export interface ComputedStats {
   cannotHit: boolean;
   cannotBeBoosted: boolean;
   cannotAttack: boolean;
+  cannotAttackRg: boolean;
+  cannotBoostRg: boolean;
+  cannotBoostMaxGrade2: boolean;
   canIntercept: boolean;
   canInterceptFromBackRow: boolean;
   cannotInterceptOpponent: boolean;
   cannotGuardGrade0: boolean;
   cannotStandNextStandPhase: boolean;
   canAttackBackRow: boolean;
+  attackAllFrontRow: boolean;
 }
 
 export function getEffectiveStats(
@@ -367,8 +413,16 @@ export function getEffectiveStats(
   let cannotGuardGrade0 = false;
   let cannotStandNextStandPhase = false;
   let canAttackBackRow = false;
+  let cannotAttackFlag = false;
+  let cannotAttackRg = false;
+  let cannotBoostRg = false;
+  let cannotBoostMaxGrade2 = false;
+  let attackAllFrontRow = false;
   let hasRestraint = false;
   let removeRestraint = false;
+  const contLost = state.modifiers.some(
+    (m) => m.targetInstanceId === instanceId && m.stat === 'LOSE_CONT_ABILITIES' && m.value === true
+  );
 
   // 1. Evaluate active CONT abilities on this card (and granted CONT abilities)
   const allAbilities = [
@@ -378,6 +432,7 @@ export function getEffectiveStats(
       .map((g) => g.ability),
   ];
   for (const ab of allAbilities) {
+    if (contLost) break;
     if (ab.type !== 'CONT' || !ab.contModifiers) continue;
     if (!ab.zones.includes(inst.zone as 'VC' | 'RC' | 'GC' | 'HAND' | 'DROP' | 'SOUL' | 'DAMAGE'))
       continue;
@@ -443,6 +498,21 @@ export function getEffectiveStats(
       if (mod.stat === 'CAN_ATTACK_BACK_ROW' && typeof mod.value === 'boolean') {
         canAttackBackRow = canAttackBackRow || mod.value;
       }
+      if (mod.stat === 'CANNOT_ATTACK' && typeof mod.value === 'boolean') {
+        cannotAttackFlag = cannotAttackFlag || mod.value;
+      }
+      if (mod.stat === 'CANNOT_ATTACK_RG' && typeof mod.value === 'boolean') {
+        cannotAttackRg = cannotAttackRg || mod.value;
+      }
+      if (mod.stat === 'CANNOT_BOOST_RG' && typeof mod.value === 'boolean') {
+        cannotBoostRg = cannotBoostRg || mod.value;
+      }
+      if (mod.stat === 'CANNOT_BOOST_MAX_GRADE_2' && typeof mod.value === 'boolean') {
+        cannotBoostMaxGrade2 = cannotBoostMaxGrade2 || mod.value;
+      }
+      if (mod.stat === 'ATTACK_ALL_FRONT_ROW' && typeof mod.value === 'boolean') {
+        attackAllFrontRow = attackAllFrontRow || mod.value;
+      }
       if (mod.stat === 'RESTRAINT' && typeof mod.value === 'boolean') {
         hasRestraint = hasRestraint || mod.value;
       }
@@ -501,6 +571,12 @@ export function getEffectiveStats(
     if (mod.stat === 'CAN_ATTACK_BACK_ROW' && typeof mod.value === 'boolean') {
       canAttackBackRow = canAttackBackRow || mod.value;
     }
+    if (mod.stat === 'CANNOT_ATTACK' && typeof mod.value === 'boolean') {
+      cannotAttackFlag = cannotAttackFlag || mod.value;
+    }
+    if (mod.stat === 'ATTACK_ALL_FRONT_ROW' && typeof mod.value === 'boolean') {
+      attackAllFrontRow = attackAllFrontRow || mod.value;
+    }
     if (mod.stat === 'RESTRAINT' && typeof mod.value === 'boolean') hasRestraint = hasRestraint || mod.value;
     if (mod.stat === 'REMOVE_RESTRAINT' && typeof mod.value === 'boolean') {
       removeRestraint = removeRestraint || mod.value;
@@ -515,12 +591,16 @@ export function getEffectiveStats(
     driveCount: Math.max(0, driveCount),
     cannotHit,
     cannotBeBoosted,
-    cannotAttack: hasRestraint && !removeRestraint,
+    cannotAttack: (hasRestraint && !removeRestraint) || cannotAttackFlag,
+    cannotAttackRg,
+    cannotBoostRg,
+    cannotBoostMaxGrade2,
     canIntercept: (def.skillIcon === 'INTERCEPT' || grantIntercept) && !cannotInterceptSelf,
     canInterceptFromBackRow,
     cannotInterceptOpponent,
     cannotGuardGrade0,
     cannotStandNextStandPhase,
     canAttackBackRow,
+    attackAllFrontRow,
   };
 }

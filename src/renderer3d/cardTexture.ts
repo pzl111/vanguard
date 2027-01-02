@@ -161,6 +161,7 @@ function getClanColor(clan: string): { primary: string; accent: string } {
   if (clan === 'Tachikaze') return { primary: '#7c2d12', accent: '#fb923c' };
   if (clan === 'Nubatama') return { primary: '#312e81', accent: '#818cf8' };
   if (clan === 'Murakumo') return { primary: '#581c87', accent: '#e879f9' };
+  if (clan === 'Narukami') return { primary: '#991b1b', accent: '#facc15' };
   if (clan === 'Shadow Paladin') return { primary: '#3b0764', accent: '#a855f7' };
   if (clan === 'Dark Irregulars') return { primary: '#4c1d95', accent: '#c084fc' };
   if (clan === 'Spike Brothers') return { primary: '#701a75', accent: '#f472b6' };

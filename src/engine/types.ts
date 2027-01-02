@@ -54,6 +54,12 @@ export type ModifierStat =
   | 'CANNOT_GUARD_GRADE_0'
   | 'CANNOT_STAND_NEXT_STAND_PHASE'
   | 'CAN_ATTACK_BACK_ROW'
+  | 'CANNOT_ATTACK'
+  | 'CANNOT_ATTACK_RG'
+  | 'CANNOT_BOOST_RG'
+  | 'CANNOT_BOOST_MAX_GRADE_2'
+  | 'LOSE_CONT_ABILITIES'
+  | 'ATTACK_ALL_FRONT_ROW'
   | 'POWER_PER_ALLY_RG'
   | 'POWER_PER_OTHER_SAME_NAME'
   | 'POWER_PER_ALLY_SNOGAL_BRUGAL'
@@ -82,6 +88,7 @@ export type AbilityType = 'CONT' | 'ACT' | 'AUTO';
 export type TriggerEventName =
   | 'CARD_RODE_OVER_SELF'
   | 'RODE_CLAN_UNIT'
+  | 'ALLY_VG_PLACED'
   | 'RIDE_PHASE_START'
   | 'OPPONENT_RIDE_PHASE_START'
   | 'UNIT_PLACED'
@@ -102,6 +109,7 @@ export type TriggerEventName =
   | 'CLOSE_STEP_ATTACK_DID_NOT_HIT'
   | 'ATTACK_DECLARED'
   | 'ATTACK_DECLARED_VG'
+  | 'ALLY_UNIT_ATTACK_DECLARED'
   | 'BOOST_DECLARED'
   | 'UNIT_BOOSTED'
   | 'ATTACK_HIT'
@@ -130,11 +138,17 @@ export interface AbilityContext {
 
 export type ConditionDef =
   | { type: 'DAMAGE_AT_LEAST'; count: number } // Limit Break 4 / 5
+  | { type: 'OPPONENT_DAMAGE_AT_LEAST'; count: number }
   | { type: 'SOUL_CONTAINS_NAME'; cardName: string } // Crossride / Soul check
   | { type: 'SOUL_CONTAINS_ALL_NAMES'; cardNames: string[] }
   | { type: 'SOUL_CLAN_AT_LEAST'; clan: string; count: number }
   | { type: 'SOUL_CLAN_NAME_CONTAINS_AT_LEAST'; clan: string; substring: string; count: number }
   | { type: 'SOUL_AT_MOST'; count: number }
+  | { type: 'BIND_COUNT_EXACT'; count: number }
+  | { type: 'NO_OTHER_CLAN_IN_SAME_COLUMN'; clan: string }
+  | { type: 'OTHER_ALLY_RG_CLAN_AT_LEAST'; clan: string; count: number }
+  | { type: 'RODE_BY_CLAN_MIN_GRADE'; clan: string; minGrade: number }
+  | { type: 'PLACED_UNIT_CLAN_GRADE'; clan: string; grade: number }
   | { type: 'HAND_AT_LEAST'; count: number }
   | { type: 'HAND_EXACT'; count: number }
   | { type: 'HAND_GREATER_THAN_OPPONENT' }
@@ -202,6 +216,7 @@ export type CostDef =
   | { type: 'RETURN_SELF_FROM_HAND_TO_DECK' }
   | { type: 'RETURN_ALLY_RG_TO_HAND'; count: number; clan?: string; excludeSelf?: boolean }
   | { type: 'MILL_DECK'; count: number }
+  | { type: 'PUT_BIND_TO_BOTTOM_OF_DECK'; count: number }
   | { type: 'RETIRE_SELF' }
   | { type: 'RETIRE_ALLY_RGS'; count: number; clan?: string; minGrade?: number; excludeSelf?: boolean }
   | { type: 'DISCARD_HAND'; count: number; sameClan?: boolean; exactName?: string; grade?: number; clan?: string };
@@ -234,7 +249,8 @@ export type EffectDef =
   | { type: 'COUNTER_CHARGE'; count: number }
   | { type: 'COUNTER_CHARGE_ALL' }
   | { type: 'MILL_DECK'; count: number }
-  | { type: 'RETIRE_OPPONENT_RG'; count: number; maxGrade?: number; minGrade?: number; all?: boolean }
+  | { type: 'PUT_BIND_TO_BOTTOM_OF_DECK'; count: number }
+  | { type: 'RETIRE_OPPONENT_RG'; count: number; maxGrade?: number; minGrade?: number; all?: boolean; frontRowOnly?: boolean }
   | { type: 'PUT_OPPONENT_RGS_TO_SOUL'; maxGrade?: number; all?: boolean }
   | { type: 'OPPONENT_RETIRE_OWN_RG'; count: number }
   | { type: 'RETIRE_ALLY_RG'; count: number; clan?: string }
@@ -243,6 +259,13 @@ export type EffectDef =
   | { type: 'ZANBAKU_RIDE_RESTRICT' }
   | { type: 'REST_OPPONENT_RG'; count: number; maxGrade?: number }
   | { type: 'STUN_OPPONENT_RG'; count: number; all?: boolean }
+  | { type: 'DISABLE_OPPONENT_RG_INTERCEPT'; count: number; duration: ModifierDuration }
+  | { type: 'SELF_DAMAGE_TEMP_FACEDOWN' }
+  | { type: 'ADD_CRIT_PER_ALLY_RC_NAME'; cardName: string; duration: ModifierDuration }
+  | { type: 'ADD_POWER_PER_ALLY_RC_NAME'; cardName: string; powerPerUnit: number; duration: ModifierDuration }
+  | { type: 'BIND_TOP_DECK'; count: number }
+  | { type: 'LOSE_ALLY_CONT_ABILITIES'; clan: string; duration: ModifierDuration }
+  | { type: 'MILL_AND_BUFF_ATTACKER_IF_CLAN'; clan: string; power: number; critical: number; duration: ModifierDuration }
   | { type: 'STIL_VAMPIR_SWAP' }
   | { type: 'STAND_SELF' }
   | { type: 'STAND_VANGUARD' }
@@ -363,6 +386,15 @@ export interface CardInstance {
   faceUp: boolean;
 }
 
+export interface BattleTargetEntry {
+  targetId: string;
+  targetCircle: CircleId;
+  guardIds: string[];
+  interceptOrigins?: Record<string, RearguardCircleId>;
+  lockedGuardIds?: string[];
+  didHit?: boolean;
+}
+
 export interface BattleContext {
   step: BattleStep;
   attackerId: string;
@@ -373,6 +405,10 @@ export interface BattleContext {
   guardIds: string[];
   interceptOrigins?: Record<string, RearguardCircleId>;
   lockedGuardIds?: string[];
+  /** Multi-target battle entries (e.g. Dragonic Kaiser Vermillion attacking all front-row units). */
+  allTargets?: BattleTargetEntry[];
+  /** Index into allTargets currently being guarded during the GUARD step. */
+  guardTargetIndex?: number;
   remainingDrives: number;
   remainingDamage: number;
   didHit?: boolean;
@@ -486,6 +522,8 @@ export interface PendingEffectStep {
     | 'SELECT_ZANBAKU_DISCARD'
     | 'SELECT_REST_OPPONENT_RG'
     | 'SELECT_STUN_OPPONENT_RG'
+    | 'SELECT_DISABLE_INTERCEPT_TARGET'
+    | 'SELECT_LOSE_CONT_TARGET'
     | 'SELECT_STIL_VAMPIR_TARGET'
     | 'SELECT_FORCED_RIDE_FROM_SOUL'
     | 'SELECT_CIRCLE'
@@ -580,6 +618,7 @@ export interface GameState {
   cannotNormalRideThisTurn: PlayerId[];
   endOfTurnForcedRideFromSoul: PlayerId[];
   endOfTurnSelfDamage: { playerId: PlayerId; count: number }[];
+  endOfTurnReturnDamageToDeck: { playerId: PlayerId; count: number }[];
   battle: BattleContext | null;
   pendingAutos: PendingAutoAbility[];
   pendingTrigger: PendingTriggerState | null;

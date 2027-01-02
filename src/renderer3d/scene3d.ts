@@ -247,12 +247,14 @@ export class Vanguard3DScene {
   private circleRings = new Map<string, THREE.Group>(); // bright pulsating mat-circle glow overlays
   private activeGlowRings = new Set<string>();
   private attackArrowGroup: THREE.Group | null = null;
-  private attackCurve: THREE.QuadraticBezierCurve3 | null = null;
-  private attackPulses: THREE.Group[] = [];
+  private attackArrowStreams: Array<{
+    curve: THREE.QuadraticBezierCurve3;
+    pulses: THREE.Group[];
+  }> = [];
   private attackArrowAge = 0;
   private readonly attackArrowDuration = 0.8;
   private battleAtkHex: BattleClashHex | null = null;
-  private battleDefHex: BattleClashHex | null = null;
+  private battleDefHexes: BattleClashHex[] = [];
   private activeBattleKey: string | null = null;
   private pulseRings: PulseRing[] = [];
   private announcedPowerGain = new Map<string, number>();
@@ -876,23 +878,49 @@ export class Vanguard3DScene {
           // Trigger burst right as the called card lands on the RC circle (~0.50s flight time)
           this.spawnCircleBurst(pos.x, pos.z, circleId === 'VC', isTop, 0.48);
         }
+      } else if (ev.type === 'ABILITY_ACTIVATED' && Boolean(ev.payload.isLimitBreak)) {
+        const srcId = String(ev.payload.sourceInstanceId ?? '');
+        const srcCard = state.cards[srcId];
+        const ownerId = srcCard?.ownerId ?? ev.playerId;
+        const circleId = (srcCard?.circleId ?? 'VC') as CircleId;
+        if (ownerId) {
+          const isTop = ownerId !== viewing;
+          const pos = getCirclePosition(circleId, isTop);
+          const soulLift =
+            circleId === 'VC' ? state.players[ownerId].soul.length * 0.014 : 0;
+          const cardTopY = pos.y + soulLift + 0.03 + CARD_THICKNESS / 2 + 0.02;
+          this.spawnLimitBreakRune(pos.x, cardTopY, pos.z, isTop);
+        }
       } else if (ev.type === 'ATTACK_DECLARED') {
         const atkId = String(ev.payload.attackerId ?? '');
-        const tgtId = String(ev.payload.targetId ?? '');
         const atkCard = state.cards[atkId];
-        const tgtCard = state.cards[tgtId];
         const atkCircle =
           (state.battle?.attackerId === atkId ? state.battle.attackerCircle : null) ??
           atkCard?.circleId ??
           null;
-        const tgtCircle =
-          (state.battle?.targetId === tgtId ? state.battle.targetCircle : null) ??
-          tgtCard?.circleId ??
-          null;
-        if (atkCard && tgtCard && atkCircle && tgtCircle) {
+        if (atkCard && atkCircle) {
           const start = getCirclePosition(atkCircle, atkCard.ownerId !== viewing);
-          const end = getCirclePosition(tgtCircle, tgtCard.ownerId !== viewing);
-          this.spawnAttackArrow(start, end);
+          const rawTargetIds = Array.isArray(ev.payload.targetIds) && ev.payload.targetIds.length > 0
+            ? ev.payload.targetIds.map((id) => String(id))
+            : state.battle?.attackerId === atkId && state.battle.allTargets && state.battle.allTargets.length > 0
+              ? state.battle.allTargets.map((t) => t.targetId)
+              : [String(ev.payload.targetId ?? '')];
+          const ends: Array<{ x: number; y: number; z: number }> = [];
+          for (const tgtId of rawTargetIds) {
+            if (!tgtId) continue;
+            const tgtCard = state.cards[tgtId];
+            const tgtCircle =
+              state.battle?.allTargets?.find((t) => t.targetId === tgtId)?.targetCircle ??
+              (state.battle?.targetId === tgtId ? state.battle.targetCircle : null) ??
+              tgtCard?.circleId ??
+              null;
+            if (tgtCard && tgtCircle) {
+              ends.push(getCirclePosition(tgtCircle, tgtCard.ownerId !== viewing));
+            }
+          }
+          if (ends.length > 0) {
+            this.spawnAttackArrows(start, ends);
+          }
         }
       } else if (ev.type === 'ATTACK_HIT') {
         this.triggerScreenShake(0.17, 0.28);
@@ -1209,6 +1237,56 @@ export class Vanguard3DScene {
 
     this.matGroup.add(group);
     this.pulseRings.push({ mesh: group, age: 0, maxAge: 0.74, delay, triggerAtMs });
+  }
+
+  private spawnLimitBreakRune(x: number, y: number, z: number, isTop: boolean): void {
+    const runeSize = CARD_WIDTH * 1.68;
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.visible = true;
+    group.userData = { isLimitBreakRune: true };
+
+    // Radiant Limit Break radial bloom aura directly over the card
+    const auraGeo = new THREE.PlaneGeometry(runeSize * 1.38, runeSize * 1.38);
+    const auraMat = new THREE.MeshBasicMaterial({
+      map: this.bloomTex,
+      color: '#ff4d2e',
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    const aura = new THREE.Mesh(auraGeo, auraMat);
+    aura.rotation.x = -Math.PI / 2;
+    aura.renderOrder = 24;
+    aura.userData = { isAura: true };
+    group.add(aura);
+
+    // Double-stacked additive Vanguard magic circle rune spinning on top of the card
+    for (const scaleMult of [1.0, 1.08]) {
+      const geo = new THREE.PlaneGeometry(runeSize * scaleMult, runeSize * scaleMult);
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.vcRingTex,
+        color: scaleMult > 1 ? '#ffd166' : '#ffffff',
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = isTop ? Math.PI : 0;
+      mesh.position.y = scaleMult > 1 ? 0.006 : 0.003;
+      mesh.renderOrder = 25;
+      group.add(mesh);
+    }
+
+    this.matGroup.add(group);
+    this.pulseRings.push({ mesh: group, age: 0, maxAge: 1.15 });
   }
 
   private triggerScreenShake(intensity = 0.17, duration = 0.28): void {
@@ -1816,6 +1894,7 @@ export class Vanguard3DScene {
           map: this.cardGlowTex,
           transparent: true,
           opacity: 1,
+          side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           fog: false,
@@ -2021,6 +2100,7 @@ export class Vanguard3DScene {
       const isPulseGlow =
         isPlayableActField || isPlayableActDamage || isPlayableActDropTop || isPromptTargetCard;
       entry.selectionGlow.visible = isSolidGlow || isPulseGlow;
+      entry.selectionGlow.position.y = inst.faceUp ? -0.016 : 0.016;
       entry.pulseSelectionGlow = isPulseGlow && !isSolidGlow;
       if (!entry.pulseSelectionGlow) {
         (entry.selectionGlow.material as THREE.MeshBasicMaterial).opacity = 1;
@@ -2351,9 +2431,10 @@ export class Vanguard3DScene {
     this.announcedPowerGain.clear();
     this.lastEventSeq = state.eventSeq;
 
-    // Sync Vanguard Dear Days–style battle clash power hexagons on attacker & defender
+    // Sync Vanguard Dear Days–style battle clash power hexagons on attacker & all defenders
     this.syncBattleClashHexes(
       state,
+      registry,
       viewing,
       battleTotalAtk,
       battleTotalDef,
@@ -2488,8 +2569,7 @@ export class Vanguard3DScene {
       });
       this.attackArrowGroup = null;
     }
-    this.attackCurve = null;
-    this.attackPulses = [];
+    this.attackArrowStreams = [];
     this.attackArrowAge = 0;
   }
 
@@ -2510,19 +2590,13 @@ export class Vanguard3DScene {
     obj.quaternion.setFromRotationMatrix(basis);
   }
 
-  private spawnAttackArrow(
+  private spawnAttackArrows(
     start: { x: number; y: number; z: number },
-    end: { x: number; y: number; z: number }
+    ends: Array<{ x: number; y: number; z: number }>
   ): void {
     this.clearAttackArrow();
+    if (ends.length === 0) return;
 
-    const p1 = new THREE.Vector3(start.x, 0.3, start.z);
-    const p2 = new THREE.Vector3(end.x, 0.3, end.z);
-    const mid = p1.clone().add(p2).multiplyScalar(0.5);
-    mid.y += 0.12;
-
-    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-    this.attackCurve = curve;
     this.attackArrowAge = 0;
 
     const group = new THREE.Group();
@@ -2567,90 +2641,102 @@ export class Vanguard3DScene {
     };
     const highlightShape = makeTopHighlight(0.25, 0.44);
 
-    // 6 vibrant anime chevrons: Yellow -> Gold -> Orange -> Red-Orange -> Red -> Crimson
+    // 6 vibrant anime chevrons per target: Yellow -> Gold -> Orange -> Red-Orange -> Red -> Crimson
     const chevronColors = ['#fde047', '#facc15', '#fb923c', '#f97316', '#ef4444', '#dc2626'];
-    for (let i = 0; i < chevronColors.length; i++) {
-      const chevronGroup = new THREE.Group();
-      const baseOrder = 25 + i * 4;
+    const p1 = new THREE.Vector3(start.x, 0.3, start.z);
+    for (let sIdx = 0; sIdx < ends.length; sIdx++) {
+      const end = ends[sIdx];
+      const p2 = new THREE.Vector3(end.x, 0.3, end.z);
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      mid.y += 0.12;
+      const curve = new THREE.QuadraticBezierCurve3(p1.clone(), mid, p2);
+      const pulses: THREE.Group[] = [];
 
-      // 1. Soft luminous outer energy glow
-      const glowGeo = new THREE.ShapeGeometry(glowShape);
-      const glowMat = new THREE.MeshBasicMaterial({
-        color: chevronColors[i],
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        depthTest: false,
-        fog: false,
-      });
-      const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-      glowMesh.position.z = -0.012;
-      glowMesh.userData.baseOpacity = 0.38;
-      glowMesh.renderOrder = baseOrder;
-      chevronGroup.add(glowMesh);
+      for (let i = 0; i < chevronColors.length; i++) {
+        const chevronGroup = new THREE.Group();
+        const baseOrder = 25 + sIdx * 24 + i * 4;
 
-      // 2. Crisp dark outline behind each chevron for sharp anime contrast
-      const borderGeo = new THREE.ShapeGeometry(borderShape);
-      const borderMat = new THREE.MeshBasicMaterial({
-        color: '#0f172a',
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        depthTest: false,
-        fog: false,
-      });
-      const borderMesh = new THREE.Mesh(borderGeo, borderMat);
-      borderMesh.position.z = -0.006;
-      borderMesh.userData.baseOpacity = 0.88;
-      borderMesh.renderOrder = baseOrder + 1;
-      chevronGroup.add(borderMesh);
+        // 1. Soft luminous outer energy glow
+        const glowGeo = new THREE.ShapeGeometry(glowShape);
+        const glowMat = new THREE.MeshBasicMaterial({
+          color: chevronColors[i],
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        });
+        const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+        glowMesh.position.z = -0.012;
+        glowMesh.userData.baseOpacity = 0.38;
+        glowMesh.renderOrder = baseOrder;
+        chevronGroup.add(glowMesh);
 
-      // 3. Beveled 3D solid anime chevron body
-      const fillGeo = new THREE.ExtrudeGeometry(fillShape, {
-        depth: 0.024,
-        bevelEnabled: true,
-        bevelThickness: 0.006,
-        bevelSize: 0.006,
-        bevelSegments: 1,
-      });
-      fillGeo.translate(0, 0, -0.012);
-      const fillMat = new THREE.MeshBasicMaterial({
-        color: chevronColors[i],
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        depthTest: false,
-        fog: false,
-      });
-      const fillMesh = new THREE.Mesh(fillGeo, fillMat);
-      fillMesh.userData.baseOpacity = 0.98;
-      fillMesh.renderOrder = baseOrder + 2;
-      chevronGroup.add(fillMesh);
+        // 2. Crisp dark outline behind each chevron for sharp anime contrast
+        const borderGeo = new THREE.ShapeGeometry(borderShape);
+        const borderMat = new THREE.MeshBasicMaterial({
+          color: '#0f172a',
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        });
+        const borderMesh = new THREE.Mesh(borderGeo, borderMat);
+        borderMesh.position.z = -0.006;
+        borderMesh.userData.baseOpacity = 0.88;
+        borderMesh.renderOrder = baseOrder + 1;
+        chevronGroup.add(borderMesh);
 
-      // 4. Glossy white leading-edge cel highlight
-      const hlGeo = new THREE.ShapeGeometry(highlightShape);
-      const hlMat = new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        depthTest: false,
-        fog: false,
-      });
-      const hlMesh = new THREE.Mesh(hlGeo, hlMat);
-      hlMesh.position.z = 0.018;
-      hlMesh.userData.baseOpacity = 0.72;
-      hlMesh.renderOrder = baseOrder + 3;
-      chevronGroup.add(hlMesh);
+        // 3. Beveled 3D solid anime chevron body
+        const fillGeo = new THREE.ExtrudeGeometry(fillShape, {
+          depth: 0.024,
+          bevelEnabled: true,
+          bevelThickness: 0.006,
+          bevelSize: 0.006,
+          bevelSegments: 1,
+        });
+        fillGeo.translate(0, 0, -0.012);
+        const fillMat = new THREE.MeshBasicMaterial({
+          color: chevronColors[i],
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        });
+        const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+        fillMesh.userData.baseOpacity = 0.98;
+        fillMesh.renderOrder = baseOrder + 2;
+        chevronGroup.add(fillMesh);
 
-      chevronGroup.visible = false;
-      group.add(chevronGroup);
-      this.attackPulses.push(chevronGroup);
+        // 4. Glossy white leading-edge cel highlight
+        const hlGeo = new THREE.ShapeGeometry(highlightShape);
+        const hlMat = new THREE.MeshBasicMaterial({
+          color: '#ffffff',
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        });
+        const hlMesh = new THREE.Mesh(hlGeo, hlMat);
+        hlMesh.position.z = 0.018;
+        hlMesh.userData.baseOpacity = 0.72;
+        hlMesh.renderOrder = baseOrder + 3;
+        chevronGroup.add(hlMesh);
+
+        chevronGroup.visible = false;
+        group.add(chevronGroup);
+        pulses.push(chevronGroup);
+      }
+
+      this.attackArrowStreams.push({ curve, pulses });
     }
 
     this.attackArrowGroup = group;
@@ -2666,9 +2752,11 @@ export class Vanguard3DScene {
 
   private clearBattleClashHexes(): void {
     this.disposeBattleClashHex(this.battleAtkHex);
-    this.disposeBattleClashHex(this.battleDefHex);
+    for (const hex of this.battleDefHexes) {
+      this.disposeBattleClashHex(hex);
+    }
     this.battleAtkHex = null;
-    this.battleDefHex = null;
+    this.battleDefHexes = [];
     this.activeBattleKey = null;
   }
 
@@ -2724,6 +2812,7 @@ export class Vanguard3DScene {
 
   private syncBattleClashHexes(
     state: GameState,
+    registry: Record<string, CardDefinition>,
     viewing: PlayerId,
     totalAtk: number,
     totalDef: number,
@@ -2735,36 +2824,87 @@ export class Vanguard3DScene {
         this.battleAtkHex.closing = true;
         this.battleAtkHex.closeAge = 0;
       }
-      if (this.battleDefHex && !this.battleDefHex.closing) {
-        this.battleDefHex.closing = true;
-        this.battleDefHex.closeAge = 0;
+      for (const hex of this.battleDefHexes) {
+        if (!hex.closing) {
+          hex.closing = true;
+          hex.closeAge = 0;
+        }
       }
       this.activeBattleKey = null;
       return;
     }
 
     const atkCard = state.cards[battle.attackerId];
-    const tgtCard = state.cards[battle.targetId];
-    if (!atkCard || !tgtCard) return;
+    if (!atkCard) return;
+
+    const targetSpecs: Array<{
+      targetId: string;
+      targetCircle: CircleId;
+      pos: { x: number; y: number; z: number };
+      defPower: number;
+      nullified: boolean;
+    }> = [];
+
+    if (battle.allTargets && battle.allTargets.length > 1) {
+      for (let i = 0; i < battle.allTargets.length; i++) {
+        const entry = battle.allTargets[i];
+        const tCard = state.cards[entry.targetId];
+        if (!tCard) continue;
+        const pos = getCirclePosition(entry.targetCircle, tCard.ownerId !== viewing);
+        const tStats = getEffectiveStats(state, registry, entry.targetId);
+        const activeGuards =
+          battle.step === 'GUARD' && (battle.guardTargetIndex ?? 0) === i
+            ? battle.guardIds
+            : entry.guardIds;
+        const guardShield = activeGuards.reduce(
+          (sum, gId) => sum + getEffectiveStats(state, registry, gId).shield,
+          0
+        );
+        targetSpecs.push({
+          targetId: entry.targetId,
+          targetCircle: entry.targetCircle,
+          pos,
+          defPower: tStats.power + guardShield,
+          nullified: tStats.cannotHit,
+        });
+      }
+    } else {
+      const tgtCard = state.cards[battle.targetId];
+      if (!tgtCard) return;
+      targetSpecs.push({
+        targetId: battle.targetId,
+        targetCircle: battle.targetCircle,
+        pos: getCirclePosition(battle.targetCircle, tgtCard.ownerId !== viewing),
+        defPower: totalDef,
+        nullified: isNullified,
+      });
+    }
+
+    if (targetSpecs.length === 0) return;
 
     const atkPos = getCirclePosition(battle.attackerCircle, atkCard.ownerId !== viewing);
-    const tgtPos = getCirclePosition(battle.targetCircle, tgtCard.ownerId !== viewing);
-    const key = `${battle.attackerId}:${battle.targetId}:${battle.attackerCircle}:${battle.targetCircle}`;
+    const key = `${battle.attackerId}:${battle.attackerCircle}:${targetSpecs
+      .map((t) => `${t.targetId}@${t.targetCircle}`)
+      .join(',')}`;
 
-    if (this.activeBattleKey !== key || !this.battleAtkHex || !this.battleDefHex) {
+    if (
+      this.activeBattleKey !== key ||
+      !this.battleAtkHex ||
+      this.battleDefHexes.length !== targetSpecs.length
+    ) {
       this.clearBattleClashHexes();
       this.activeBattleKey = key;
       this.battleAtkHex = this.createBattleClashHex('ATTACKER', atkPos, totalAtk, false);
-      this.battleDefHex = this.createBattleClashHex('DEFENDER', tgtPos, totalDef, isNullified);
+      this.battleDefHexes = targetSpecs.map((t) =>
+        this.createBattleClashHex('DEFENDER', t.pos, t.defPower, t.nullified)
+      );
       this.callbacks.onBattleHexShow?.();
       return;
     }
 
     // Same active battle: keep positions synced and smoothly roll updated power values
     this.battleAtkHex.sprite.position.set(atkPos.x + 0.54, 0.44, atkPos.z + 0.24);
-    this.battleDefHex.sprite.position.set(tgtPos.x + 0.54, 0.44, tgtPos.z + 0.24);
     this.battleAtkHex.closing = false;
-    this.battleDefHex.closing = false;
 
     if (this.battleAtkHex.targetPower !== totalAtk) {
       this.battleAtkHex.startPower = this.battleAtkHex.currentPower;
@@ -2773,16 +2913,20 @@ export class Vanguard3DScene {
       this.battleAtkHex.rollDuration = 0.24;
       this.battleAtkHex.pulseAge = 0;
     }
-    if (
-      this.battleDefHex.targetPower !== totalDef ||
-      this.battleDefHex.isNullified !== isNullified
-    ) {
-      this.battleDefHex.startPower = this.battleDefHex.currentPower;
-      this.battleDefHex.targetPower = totalDef;
-      this.battleDefHex.isNullified = isNullified;
-      this.battleDefHex.rollElapsed = 0;
-      this.battleDefHex.rollDuration = 0.24;
-      this.battleDefHex.pulseAge = 0;
+
+    for (let i = 0; i < targetSpecs.length; i++) {
+      const spec = targetSpecs[i];
+      const defHex = this.battleDefHexes[i];
+      defHex.sprite.position.set(spec.pos.x + 0.54, 0.44, spec.pos.z + 0.24);
+      defHex.closing = false;
+      if (defHex.targetPower !== spec.defPower || defHex.isNullified !== spec.nullified) {
+        defHex.startPower = defHex.currentPower;
+        defHex.targetPower = spec.defPower;
+        defHex.isNullified = spec.nullified;
+        defHex.rollElapsed = 0;
+        defHex.rollDuration = 0.24;
+        defHex.pulseAge = 0;
+      }
     }
   }
 
@@ -3702,8 +3846,8 @@ export class Vanguard3DScene {
       }
     }
 
-    // Animate 0.8s brisk 6-chevron anime arrow stream & auto-disappear
-    if (this.attackArrowGroup && this.attackCurve) {
+    // Animate 0.8s brisk 6-chevron anime arrow stream(s) & auto-disappear
+    if (this.attackArrowGroup && this.attackArrowStreams.length > 0) {
       this.boardDirty = true;
       this.attackArrowAge += dt;
       if (this.attackArrowAge >= this.attackArrowDuration) {
@@ -3712,38 +3856,40 @@ export class Vanguard3DScene {
         const flightDuration = 0.35;
         const stagger = 0.088;
 
-        for (let i = 0; i < this.attackPulses.length; i++) {
-          const arrow = this.attackPulses[i];
-          const localAge = this.attackArrowAge - i * stagger;
-          if (localAge < 0 || localAge > flightDuration) {
-            arrow.visible = false;
-            continue;
-          }
+        for (const stream of this.attackArrowStreams) {
+          for (let i = 0; i < stream.pulses.length; i++) {
+            const arrow = stream.pulses[i];
+            const localAge = this.attackArrowAge - i * stagger;
+            if (localAge < 0 || localAge > flightDuration) {
+              arrow.visible = false;
+              continue;
+            }
 
-          const t = localAge / flightDuration;
-          const easeT = 0.25 * t + 0.75 * (1 - Math.pow(1 - t, 1.8));
-          const u = 0.1 + easeT * 0.85;
+            const t = localAge / flightDuration;
+            const easeT = 0.25 * t + 0.75 * (1 - Math.pow(1 - t, 1.8));
+            const u = 0.1 + easeT * 0.85;
 
-          const alphaIn = Math.min(1, t / 0.14);
-          const alphaOut = t > 0.74 ? Math.pow(1 - (t - 0.74) / 0.26, 1.4) : 1;
-          const alpha = alphaIn * alphaOut;
+            const alphaIn = Math.min(1, t / 0.14);
+            const alphaOut = t > 0.74 ? Math.pow(1 - (t - 0.74) / 0.26, 1.4) : 1;
+            const alpha = alphaIn * alphaOut;
 
-          if (alpha <= 0.005) {
-            arrow.visible = false;
-            continue;
-          }
+            if (alpha <= 0.005) {
+              arrow.visible = false;
+              continue;
+            }
 
-          arrow.visible = true;
-          arrow.position.copy(this.attackCurve.getPoint(u));
-          this.orientAlongCurve(arrow, this.attackCurve.getTangent(u));
+            arrow.visible = true;
+            arrow.position.copy(stream.curve.getPoint(u));
+            this.orientAlongCurve(arrow, stream.curve.getTangent(u));
 
-          const sc = 0.82 + 0.24 * Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.72);
-          arrow.scale.set(sc, sc, sc);
+            const sc = 0.82 + 0.24 * Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.72);
+            arrow.scale.set(sc, sc, sc);
 
-          for (const child of arrow.children) {
-            if (child instanceof THREE.Mesh) {
-              const baseOp = (child.userData.baseOpacity as number) ?? 0.95;
-              (child.material as THREE.MeshBasicMaterial).opacity = baseOp * alpha;
+            for (const child of arrow.children) {
+              if (child instanceof THREE.Mesh) {
+                const baseOp = (child.userData.baseOpacity as number) ?? 0.95;
+                (child.material as THREE.MeshBasicMaterial).opacity = baseOp * alpha;
+              }
             }
           }
         }
@@ -3816,7 +3962,9 @@ export class Vanguard3DScene {
       return hex;
     };
     this.battleAtkHex = stepBattleHex(this.battleAtkHex);
-    this.battleDefHex = stepBattleHex(this.battleDefHex);
+    this.battleDefHexes = this.battleDefHexes
+      .map((hex) => stepBattleHex(hex))
+      .filter((hex): hex is BattleClashHex => hex !== null);
 
     // Animate expanding 3D pulse rings & card-placement circle bursts (delayed until card lands on mat!)
     for (let i = this.pulseRings.length - 1; i >= 0; i--) {
@@ -3898,6 +4046,20 @@ export class Vanguard3DScene {
             );
             obj.rotation.x += dt * 5;
             m.opacity = Math.pow(1 - t, 1.2);
+          }
+        });
+      } else if (r.mesh.userData.isLimitBreakRune) {
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        const fadeIn = Math.sin(Math.min(1, t / 0.12) * Math.PI * 0.5);
+        const fadeOut = t < 0.45 ? 1 : Math.pow(1 - (t - 0.45) / 0.55, 1.35);
+        const alpha = fadeIn * fadeOut;
+        const scale = 0.65 + easeOut * 1.15;
+        r.mesh.scale.set(scale, 1, scale);
+        r.mesh.rotation.y += dt * 3.4;
+        r.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            const m = obj.material as THREE.MeshBasicMaterial;
+            m.opacity = obj.userData.isAura ? alpha * 0.9 : alpha;
           }
         });
       } else if (r.mesh.userData.isCircleBurst) {
@@ -4044,7 +4206,7 @@ export class Vanguard3DScene {
 
     const hasHexOverlay =
       !!this.battleAtkHex ||
-      !!this.battleDefHex ||
+      this.battleDefHexes.length > 0 ||
       this.pulseRings.some((r) => r.mesh.visible && !!r.mesh.userData.isPowerGain);
 
     let hasHandOverlay = false;

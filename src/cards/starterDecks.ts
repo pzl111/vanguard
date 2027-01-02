@@ -4,6 +4,7 @@ import { GRANBLUE_CARDS } from './clans/granblue.ts';
 import { KAGERO_EXPANSION_CARDS } from './clans/kageroExpansion.ts';
 import { MEGACOLONY_CARDS } from './clans/megacolony.ts';
 import { MURAKUMO_CARDS } from './clans/murakumo.ts';
+import { NARUKAMI_CARDS, NARUKAMI_SEASON2_PRESETS } from './clans/narukami.ts';
 import { NEO_NECTAR_CARDS } from './clans/neoNectar.ts';
 import { NOVA_GRAPPLER_CARDS } from './clans/novaGrappler.ts';
 import { NUBATAMA_AND_GREAT_NATURE_CARDS } from './clans/nubatamaAndGreatNature.ts';
@@ -4113,6 +4114,7 @@ const ALL_CARDS: CardDefinition[] = [
   ...MURAKUMO_CARDS,
   ...NEO_NECTAR_CARDS,
   ...NUBATAMA_AND_GREAT_NATURE_CARDS,
+  ...NARUKAMI_CARDS,
 ];
 
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
@@ -4958,4 +4960,5 @@ export const DECK_PRESETS: DeckPreset[] = [
   },
   ...SEASON1_EXPANSION_PRESETS,
   ...SEASON1_COMBO_PRESETS,
+  ...NARUKAMI_SEASON2_PRESETS,
 ];
