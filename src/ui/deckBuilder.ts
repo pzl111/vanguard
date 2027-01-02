@@ -12,7 +12,7 @@ import {
   getHandCardCanvas,
   TRIGGER_ICON_URLS,
 } from '../renderer3d/cardTexture.ts';
-import { fitButtonsIn } from './fitButtons.ts';
+import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import { openAudioSettingsModal } from './settingsModal.ts';
 import { playMenuClickSound } from './sound.ts';
 
@@ -216,9 +216,34 @@ export class DeckBuilderOverlay {
   private gradeFilter: GradeFilter = 'ALL';
   private searchQuery = '';
   private holdOverlayEl: HTMLDivElement | null = null;
+  private holdLastTouchY: number | null = null;
   private catalogObserver: IntersectionObserver | null = null;
   private readonly dismissHoldOverlay = () => {
     this.hideHoldInspector();
+  };
+  private readonly onHoldTouchEnd = (ev: TouchEvent) => {
+    if (ev.touches.length === 0) {
+      this.hideHoldInspector();
+    }
+  };
+  private readonly onHoldTouchMove = (ev: TouchEvent) => {
+    if (!this.holdOverlayEl) {
+      this.holdLastTouchY = null;
+      return;
+    }
+    const touch = ev.touches[0];
+    if (!touch) return;
+    ev.preventDefault();
+    const skillsEl = this.holdOverlayEl.querySelector<HTMLElement>('.mobile-spotlight-skills');
+    if (skillsEl && this.holdLastTouchY !== null && skillsEl.scrollHeight > skillsEl.clientHeight) {
+      skillsEl.scrollTop += this.holdLastTouchY - touch.clientY;
+    }
+    this.holdLastTouchY = touch.clientY;
+  };
+  private readonly onHoldPointerUp = (ev: PointerEvent) => {
+    if (ev.pointerType !== 'touch') {
+      this.hideHoldInspector();
+    }
   };
   private options: DeckBuilderOptions;
 
@@ -241,8 +266,9 @@ export class DeckBuilderOverlay {
       }
     });
     if (typeof window !== 'undefined') {
-      window.addEventListener('pointerup', this.dismissHoldOverlay, true);
-      window.addEventListener('pointercancel', this.dismissHoldOverlay, true);
+      window.addEventListener('touchend', this.onHoldTouchEnd, true);
+      window.addEventListener('touchmove', this.onHoldTouchMove, { capture: true, passive: false });
+      window.addEventListener('pointerup', this.onHoldPointerUp, true);
       window.addEventListener('blur', this.dismissHoldOverlay);
     }
     this.render();
@@ -328,9 +354,14 @@ export class DeckBuilderOverlay {
     overlay.appendChild(inner);
     document.body.appendChild(overlay);
     this.holdOverlayEl = overlay;
+    const skillsEl = box.querySelector<HTMLElement>('.mobile-spotlight-skills');
+    if (skillsEl) {
+      fitSpotlightInspector(inner, cardCanvas, skillsEl);
+    }
   }
 
   private hideHoldInspector(): void {
+    this.holdLastTouchY = null;
     if (this.holdOverlayEl) {
       this.holdOverlayEl.remove();
       this.holdOverlayEl = null;
@@ -371,13 +402,12 @@ export class DeckBuilderOverlay {
         cancel();
       }
     });
-    el.addEventListener('pointerup', () => {
+    el.addEventListener('pointerup', (ev) => {
       cancel();
-      if (longPressed) this.hideHoldInspector();
+      if (longPressed && ev.pointerType !== 'touch') this.hideHoldInspector();
     });
     el.addEventListener('pointercancel', () => {
       cancel();
-      if (longPressed) this.hideHoldInspector();
     });
     el.addEventListener('pointerleave', () => {
       cancel();
@@ -404,8 +434,9 @@ export class DeckBuilderOverlay {
     this.catalogObserver = null;
     this.hideHoldInspector();
     if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerup', this.dismissHoldOverlay, true);
-      window.removeEventListener('pointercancel', this.dismissHoldOverlay, true);
+      window.removeEventListener('touchend', this.onHoldTouchEnd, true);
+      window.removeEventListener('touchmove', this.onHoldTouchMove, true);
+      window.removeEventListener('pointerup', this.onHoldPointerUp, true);
       window.removeEventListener('blur', this.dismissHoldOverlay);
     }
     for (const canvas of this.el.querySelectorAll('canvas')) {

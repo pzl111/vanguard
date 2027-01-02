@@ -67,7 +67,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "di_g0_devil_in_shadow_forerunner",
-        "description": "[AUTO]:When another «Dark Irregulars» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dark Irregulars» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]:When another «Dark Irregulars» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -88,7 +88,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "di_g0_devil_in_shadow_search_g3",
-        "description": "[AUTO]:When another «Dark Irregulars» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dark Irregulars» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dark Irregulars» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -126,7 +126,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "di_g0_greedy_hand_forerunner",
-        "description": "[AUTO]: When another «Dark Irregulars» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Search your deck for up to one grade 2 or less «Dark Irregulars», put it into your soul, and shuffle your deck.",
+        "description": "[AUTO]: When another «Dark Irregulars» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -147,7 +147,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "di_g0_greedy_hand_search_soul",
-        "description": "[AUTO]: When another «Dark Irregulars» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Search your deck for up to one grade 2 or less «Dark Irregulars», put it into your soul, and shuffle your deck.",
+        "description": "[ACT](RC): [Counter Blast (1) & Put this unit into your soul] Search your deck for up to one grade 2 or less «Dark Irregulars», put it into your soul, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -625,7 +625,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "di_g3_blade_wing_reijy_crit15",
-        "description": "[CONT](VC):If the number of «Dark Irregulars» in your soul is fifteen or more, this unit gets [Critical]+2. [AUTO]:When this unit is placed on (VC), choose one of your «Dark Irregulars» rear-guards, search your deck for up to three cards with the same name as that card, put them into your soul, and shuffle your deck.",
+        "description": "[CONT](VC):If the number of «Dark Irregulars» in your soul is fifteen or more, this unit gets [Critical]+2.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -646,7 +646,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "di_g3_blade_wing_reijy_ride_soul3",
-        "description": "[CONT](VC):If the number of «Dark Irregulars» in your soul is fifteen or more, this unit gets [Critical]+2. [AUTO]:When this unit is placed on (VC), choose one of your «Dark Irregulars» rear-guards, search your deck for up to three cards with the same name as that card, put them into your soul, and shuffle your deck.",
+        "description": "[AUTO]:When this unit is placed on (VC), choose one of your «Dark Irregulars» rear-guards, search your deck for up to three cards with the same name as that card, put them into your soul, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED",
         "zones": [
@@ -675,7 +675,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "di_g3_dark_lord_of_abyss_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Soul Charge (2), and this unit gets [Power]+1000 for each «Dark Irregulars» in your soul until end of turn. [CONT](VC/RC):If you have a non-«Dark Irregulars» vanguard or rear-guard, this unit gets [Power]-2000.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Soul Charge (2), and this unit gets [Power]+1000 for each «Dark Irregulars» in your soul until end of turn.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -707,7 +707,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "di_g3_dark_lord_of_abyss_penalty",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Soul Charge (2), and this unit gets [Power]+1000 for each «Dark Irregulars» in your soul until end of turn. [CONT](VC/RC):If you have a non-«Dark Irregulars» vanguard or rear-guard, this unit gets [Power]-2000.",
+        "description": "[CONT](VC/RC):If you have a non-«Dark Irregulars» vanguard or rear-guard, this unit gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -854,7 +854,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g0_dimensional_robo_goyusha_forerunner",
-        "description": "[AUTO]: When another «Dimension Police» rides this unit, you may call this card to (RC). [ACT](RC):[Choose four of your rear-guards with \"Dimensional Robo\" in its card names, and put them into your soul] If you have a grade 2 or greater «Dimension Police» vanguard with \"Dimensional Robo\" in its card name, search your deck for up to one grade 3 card with \"Dimensional Robo\" in its card name, ride it, and shuffle your deck.",
+        "description": "[AUTO]: When another «Dimension Police» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -875,7 +875,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g0_dimensional_robo_goyusha_super_ride",
-        "description": "[AUTO]: When another «Dimension Police» rides this unit, you may call this card to (RC). [ACT](RC):[Choose four of your rear-guards with \"Dimensional Robo\" in its card names, and put them into your soul] If you have a grade 2 or greater «Dimension Police» vanguard with \"Dimensional Robo\" in its card name, search your deck for up to one grade 3 card with \"Dimensional Robo\" in its card name, ride it, and shuffle your deck.",
+        "description": "[ACT](RC):[Choose four of your rear-guards with \"Dimensional Robo\" in its card names, and put them into your soul] If you have a grade 2 or greater «Dimension Police» vanguard with \"Dimensional Robo\" in its card name, search your deck for up to one grade 3 card with \"Dimensional Robo\" in its card name, ride it, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -946,7 +946,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g0_larva_beast_zeal_ride_search",
-        "description": "[AUTO]: When a card named \"Eye of Destruction, Zeal\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Galactic Beast, Zeal\" or \"Devourer of Planets, Zeal\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Dimension Police» other than a card named \"Eye of Destruction, Zeal\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a card named \"Eye of Destruction, Zeal\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Galactic Beast, Zeal\" or \"Devourer of Planets, Zeal\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -971,7 +971,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g0_larva_beast_zeal_forerunner_other",
-        "description": "[AUTO]: When a card named \"Eye of Destruction, Zeal\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Galactic Beast, Zeal\" or \"Devourer of Planets, Zeal\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Dimension Police» other than a card named \"Eye of Destruction, Zeal\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a «Dimension Police» other than a card named \"Eye of Destruction, Zeal\" rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -1019,7 +1019,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g0_warrior_of_destiny_dai_forerunner",
-        "description": "[AUTO]:When another «Dimension Police» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dimension Police» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]:When another «Dimension Police» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -1040,7 +1040,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g0_warrior_of_destiny_dai_search_g3",
-        "description": "[AUTO]:When another «Dimension Police» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dimension Police» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Dimension Police» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -1160,7 +1160,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g1_eye_of_destruction_zeal_cont",
-        "description": "[CONT](VC):If you have a card named \"Larva Beast, Zeal\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Devourer of Planets, Zeal\" rides this unit, if you have a card named \"Larva Beast, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
+        "description": "[CONT](VC):If you have a card named \"Larva Beast, Zeal\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -1180,7 +1180,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g1_eye_of_destruction_zeal_debuff",
-        "description": "[CONT](VC):If you have a card named \"Larva Beast, Zeal\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Devourer of Planets, Zeal\" rides this unit, if you have a card named \"Larva Beast, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
+        "description": "[AUTO]:When a card named \"Devourer of Planets, Zeal\" rides this unit, if you have a card named \"Larva Beast, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -1484,7 +1484,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g2_devourer_of_planets_zeal_cont",
-        "description": "[CONT](VC):If you have a card named \"Eye of Destruction, Zeal\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Galactic Beast, Zeal\" rides this unit, if you have a card named \"Eye of Destruction, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
+        "description": "[CONT](VC):If you have a card named \"Eye of Destruction, Zeal\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -1504,7 +1504,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g2_devourer_of_planets_zeal_debuff",
-        "description": "[CONT](VC):If you have a card named \"Eye of Destruction, Zeal\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Galactic Beast, Zeal\" rides this unit, if you have a card named \"Eye of Destruction, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
+        "description": "[AUTO]:When a card named \"Galactic Beast, Zeal\" rides this unit, if you have a card named \"Eye of Destruction, Zeal\" in your soul, choose one of your opponent's vanguard, and that unit gets [Power]-3000 until end of turn.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -1672,7 +1672,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g3_galactic_beast_zeal_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Choose one of your opponent's vanguard, and that unit gets [Power]-1000 for each of your «Dimension Police» rear-guards until end of turn. This ability cannot be used for the rest of that turn. [CONT](VC):If you have a card named \"Devourer of Planets, Zeal\" in your soul, this unit gets [Power]+1000.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Choose one of your opponent's vanguard, and that unit gets [Power]-1000 for each of your «Dimension Police» rear-guards until end of turn. This ability cannot be used for the rest of that turn.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -1703,7 +1703,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g3_galactic_beast_zeal_cont",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] Choose one of your opponent's vanguard, and that unit gets [Power]-1000 for each of your «Dimension Police» rear-guards until end of turn. This ability cannot be used for the rest of that turn. [CONT](VC):If you have a card named \"Devourer of Planets, Zeal\" in your soul, this unit gets [Power]+1000.",
+        "description": "[CONT](VC):If you have a card named \"Devourer of Planets, Zeal\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -1812,7 +1812,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g3_subterranean_beast_magma_lord_main_sc",
-        "description": "[AUTO](VC):At the beginning of your main phase, Soul Charge (1), and this unit gets [Power]+2000 until end of turn. [ACT](VC):[Counter Blast (5) & Soul Blast (8)] Choose one opponent's vanguard, that unit gets [Power]-5000 until end of turn, and retire all of your opponent's rear-guards with [Power] 5000 or less.",
+        "description": "[AUTO](VC):At the beginning of your main phase, Soul Charge (1), and this unit gets [Power]+2000 until end of turn.",
         "type": "AUTO",
         "trigger": "MAIN_PHASE_START",
         "zones": [
@@ -1834,7 +1834,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g3_subterranean_beast_magma_lord_megablast",
-        "description": "[AUTO](VC):At the beginning of your main phase, Soul Charge (1), and this unit gets [Power]+2000 until end of turn. [ACT](VC):[Counter Blast (5) & Soul Blast (8)] Choose one opponent's vanguard, that unit gets [Power]-5000 until end of turn, and retire all of your opponent's rear-guards with [Power] 5000 or less.",
+        "description": "[ACT](VC):[Counter Blast (5) & Soul Blast (8)] Choose one opponent's vanguard, that unit gets [Power]-5000 until end of turn, and retire all of your opponent's rear-guards with [Power] 5000 or less.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -1877,7 +1877,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "dp_g3_ultimate_dimensional_robo_great_daiyusha_lb4",
-        "description": "[CONT](VC) Limit Break 4: During your turn, if the number of cards in your soul with \"Dimensional Robo\" in its card name is three or more, this unit gets [Power]+2000/[Critical]+1. [CONT](VC/RC):If you have a non-«Dimension Police» vanguard or rear-guard, this unit gets [Power]-2000. [CONT](VC):If you have a card named \"Super Dimensional Robo, Daiyusha\" in your soul, this unit gets [Power]+2000.",
+        "description": "[CONT](VC) Limit Break 4: During your turn, if the number of cards in your soul with \"Dimensional Robo\" in its card name is three or more, this unit gets [Power]+2000/[Critical]+1.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -1910,7 +1910,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g3_ultimate_dimensional_robo_great_daiyusha_penalty",
-        "description": "[CONT](VC) Limit Break 4: During your turn, if the number of cards in your soul with \"Dimensional Robo\" in its card name is three or more, this unit gets [Power]+2000/[Critical]+1. [CONT](VC/RC):If you have a non-«Dimension Police» vanguard or rear-guard, this unit gets [Power]-2000. [CONT](VC):If you have a card named \"Super Dimensional Robo, Daiyusha\" in your soul, this unit gets [Power]+2000.",
+        "description": "[CONT](VC/RC):If you have a non-«Dimension Police» vanguard or rear-guard, this unit gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -1931,7 +1931,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "dp_g3_ultimate_dimensional_robo_great_daiyusha_crossride",
-        "description": "[CONT](VC) Limit Break 4: During your turn, if the number of cards in your soul with \"Dimensional Robo\" in its card name is three or more, this unit gets [Power]+2000/[Critical]+1. [CONT](VC/RC):If you have a non-«Dimension Police» vanguard or rear-guard, this unit gets [Power]-2000. [CONT](VC):If you have a card named \"Super Dimensional Robo, Daiyusha\" in your soul, this unit gets [Power]+2000.",
+        "description": "[CONT](VC):If you have a card named \"Super Dimensional Robo, Daiyusha\" in your soul, this unit gets [Power]+2000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -1964,7 +1964,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gb_g0_captain_nightkid_forerunner",
-        "description": "[AUTO]:When another «Granblue» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Granblue» from among them, put it into your drop zone, and shuffle your deck.",
+        "description": "[AUTO]:When another «Granblue» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -1985,7 +1985,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g0_captain_nightkid_mill_search",
-        "description": "[AUTO]:When another «Granblue» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Granblue» from among them, put it into your drop zone, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Granblue» from among them, put it into your drop zone, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -2097,7 +2097,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gb_g0_skeleton_assault_troops_captain_forerunner",
-        "description": "[AUTO]: When another «Granblue» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Granblue» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]: When another «Granblue» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -2118,7 +2118,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g0_skeleton_assault_troops_captain_search_g3",
-        "description": "[AUTO]: When another «Granblue» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Granblue» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Granblue» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -2596,7 +2596,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gb_g2_stormride_ghost_ship_restraint",
-        "description": "[CONT](VC/RC): Restraint (This unit cannot attack). [AUTO](VC/RC):When your «Granblue» is placed on (RC) from the drop zone, this unit loses \"Restraint\" until end of turn. [AUTO](VC):When this unit is boosted by a «Granblue», this unit gets [Power]+5000 until end of that battle.",
+        "description": "[CONT](VC/RC): Restraint (This unit cannot attack).",
         "type": "CONT",
         "zones": [
           "VC",
@@ -2611,7 +2611,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g2_stormride_ghost_ship_unlock",
-        "description": "[CONT](VC/RC): Restraint (This unit cannot attack). [AUTO](VC/RC):When your «Granblue» is placed on (RC) from the drop zone, this unit loses \"Restraint\" until end of turn. [AUTO](VC):When this unit is boosted by a «Granblue», this unit gets [Power]+5000 until end of that battle.",
+        "description": "[AUTO](VC/RC):When your «Granblue» is placed on (RC) from the drop zone, this unit loses \"Restraint\" until end of turn.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED_FROM_DROP",
         "zones": [
@@ -2636,7 +2636,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g2_stormride_ghost_ship_boosted",
-        "description": "[CONT](VC/RC): Restraint (This unit cannot attack). [AUTO](VC/RC):When your «Granblue» is placed on (RC) from the drop zone, this unit loses \"Restraint\" until end of turn. [AUTO](VC):When this unit is boosted by a «Granblue», this unit gets [Power]+5000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit is boosted by a «Granblue», this unit gets [Power]+5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "UNIT_BOOSTED",
         "zones": [
@@ -2745,7 +2745,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gb_g3_deadly_swordmaster_penalty",
-        "description": "[CONT](VC/RC):If you have a non-«Granblue» vanguard or rear-guard, this unit gets [Power]-2000. [ACT](Drop Zone):[Choose a unit named \"Deadly Spirit\" and a unit named \"Deadly Nightmare\" from your (RC), and retire them] If you have a grade 2 or greater «Granblue» vanguard, ride this card.",
+        "description": "[CONT](VC/RC):If you have a non-«Granblue» vanguard or rear-guard, this unit gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -2766,7 +2766,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g3_deadly_swordmaster_drop_ride",
-        "description": "[CONT](VC/RC):If you have a non-«Granblue» vanguard or rear-guard, this unit gets [Power]-2000. [ACT](Drop Zone):[Choose a unit named \"Deadly Spirit\" and a unit named \"Deadly Nightmare\" from your (RC), and retire them] If you have a grade 2 or greater «Granblue» vanguard, ride this card.",
+        "description": "[ACT](Drop Zone):[Choose a unit named \"Deadly Spirit\" and a unit named \"Deadly Nightmare\" from your (RC), and retire them] If you have a grade 2 or greater «Granblue» vanguard, ride this card.",
         "type": "ACT",
         "zones": [
           "DROP"
@@ -2895,7 +2895,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gb_g3_ice_prison_necromancer_cocytus_lb4",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose a «Granblue» from your drop zone, and call it to (RC).",
+        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -2919,7 +2919,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gb_g3_ice_prison_necromancer_cocytus_ride_call",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose a «Granblue» from your drop zone, and call it to (RC).",
+        "description": "[AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose a «Granblue» from your drop zone, and call it to (RC).",
         "type": "AUTO",
         "trigger": "UNIT_PLACED",
         "zones": [
@@ -2993,7 +2993,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g0_acorn_master_forerunner",
-        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Great Nature» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3014,7 +3014,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g0_acorn_master_search_g3",
-        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Great Nature» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Great Nature» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -3065,7 +3065,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g0_blackboard_parrot_forerunner",
-        "description": "[AUTO]: When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC): [Put this unit into your soul] Choose one of your «Great Nature» rear-guards, and that unit gets \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[AUTO]: When another «Great Nature» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3086,7 +3086,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g0_blackboard_parrot_grant_draw",
-        "description": "[AUTO]: When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC): [Put this unit into your soul] Choose one of your «Great Nature» rear-guards, and that unit gets \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[ACT](RC): [Put this unit into your soul] Choose one of your «Great Nature» rear-guards, and that unit gets \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -3209,7 +3209,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g0_flask_marmoset_forerunner",
-        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of your end phase, retire that unit.",
+        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3230,7 +3230,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g0_flask_marmoset_buff4k",
-        "description": "[AUTO]:When another «Great Nature» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of your end phase, retire that unit.",
+        "description": "[ACT](RC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of your end phase, retire that unit.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -3279,7 +3279,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g0_gardening_mole_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] During your end phase, when another of your «Great Nature» rear-guards is put into your drop zone, you may pay the cost. If you do, put that card into your hand.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3300,7 +3300,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g0_gardening_mole_save",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] During your end phase, when another of your «Great Nature» rear-guards is put into your drop zone, you may pay the cost. If you do, put that card into your hand.",
+        "description": "[AUTO](RC):[Counter Blast (1) & Put this unit into your soul] During your end phase, when another of your «Great Nature» rear-guards is put into your drop zone, you may pay the cost. If you do, put that card into your hand.",
         "type": "AUTO",
         "trigger": "OTHER_ALLY_RG_PUT_TO_DROP",
         "zones": [
@@ -3400,7 +3400,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g0_schoolyard_prodigy_lox_ride_search",
-        "description": "[AUTO]: When a card named \"Bringer of Knowledge, Lox\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Guardian of Truth, Lox\" or \"Law Official, Lox\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Great Nature» other than a card named \"Bringer of Knowledge, Lox\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a card named \"Bringer of Knowledge, Lox\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Guardian of Truth, Lox\" or \"Law Official, Lox\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3425,7 +3425,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g0_schoolyard_prodigy_lox_forerunner_other",
-        "description": "[AUTO]: When a card named \"Bringer of Knowledge, Lox\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Guardian of Truth, Lox\" or \"Law Official, Lox\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Great Nature» other than a card named \"Bringer of Knowledge, Lox\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a «Great Nature» other than a card named \"Bringer of Knowledge, Lox\" rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -3473,7 +3473,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g1_bringer_of_knowledge_lox_cont",
-        "description": "[CONT](VC): If you have a card named \"Schoolyard Prodigy, Lox\" in your soul, this unit gets [Power] +1000. [AUTO]: When a card named \"Law Official, Lox\" rides this unit, if you have a card named \"Schoolyard Prodigy, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[CONT](VC): If you have a card named \"Schoolyard Prodigy, Lox\" in your soul, this unit gets [Power] +1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -3493,7 +3493,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g1_bringer_of_knowledge_lox_ride_grant",
-        "description": "[CONT](VC): If you have a card named \"Schoolyard Prodigy, Lox\" in your soul, this unit gets [Power] +1000. [AUTO]: When a card named \"Law Official, Lox\" rides this unit, if you have a card named \"Schoolyard Prodigy, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[AUTO]: When a card named \"Law Official, Lox\" rides this unit, if you have a card named \"Schoolyard Prodigy, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -4457,7 +4457,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g2_law_official_lox_cont",
-        "description": "[CONT](VC):If you have a card named \"Bringer of Knowledge, Lox\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Guardian of Truth, Lox\" rides this unit, if you have a card named \"Bringer of Knowledge, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[CONT](VC):If you have a card named \"Bringer of Knowledge, Lox\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -4477,7 +4477,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g2_law_official_lox_ride_grant",
-        "description": "[CONT](VC):If you have a card named \"Bringer of Knowledge, Lox\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Guardian of Truth, Lox\" rides this unit, if you have a card named \"Bringer of Knowledge, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
+        "description": "[AUTO]:When a card named \"Guardian of Truth, Lox\" rides this unit, if you have a card named \"Bringer of Knowledge, Lox\" in your soul, choose up to two of your «Great Nature» rear-guards, and those units get \"[AUTO]: During your end phase, when this unit is put into the drop zone from (RC), draw a card.\" until end of turn.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -4715,7 +4715,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g2_red_pencil_rhino_penalty",
-        "description": "[CONT](VC/RC):If you do not have a unit named \"Guardian of Truth, Lox\" or a unit named \"Law Official, Lox\" on your (VC), this units gets [Power]-5000. [AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of that battle.",
+        "description": "[CONT](VC/RC):If you do not have a unit named \"Guardian of Truth, Lox\" or a unit named \"Law Official, Lox\" on your (VC), this units gets [Power]-5000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -4739,7 +4739,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g2_red_pencil_rhino_atk",
-        "description": "[CONT](VC/RC):If you do not have a unit named \"Guardian of Truth, Lox\" or a unit named \"Law Official, Lox\" on your (VC), this units gets [Power]-5000. [AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of that battle.",
+        "description": "[AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -4771,7 +4771,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_armed_instructor_bison_lb4",
-        "description": "[AUTO](VC) Limit Break 4: During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, choose up to two cards from your damage zone, and turn them face up. [ACT](VC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of the end phase of that turn, retire that unit.",
+        "description": "[AUTO](VC) Limit Break 4: During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, choose up to two cards from your damage zone, and turn them face up.",
         "type": "AUTO",
         "trigger": "OTHER_ALLY_RG_PUT_TO_DROP",
         "zones": [
@@ -4803,7 +4803,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_armed_instructor_bison_act_buff",
-        "description": "[AUTO](VC) Limit Break 4: During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, choose up to two cards from your damage zone, and turn them face up. [ACT](VC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of the end phase of that turn, retire that unit.",
+        "description": "[ACT](VC):[Counter Blast (2)] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000 until end of turn, and at the beginning of the end phase of that turn, retire that unit.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -4839,7 +4839,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_battler_of_the_twin_brush_polaris_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit attacks a vanguard, you may pay the cost. If you do, choose another of your «Great Nature» rear-guards, [Stand] it, and that unit gets [Power]+4000 until end of turn, and at the end of that turn, retire that unit. [AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit attacks a vanguard, you may pay the cost. If you do, choose another of your «Great Nature» rear-guards, [Stand] it, and that unit gets [Power]+4000 until end of turn, and at the end of that turn, retire that unit.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -4872,7 +4872,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_battler_of_the_twin_brush_polaris_atk",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit attacks a vanguard, you may pay the cost. If you do, choose another of your «Great Nature» rear-guards, [Stand] it, and that unit gets [Power]+4000 until end of turn, and at the end of that turn, retire that unit. [AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -4941,7 +4941,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_dumbbell_kangaroo_vc_stand",
-        "description": "[AUTO](VC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your «Great Nature» rear-guards, and [Stand] it. [AUTO](RC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your grade 1 or less «Great Nature» rear-guards, and [Stand] it.",
+        "description": "[AUTO](VC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your «Great Nature» rear-guards, and [Stand] it.",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -4964,7 +4964,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_dumbbell_kangaroo_rc_stand",
-        "description": "[AUTO](VC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your «Great Nature» rear-guards, and [Stand] it. [AUTO](RC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your grade 1 or less «Great Nature» rear-guards, and [Stand] it.",
+        "description": "[AUTO](RC):[Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose one of your grade 1 or less «Great Nature» rear-guards, and [Stand] it.",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -5001,7 +5001,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_guardian_of_truth_lox_cont",
-        "description": "[CONT](VC): If you have a card named \"Law Official, Lox\" in your soul, this unit gets [Power]+1000. {{Persona Blast|ACT|cb2|||Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000/[Critical]+1 until end of turn, and at the beginning of your end phase, retire that unit.",
+        "description": "[CONT](VC): If you have a card named \"Law Official, Lox\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -5021,7 +5021,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_guardian_of_truth_lox_persona",
-        "description": "[CONT](VC): If you have a card named \"Law Official, Lox\" in your soul, this unit gets [Power]+1000. {{Persona Blast|ACT|cb2|||Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000/[Critical]+1 until end of turn, and at the beginning of your end phase, retire that unit.",
+        "description": "[ACT](VC): [Counter Blast (2) & Choose a card named \"Guardian of Truth, Lox\" from your hand, and discard it] Choose one of your «Great Nature» rear-guards, and that unit gets [Power]+4000/[Critical]+1 until end of turn, and at the beginning of your end phase, retire that unit.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -5150,7 +5150,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_school_dominator_apt_lb4",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets Power +5000 until end of that battle. [AUTO](VC): [Choose one of your «Great Nature» rear-guards, and retire it] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to one «Great Nature» from your hand, and call it to (RC).",
+        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets Power +5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -5174,7 +5174,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_school_dominator_apt_hit_call",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets Power +5000 until end of that battle. [AUTO](VC): [Choose one of your «Great Nature» rear-guards, and retire it] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to one «Great Nature» from your hand, and call it to (RC).",
+        "description": "[AUTO](VC): [Choose one of your «Great Nature» rear-guards, and retire it] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to one «Great Nature» from your hand, and call it to (RC).",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -5210,7 +5210,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "gn_g3_school_hunter_leo_pald_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1)] During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, you may pay the cost. If you do, call that card to an open (RC). [AUTO](VC):When this unit attacks a vanguard, choose another of your «Great Nature» rear-guards, and you may have that unit get [Power]+4000 until end of turn. If you do, at the beginning of your end phase, retire that unit.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1)] During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, you may pay the cost. If you do, call that card to an open (RC).",
         "type": "AUTO",
         "trigger": "OTHER_ALLY_RG_PUT_TO_DROP",
         "zones": [
@@ -5248,7 +5248,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "gn_g3_school_hunter_leo_pald_atk_buff",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1)] During your end phase, when one of your «Great Nature» rear-guards is put into the drop zone, you may pay the cost. If you do, call that card to an open (RC). [AUTO](VC):When this unit attacks a vanguard, choose another of your «Great Nature» rear-guards, and you may have that unit get [Power]+4000 until end of turn. If you do, at the beginning of your end phase, retire that unit.",
+        "description": "[AUTO](VC):When this unit attacks a vanguard, choose another of your «Great Nature» rear-guards, and you may have that unit get [Power]+4000 until end of turn. If you do, at the beginning of your end phase, retire that unit.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -5415,7 +5415,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "kg_g2_dragon_armored_knight_penalty",
-        "description": "[CONT](VC/RC):If you do not have another «Kagero» in the same column as this unit, this card gets [Power]-2000. [ACT](VC/RC):[Counter Blast (1)] This unit gets [Power]+1000 until end of turn.",
+        "description": "[CONT](VC/RC):If you do not have another «Kagero» in the same column as this unit, this card gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -5436,7 +5436,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "kg_g2_dragon_armored_knight_pump",
-        "description": "[CONT](VC/RC):If you do not have another «Kagero» in the same column as this unit, this card gets [Power]-2000. [ACT](VC/RC):[Counter Blast (1)] This unit gets [Power]+1000 until end of turn.",
+        "description": "[ACT](VC/RC):[Counter Blast (1)] This unit gets [Power]+1000 until end of turn.",
         "type": "ACT",
         "zones": [
           "VC",
@@ -5473,7 +5473,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "kg_g3_dragonic_lawkeeper_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (1)] Bind all of your opponent's rear-guards, and at the beginning of the end phase of that turn, your opponent chooses up to four face up cards that were bound with this effect from his or her bind zone, calls them to separate (RC), and puts all other cards that were bound with this effect into the drop zone. [AUTO](VC):When this unit attacks, if the number of rear-guards your opponent has is two or less, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (1)] Bind all of your opponent's rear-guards, and at the beginning of the end phase of that turn, your opponent chooses up to four face up cards that were bound with this effect from his or her bind zone, calls them to separate (RC), and puts all other cards that were bound with this effect into the drop zone.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -5498,7 +5498,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "kg_g3_dragonic_lawkeeper_atk",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (1)] Bind all of your opponent's rear-guards, and at the beginning of the end phase of that turn, your opponent chooses up to four face up cards that were bound with this effect from his or her bind zone, calls them to separate (RC), and puts all other cards that were bound with this effect into the drop zone. [AUTO](VC):When this unit attacks, if the number of rear-guards your opponent has is two or less, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit attacks, if the number of rear-guards your opponent has is two or less, this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -5548,7 +5548,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mc_g0_megacolony_battler_c_forerunner",
-        "description": "[AUTO]:When another «Megacolony» rides this unit, you may call this card to (RC). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Megacolony», you may pay the cost. If you do, choose one of your opponent's rear-guards, and that unit cannot [Stand] during your opponent's next stand phase.",
+        "description": "[AUTO]:When another «Megacolony» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -5569,7 +5569,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mc_g0_megacolony_battler_c_stun",
-        "description": "[AUTO]:When another «Megacolony» rides this unit, you may call this card to (RC). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Megacolony», you may pay the cost. If you do, choose one of your opponent's rear-guards, and that unit cannot [Stand] during your opponent's next stand phase.",
+        "description": "[AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Megacolony», you may pay the cost. If you do, choose one of your opponent's rear-guards, and that unit cannot [Stand] during your opponent's next stand phase.",
         "type": "AUTO",
         "trigger": "BOOSTED_ATTACK_HIT_VG",
         "zones": [
@@ -5859,7 +5859,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mc_g3_martial_arts_mutant_master_beetle_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your opponent's rear-guards, and those units cannot [Stand] during your opponent's next stand phase. [CONT](VC/RC):If you have a non-«Megacolony» vanguard or rear-guard, this unit gets [Power]-2000.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your opponent's rear-guards, and those units cannot [Stand] during your opponent's next stand phase.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -5887,7 +5887,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mc_g3_martial_arts_mutant_master_beetle_penalty",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your opponent's rear-guards, and those units cannot [Stand] during your opponent's next stand phase. [CONT](VC/RC):If you have a non-«Megacolony» vanguard or rear-guard, this unit gets [Power]-2000.",
+        "description": "[CONT](VC/RC):If you have a non-«Megacolony» vanguard or rear-guard, this unit gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -5972,7 +5972,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g0_stealth_dragon_magatsu_wind_ride_search",
-        "description": "[AUTO]:When a card named \"Stealth Dragon, Magatsu Breath\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]:When a «Murakumo» not named \"Stealth Dragon, Magatsu Breath\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]:When a card named \"Stealth Dragon, Magatsu Breath\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -5997,7 +5997,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g0_stealth_dragon_magatsu_wind_forerunner_other",
-        "description": "[AUTO]:When a card named \"Stealth Dragon, Magatsu Breath\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]:When a «Murakumo» not named \"Stealth Dragon, Magatsu Breath\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]:When a «Murakumo» not named \"Stealth Dragon, Magatsu Breath\" rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6084,7 +6084,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g0_stealth_rogue_of_body_replacement_kokuenmaru_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Murakumo» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6105,7 +6105,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g0_stealth_rogue_of_body_replacement_kokuenmaru_search_g3",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Murakumo» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Murakumo» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -6224,7 +6224,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g1_stealth_dragon_magatsu_breath_cont",
-        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Stealth Dragon, Magatsu Gale\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, search your deck for up to two cards named \"Stealth Dragon, Magatsu Gale\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
+        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -6244,7 +6244,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g1_stealth_dragon_magatsu_breath_clone",
-        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Stealth Dragon, Magatsu Gale\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, search your deck for up to two cards named \"Stealth Dragon, Magatsu Gale\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
+        "description": "[AUTO]:When a card named \"Stealth Dragon, Magatsu Gale\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Wind\" in your soul, search your deck for up to two cards named \"Stealth Dragon, Magatsu Gale\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6412,7 +6412,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g2_stealth_dragon_magatsu_gale_cont",
-        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Covert Demonic Dragon, Magatsu Storm\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
+        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -6432,7 +6432,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g2_stealth_dragon_magatsu_gale_clone",
-        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Covert Demonic Dragon, Magatsu Storm\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
+        "description": "[AUTO]:When a card named \"Covert Demonic Dragon, Magatsu Storm\" rides this unit, if you have a card named \"Stealth Dragon, Magatsu Breath\" in your soul, search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6472,7 +6472,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g2_stealth_dragon_royale_nova_penalty",
-        "description": "[CONT](VC/RC):If you do not have a unit named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" on your (VC), this unit gets [Power]-5000. [AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of battle.‎",
+        "description": "[CONT](VC/RC):If you do not have a unit named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" on your (VC), this unit gets [Power]-5000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -6495,7 +6495,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g2_stealth_dragon_royale_nova_atk",
-        "description": "[CONT](VC/RC):If you do not have a unit named \"Covert Demonic Dragon, Magatsu Storm\" or \"Stealth Dragon, Magatsu Gale\" on your (VC), this unit gets [Power]-5000. [AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of battle.‎",
+        "description": "[AUTO](VC/RC):When this unit attacks, this unit gets [Power]+2000 until end of battle.‎",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -6527,7 +6527,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g3_covert_demonic_dragon_magatsu_storm_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] This unit gets [Power]+3000 until end of turn, and search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order. [CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Gale\" in your soul, this unit gets [Power]+1000.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] This unit gets [Power]+3000 until end of turn, and search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -6562,7 +6562,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g3_covert_demonic_dragon_magatsu_storm_cont",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] This unit gets [Power]+3000 until end of turn, and search your deck for up to two cards named \"Covert Demonic Dragon, Magatsu Storm\", call them to separate (RC), shuffle your deck, and at the end of that turn, put the units called with this effect on the bottom of your deck in any order. [CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Gale\" in your soul, this unit gets [Power]+1000.",
+        "description": "[CONT](VC):If you have a card named \"Stealth Dragon, Magatsu Gale\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -6595,7 +6595,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g3_fantasy_petal_storm_shirayuki_lb4",
-        "description": "[AUTO](VC) Limit Break 4: :[Counter Blast (1) & Choose a card with the same name as this unit from your hand, and discard it] At the beginning of the guard step of the battle that this unit was attacked, you may pay the cost. If you do, choose an attacking unit, and that unit gets [Power]-20000 until end of that battle. {{Lord|NoText",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1) & Choose a card with the same name as this unit from your hand, and discard it] At the beginning of the guard step of the battle that this unit was attacked, you may pay the cost. If you do, choose an attacking unit, and that unit gets [Power]-20000 until end of that battle.",
         "type": "AUTO",
         "trigger": "GUARD_STEP_BEGIN",
         "zones": [
@@ -6634,7 +6634,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g3_fantasy_petal_storm_shirayuki_lord",
-        "description": "[AUTO](VC) Limit Break 4: :[Counter Blast (1) & Choose a card with the same name as this unit from your hand, and discard it] At the beginning of the guard step of the battle that this unit was attacked, you may pay the cost. If you do, choose an attacking unit, and that unit gets [Power]-20000 until end of that battle. {{Lord|NoText",
+        "description": "[CONT](VC/RC): Lord (If you have a unit without a same clan as this unit, this unit cannot attack).",
         "type": "CONT",
         "zones": [
           "VC",
@@ -6668,7 +6668,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g3_platinum_blond_fox_spirit_tamamo_lb4",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [ACT](VC):[Counter Blast (1)] Choose one of your grade 2 or greater «Murakumo» rear-guards, search your deck up to one card with the same card name as that unit, call it to (RC), shuffle your deck, and at the end of that turn, put the unit called with this effect on the bottom of your deck.",
+        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -6692,7 +6692,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g3_platinum_blond_fox_spirit_tamamo_clone",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [ACT](VC):[Counter Blast (1)] Choose one of your grade 2 or greater «Murakumo» rear-guards, search your deck up to one card with the same card name as that unit, call it to (RC), shuffle your deck, and at the end of that turn, put the unit called with this effect on the bottom of your deck.",
+        "description": "[ACT](VC):[Counter Blast (1)] Choose one of your grade 2 or greater «Murakumo» rear-guards, search your deck up to one card with the same card name as that unit, call it to (RC), shuffle your deck, and at the end of that turn, put the unit called with this effect on the bottom of your deck.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -6765,7 +6765,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "mk_g3_stealth_beast_gigantoad_vc_cont",
-        "description": "[CONT](VC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+3000. [CONT](RC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+1000.",
+        "description": "[CONT](VC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+3000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -6788,7 +6788,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "mk_g3_stealth_beast_gigantoad_rc_cont",
-        "description": "[CONT](VC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+3000. [CONT](RC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+1000.",
+        "description": "[CONT](RC):During your turn, if you have another unit named \"Stealth Beast, Gigantoad\" on your (RC), this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "RC"
@@ -6824,7 +6824,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g0_arboros_dragon_ratoon_ride_search",
-        "description": "[AUTO]:When a card named \"Arboros Dragon, Branch\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Arboros Dragon, Sephirot\" or \"Arboros Dragon, Timber\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]:When a «Neo Nectar» other than a card named \"Arboros Dragon, Branch\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]:When a card named \"Arboros Dragon, Branch\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Arboros Dragon, Sephirot\" or \"Arboros Dragon, Timber\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6849,7 +6849,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g0_arboros_dragon_ratoon_forerunner_other",
-        "description": "[AUTO]:When a card named \"Arboros Dragon, Branch\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Arboros Dragon, Sephirot\" or \"Arboros Dragon, Timber\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]:When a «Neo Nectar» other than a card named \"Arboros Dragon, Branch\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]:When a «Neo Nectar» other than a card named \"Arboros Dragon, Branch\" rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6884,7 +6884,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g0_broccolini_musketeer_kirah_forerunner",
-        "description": "[AUTO]: When another «Neo Nectar» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Neo Nectar» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]: When another «Neo Nectar» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -6905,7 +6905,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g0_broccolini_musketeer_kirah_search_g3",
-        "description": "[AUTO]: When another «Neo Nectar» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Neo Nectar» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Neo Nectar» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -6995,7 +6995,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g1_arboros_dragon_branch_cont",
-        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Ratoon\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Arboros Dragon, Timber\" rides this unit, if you have a card named \"Arboros Dragon, Ratoon\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
+        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Ratoon\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -7015,7 +7015,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g1_arboros_dragon_branch_clone",
-        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Ratoon\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Arboros Dragon, Timber\" rides this unit, if you have a card named \"Arboros Dragon, Ratoon\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
+        "description": "[AUTO]:When a card named \"Arboros Dragon, Timber\" rides this unit, if you have a card named \"Arboros Dragon, Ratoon\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -7269,7 +7269,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g2_arboros_dragon_timber_cont",
-        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Branch\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Arboros Dragon, Sephirot\" rides this unit, if you have a card named \"Arboros Dragon, Branch\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
+        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Branch\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -7289,7 +7289,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g2_arboros_dragon_timber_clone",
-        "description": "[CONT](VC):If you have a card named \"Arboros Dragon, Branch\" in your soul, this unit gets [Power]+1000. [AUTO]:When a card named \"Arboros Dragon, Sephirot\" rides this unit, if you have a card named \"Arboros Dragon, Branch\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
+        "description": "[AUTO]:When a card named \"Arboros Dragon, Sephirot\" rides this unit, if you have a card named \"Arboros Dragon, Branch\" in your soul, choose one of your «Neo Nectar» rear-guards, search your deck for up to one card with the same name as that unit, call it to (RC), and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -7565,7 +7565,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g3_arboros_dragon_sephirot_lb4",
-        "description": "[CONT](VC) Limit Break 4: All of your «Neo Nectar» get \"[CONT](VC/RC): During your turn, if you have a unit with the same name as this unit on your (VC) or (RC), this unit gets [Power]+3000.\". [CONT](VC): If you have a card named \"Arboros Dragon, Timber\" in your soul, this unit gets [Power]+1000.",
+        "description": "[CONT](VC) Limit Break 4: All of your «Neo Nectar» get \"[CONT](VC/RC): During your turn, if you have a unit with the same name as this unit on your (VC) or (RC), this unit gets [Power]+3000.\".",
         "type": "CONT",
         "zones": [
           "VC"
@@ -7585,7 +7585,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g3_arboros_dragon_sephirot_cont",
-        "description": "[CONT](VC) Limit Break 4: All of your «Neo Nectar» get \"[CONT](VC/RC): During your turn, if you have a unit with the same name as this unit on your (VC) or (RC), this unit gets [Power]+3000.\". [CONT](VC): If you have a card named \"Arboros Dragon, Timber\" in your soul, this unit gets [Power]+1000.",
+        "description": "[CONT](VC): If you have a card named \"Arboros Dragon, Timber\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -7690,7 +7690,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "nn_g3_white_lily_musketeer_cecilia_lb4",
-        "description": "[ACT](VC) Limit Break 4: :[Counter Blast (1) & put five normal units with \"Musketeer\" in their card names from drop on the bottom of the deck in any order], search your deck for up to two \"White Lily Musketeer, Cecilia\", call them to (RC), and shuffle the deck. [ACT](VC)(1/Turn):[Retire a rear-guard with \"Musketeer\" in its card name], look at up to five cards from the top of your deck, choose up to one card with \"Musketeer\" in its card name from among them, call it to (RC), and shuffle the deck.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (1) & put five normal units with \"Musketeer\" in their card names from drop on the bottom of the deck in any order], search your deck for up to two \"White Lily Musketeer, Cecilia\", call them to (RC), and shuffle the deck.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -7725,7 +7725,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "nn_g3_white_lily_musketeer_cecilia_act_swap",
-        "description": "[ACT](VC) Limit Break 4: :[Counter Blast (1) & put five normal units with \"Musketeer\" in their card names from drop on the bottom of the deck in any order], search your deck for up to two \"White Lily Musketeer, Cecilia\", call them to (RC), and shuffle the deck. [ACT](VC)(1/Turn):[Retire a rear-guard with \"Musketeer\" in its card name], look at up to five cards from the top of your deck, choose up to one card with \"Musketeer\" in its card name from among them, call it to (RC), and shuffle the deck.",
+        "description": "[ACT](VC)(1/Turn):[Retire a rear-guard with \"Musketeer\" in its card name], look at up to five cards from the top of your deck, choose up to one card with \"Musketeer\" in its card name from among them, call it to (RC), and shuffle the deck.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -7807,7 +7807,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g0_beast_deity_white_tiger_forerunner",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Nova Grappler», you may pay the cost. If you do, choose one of your «Nova Grappler» rear-guards with \"Beast Deity\" in its card name, and [Stand] it.",
+        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -7828,7 +7828,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g0_beast_deity_white_tiger_stand",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Nova Grappler», you may pay the cost. If you do, choose one of your «Nova Grappler» rear-guards with \"Beast Deity\" in its card name, and [Stand] it.",
+        "description": "[AUTO](RC):[Counter Blast (1) & Put this unit into your soul] When an attack hits a vanguard during the battle that this unit boosted a «Nova Grappler», you may pay the cost. If you do, choose one of your «Nova Grappler» rear-guards with \"Beast Deity\" in its card name, and [Stand] it.",
         "type": "AUTO",
         "trigger": "BOOSTED_ATTACK_HIT_VG",
         "zones": [
@@ -7874,7 +7874,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g0_death_army_pawn_forerunner",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [ACT](RC):[Choose another of your rear-guards with \"Death Army\" in its card name, and [Rest] it] If you have a «Nova Grappler» vanguard, this unit gets [Power]+2000 until end of turn.",
+        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -7895,7 +7895,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g0_death_army_pawn_pump",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [ACT](RC):[Choose another of your rear-guards with \"Death Army\" in its card name, and [Rest] it] If you have a «Nova Grappler» vanguard, this unit gets [Power]+2000 until end of turn.",
+        "description": "[ACT](RC):[Choose another of your rear-guards with \"Death Army\" in its card name, and [Rest] it] If you have a «Nova Grappler» vanguard, this unit gets [Power]+2000 until end of turn.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -7939,7 +7939,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g0_lionet_heat_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Put this unit into your soul] Choose up to one of your «Nova Grappler», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -7960,7 +7960,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g0_lionet_heat_soul_buff",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Put this unit into your soul] Choose up to one of your «Nova Grappler», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[ACT](RC):[Put this unit into your soul] Choose up to one of your «Nova Grappler», and that unit gets [Power]+3000 until end of turn.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -8023,7 +8023,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g0_transmigrating_evolution_miraioh_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Nova Grappler» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -8044,7 +8044,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g0_transmigrating_evolution_miraioh_search_g3",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Nova Grappler» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Nova Grappler» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -8083,7 +8083,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g0_turboraizer_forerunner",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [AUTO](RC):When this unit boosts, the boosted unit gets [Power]+3000 until end of that battle, and at the beginning of the end phase of that turn, return this unit to your deck, and shuffle your deck.",
+        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -8104,7 +8104,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g0_turboraizer_boost",
-        "description": "[AUTO]:When another «Nova Grappler» rides this unit, you may call this card to (RC). [AUTO](RC):When this unit boosts, the boosted unit gets [Power]+3000 until end of that battle, and at the beginning of the end phase of that turn, return this unit to your deck, and shuffle your deck.",
+        "description": "[AUTO](RC):When this unit boosts, the boosted unit gets [Power]+3000 until end of that battle, and at the beginning of the end phase of that turn, return this unit to your deck, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "BOOST_DECLARED",
         "zones": [
@@ -8684,7 +8684,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g3_beast_deity_azure_dragon_penalty",
-        "description": "[CONT](VC/RC):If you have a non-«Nova Grappler» vanguard or rear-guard, this unit gets [Power]-2000. {{Persona Blast|AUTO||||When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards, and [Stand] them.",
+        "description": "[CONT](VC/RC):If you have a non-«Nova Grappler» vanguard or rear-guard, this unit gets [Power]-2000.",
         "type": "CONT",
         "zones": [
           "VC",
@@ -8705,7 +8705,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g3_beast_deity_azure_dragon_persona",
-        "description": "[CONT](VC/RC):If you have a non-«Nova Grappler» vanguard or rear-guard, this unit gets [Power]-2000. {{Persona Blast|AUTO||||When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards, and [Stand] them.",
+        "description": "[AUTO](VC): [Choose a card named \"Beast Deity, Azure Dragon\" from your hand, and discard it] When this unit's attack hits a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards, and [Stand] them.",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -8853,7 +8853,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g3_infinite_corrosion_form_death_army_cosmo_lord_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] [Stand] all of your «Nova Grappler» rear-guards. If four or more units [Stand] this way, this unit gets [Critical]+1 until end of turn. This ability cannot be used for the rest of that turn. [ACT](VC):[Choose two of your rear-guards with \"Death Army\" in its card name, and [Rest] them] This unit gets [Power]+5000 until end of turn.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] [Stand] all of your «Nova Grappler» rear-guards. If four or more units [Stand] this way, this unit gets [Critical]+1 until end of turn. This ability cannot be used for the rest of that turn.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -8882,7 +8882,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g3_infinite_corrosion_form_death_army_cosmo_lord_rest2_buff",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (2)] [Stand] all of your «Nova Grappler» rear-guards. If four or more units [Stand] this way, this unit gets [Critical]+1 until end of turn. This ability cannot be used for the rest of that turn. [ACT](VC):[Choose two of your rear-guards with \"Death Army\" in its card name, and [Rest] them] This unit gets [Power]+5000 until end of turn.",
+        "description": "[ACT](VC):[Choose two of your rear-guards with \"Death Army\" in its card name, and [Rest] them] This unit gets [Power]+5000 until end of turn.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -8992,7 +8992,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ng_g3_ultra_beast_deity_illuminal_dragon_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards with \"Beast Deity\" in its card name, and [Stand] them. [CONT](VC):If you have a card named \"Beast Deity, Azure Dragon\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards with \"Beast Deity\" in its card name, and [Stand] them.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -9021,7 +9021,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g3_ultra_beast_deity_illuminal_dragon_crossride",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards with \"Beast Deity\" in its card name, and [Stand] them. [CONT](VC):If you have a card named \"Beast Deity, Azure Dragon\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[CONT](VC):If you have a card named \"Beast Deity, Azure Dragon\" in your soul, this unit gets [Power]+2000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -9041,7 +9041,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ng_g3_ultra_beast_deity_illuminal_dragon_lord",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (3)] When this unit attacks a vanguard, you may pay the cost. If you do, choose up to two of your rear-guards with \"Beast Deity\" in its card name, and [Stand] them. [CONT](VC):If you have a card named \"Beast Deity, Azure Dragon\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[CONT](VC/RC): Lord (If you have a unit without a same clan as this unit, this unit cannot attack).",
         "type": "CONT",
         "zones": [
           "VC",
@@ -9101,7 +9101,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g0_battle_sister_eclair_forerunner",
-        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Oracle Think Tank» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -9122,7 +9122,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g0_battle_sister_eclair_search_g3",
-        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Oracle Think Tank» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Oracle Think Tank» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -9173,7 +9173,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g0_battle_sister_waffle_forerunner",
-        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to three cards from the top of your deck, search for up to one card with \"Battle Sister\" in its card name from among them, call it to (RC), shuffle your deck, and that unit gets [Power]+2000 until end of turn.",
+        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -9194,7 +9194,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g0_battle_sister_waffle_call_bs",
-        "description": "[AUTO]:When another «Oracle Think Tank» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to three cards from the top of your deck, search for up to one card with \"Battle Sister\" in its card name from among them, call it to (RC), shuffle your deck, and that unit gets [Power]+2000 until end of turn.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to three cards from the top of your deck, search for up to one card with \"Battle Sister\" in its card name from among them, call it to (RC), shuffle your deck, and that unit gets [Power]+2000 until end of turn.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -9232,7 +9232,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g0_little_witch_lulu_soul_call",
-        "description": "[AUTO](Soul):When another of your grade 3 or greater «Oracle Think Tank» is placed on (VC), you may call this card to (RC). [AUTO]:[Choose two «Oracle Think Tank» from your soul, and put them into your drop zone] When this unit is placed on (RC) from your soul, if you have an «Oracle Think Tank» vanguard, you may pay the cost. If you do, draw a card.",
+        "description": "[AUTO](Soul):When another of your grade 3 or greater «Oracle Think Tank» is placed on (VC), you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "ALLY_VG_PLACED",
         "zones": [
@@ -9254,7 +9254,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g0_little_witch_lulu_sb2_draw",
-        "description": "[AUTO](Soul):When another of your grade 3 or greater «Oracle Think Tank» is placed on (VC), you may call this card to (RC). [AUTO]:[Choose two «Oracle Think Tank» from your soul, and put them into your drop zone] When this unit is placed on (RC) from your soul, if you have an «Oracle Think Tank» vanguard, you may pay the cost. If you do, draw a card.",
+        "description": "[AUTO]:[Choose two «Oracle Think Tank» from your soul, and put them into your drop zone] When this unit is placed on (RC) from your soul, if you have an «Oracle Think Tank» vanguard, you may pay the cost. If you do, draw a card.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED_FROM_SOUL",
         "zones": [
@@ -9334,7 +9334,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g0_supple_bamboo_princess_kaguya_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Put this unit into your soul] Choose up to one of your «Oracle Think Tank», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -9355,7 +9355,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g0_supple_bamboo_princess_kaguya_soul_buff",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Put this unit into your soul] Choose up to one of your «Oracle Think Tank», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[ACT](RC):[Put this unit into your soul] Choose up to one of your «Oracle Think Tank», and that unit gets [Power]+3000 until end of turn.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -9986,7 +9986,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g3_battle_sister_cookie_lb4",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, draw two cards, choose a card from your hand, and discard it.",
+        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -10010,7 +10010,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g3_battle_sister_cookie_ride_draw",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, draw two cards, choose a card from your hand, and discard it.",
+        "description": "[AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, draw two cards, choose a card from your hand, and discard it.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED",
         "zones": [
@@ -10046,7 +10046,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g3_battle_sister_fromage_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] If you have four or more rear-guards with \"Battle Sister\" in its card name, draw two cards. [CONT](VC):During your turn, if you have four or more rear-guards with \"Battle Sister\" in its card name, this unit gets [Power]+4000.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] If you have four or more rear-guards with \"Battle Sister\" in its card name, draw two cards.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -10077,7 +10077,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g3_battle_sister_fromage_cont",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] If you have four or more rear-guards with \"Battle Sister\" in its card name, draw two cards. [CONT](VC):During your turn, if you have four or more rear-guards with \"Battle Sister\" in its card name, this unit gets [Power]+4000.",
+        "description": "[CONT](VC):During your turn, if you have four or more rear-guards with \"Battle Sister\" in its card name, this unit gets [Power]+4000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -10198,7 +10198,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g3_goddess_of_the_sun_amaterasu_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, search your deck for up to one «Oracle Think Tank», reveal it to your opponent, put it into your hand, and shuffle your deck. [CONT](VC):If you have a card named \"CEO Amaterasu\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, search your deck for up to one «Oracle Think Tank», reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -10226,7 +10226,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g3_goddess_of_the_sun_amaterasu_crossride",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, search your deck for up to one «Oracle Think Tank», reveal it to your opponent, put it into your hand, and shuffle your deck. [CONT](VC):If you have a card named \"CEO Amaterasu\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[CONT](VC):If you have a card named \"CEO Amaterasu\" in your soul, this unit gets [Power]+2000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -10246,7 +10246,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g3_goddess_of_the_sun_amaterasu_lord",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2)] When this unit's attack hits a vanguard, you may pay the cost. If you do, search your deck for up to one «Oracle Think Tank», reveal it to your opponent, put it into your hand, and shuffle your deck. [CONT](VC):If you have a card named \"CEO Amaterasu\" in your soul, this unit gets [Power]+2000. {{Lord",
+        "description": "[CONT](VC/RC): Lord (If you have a unit without a same clan as this unit, this unit cannot attack).",
         "type": "CONT",
         "zones": [
           "VC",
@@ -10322,7 +10322,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "ott_g3_sky_witch_nana_vc_cont",
-        "description": "[CONT](VC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +3000. [CONT](RC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +1000.",
+        "description": "[CONT](VC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +3000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -10345,7 +10345,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "ott_g3_sky_witch_nana_rc_cont",
-        "description": "[CONT](VC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +3000. [CONT](RC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +1000.",
+        "description": "[CONT](RC): During your turn, if you do not have any cards in your soul, this unit gets [Power] +1000.",
         "type": "CONT",
         "zones": [
           "RC"
@@ -10407,7 +10407,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g0_girl_who_crossed_the_gap_forerunner",
-        "description": "[AUTO]:When another «Pale Moon» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] If you have a «Pale Moon» vanguard, choose a «Pale Moon» other than a card named \"Girl Who Crossed the Gap\" from your soul, and call it to (RC).",
+        "description": "[AUTO]:When another «Pale Moon» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -10428,7 +10428,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g0_girl_who_crossed_the_gap_soul_call",
-        "description": "[AUTO]:When another «Pale Moon» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] If you have a «Pale Moon» vanguard, choose a «Pale Moon» other than a card named \"Girl Who Crossed the Gap\" from your soul, and call it to (RC).",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] If you have a «Pale Moon» vanguard, choose a «Pale Moon» other than a card named \"Girl Who Crossed the Gap\" from your soul, and call it to (RC).",
         "type": "ACT",
         "zones": [
           "RC"
@@ -10472,7 +10472,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g0_innocent_magician_forerunner",
-        "description": "[AUTO]: When another «Pale Moon» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Pale Moon» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]: When another «Pale Moon» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -10493,7 +10493,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g0_innocent_magician_search_g3",
-        "description": "[AUTO]: When another «Pale Moon» rides this unit, you may call this card to (RC). [ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Pale Moon» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC): [Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Pale Moon» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -10582,7 +10582,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g0_smiling_presenter_forerunner",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Pale Moon» from among them, put it into your soul, and shuffle your deck.",
+        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -10603,7 +10603,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g0_smiling_presenter_look_soul",
-        "description": "[AUTO]: Forerunner (When another unit of the same clan rides this unit, you may call this card to (RC)). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Pale Moon» from among them, put it into your soul, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to ten cards from the top of your deck, search for up to one «Pale Moon» from among them, put it into your soul, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -11179,7 +11179,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g2_peek_a_boo_main_call",
-        "description": "[AUTO](Soul):[Soul Blast (1)] At the beginning of your main phase, if you have a «Pale Moon» vanguard, you may pay the cost. If you do, call this card to (RC). [AUTO](RC):At the beginning of your end phase, if you have a «Pale Moon» vanguard, put this unit into your soul.",
+        "description": "[AUTO](Soul):[Soul Blast (1)] At the beginning of your main phase, if you have a «Pale Moon» vanguard, you may pay the cost. If you do, call this card to (RC).",
         "type": "AUTO",
         "trigger": "MAIN_PHASE_START",
         "zones": [
@@ -11206,7 +11206,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g2_peek_a_boo_end_soul",
-        "description": "[AUTO](Soul):[Soul Blast (1)] At the beginning of your main phase, if you have a «Pale Moon» vanguard, you may pay the cost. If you do, call this card to (RC). [AUTO](RC):At the beginning of your end phase, if you have a «Pale Moon» vanguard, put this unit into your soul.",
+        "description": "[AUTO](RC):At the beginning of your end phase, if you have a «Pale Moon» vanguard, put this unit into your soul.",
         "type": "AUTO",
         "trigger": "END_PHASE_START",
         "zones": [
@@ -11281,7 +11281,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_barking_wyvern_vc_atk",
-        "description": "[AUTO](VC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+6000 until end of that battle. [AUTO](RC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+6000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -11307,7 +11307,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_barking_wyvern_rc_atk",
-        "description": "[AUTO](VC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+6000 until end of that battle. [AUTO](RC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](RC):[Choose a «Pale Moon» from your hand, and discard it] When this unit attacks, you may pay the cost. If you do, this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -11384,7 +11384,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_nightmare_doll_amy_main_sc",
-        "description": "[AUTO](VC): At the beginning of your main phase, Soul Charge (1), and this unit gets [Power] +2000 until end of turn. [AUTO](VC): [Counter Blast (5) & Soul Blast (8)] When this unit's attack hits a vanguard, you may pay the cost. If you do, put all of your «Pale Moon» rear-guards into your soul, choose up to five «Pale Moon» from your soul, and call them to separate (RC).",
+        "description": "[AUTO](VC): At the beginning of your main phase, Soul Charge (1), and this unit gets [Power] +2000 until end of turn.",
         "type": "AUTO",
         "trigger": "MAIN_PHASE_START",
         "zones": [
@@ -11406,7 +11406,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_nightmare_doll_amy_megablast",
-        "description": "[AUTO](VC): At the beginning of your main phase, Soul Charge (1), and this unit gets [Power] +2000 until end of turn. [AUTO](VC): [Counter Blast (5) & Soul Blast (8)] When this unit's attack hits a vanguard, you may pay the cost. If you do, put all of your «Pale Moon» rear-guards into your soul, choose up to five «Pale Moon» from your soul, and call them to separate (RC).",
+        "description": "[AUTO](VC): [Counter Blast (5) & Soul Blast (8)] When this unit's attack hits a vanguard, you may pay the cost. If you do, put all of your «Pale Moon» rear-guards into your soul, choose up to five «Pale Moon» from your soul, and call them to separate (RC).",
         "type": "AUTO",
         "trigger": "ATTACK_HIT_VG",
         "zones": [
@@ -11445,7 +11445,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_nightmare_summoner_raqiel_lb4",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose up to one «Pale Moon» from your soul, and call it to (RC).",
+        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -11469,7 +11469,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_nightmare_summoner_raqiel_ride_call",
-        "description": "[AUTO](VC) Limit Break 4: When this unit attacks a vanguard, this unit gets [Power]+5000 until end of that battle. [AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose up to one «Pale Moon» from your soul, and call it to (RC).",
+        "description": "[AUTO]:[Counter Blast (2)] When this unit is placed on (VC), you may pay the cost. If you do, choose up to one «Pale Moon» from your soul, and call it to (RC).",
         "type": "AUTO",
         "trigger": "UNIT_PLACED",
         "zones": [
@@ -11505,7 +11505,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_silver_thorn_dragon_tamer_luquier_lb4",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] Choose up to one grade 0, grade 1, grade 2, and grade 3 «Pale Moon» from your soul, and call them to separate (RC). [AUTO](VC):When one of your «Pale Moon» is placed on (RC) from your soul, this unit gets [Power]+3000 until end of turn.",
+        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] Choose up to one grade 0, grade 1, grade 2, and grade 3 «Pale Moon» from your soul, and call them to separate (RC).",
         "type": "ACT",
         "zones": [
           "VC"
@@ -11531,7 +11531,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_silver_thorn_dragon_tamer_luquier_soul_buff",
-        "description": "[ACT](VC) Limit Break 4: [Counter Blast (3)] Choose up to one grade 0, grade 1, grade 2, and grade 3 «Pale Moon» from your soul, and call them to separate (RC). [AUTO](VC):When one of your «Pale Moon» is placed on (RC) from your soul, this unit gets [Power]+3000 until end of turn.",
+        "description": "[AUTO](VC):When one of your «Pale Moon» is placed on (RC) from your soul, this unit gets [Power]+3000 until end of turn.",
         "type": "AUTO",
         "trigger": "OTHER_ALLY_PLACED_FROM_SOUL",
         "zones": [
@@ -11568,7 +11568,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_starlight_melody_tamer_farah_lb4",
-        "description": "[ACT/AUTO](VC) Persona Blast: Soul Charge (2), choose up to one «Pale Moon» from your soul, call it to (RC), and that unit gets [Power]+3000 until end of turn. {{Lord",
+        "description": "[ACT/AUTO](VC) Persona Blast: Soul Charge (2), choose up to one «Pale Moon» from your soul, call it to (RC), and that unit gets [Power]+3000 until end of turn.",
         "type": "ACT",
         "zones": [
           "VC"
@@ -11605,7 +11605,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_starlight_melody_tamer_farah_lord",
-        "description": "[ACT/AUTO](VC) Persona Blast: Soul Charge (2), choose up to one «Pale Moon» from your soul, call it to (RC), and that unit gets [Power]+3000 until end of turn. {{Lord",
+        "description": "[CONT](VC/RC): Lord (If you have a unit without a same clan as this unit, this unit cannot attack).",
         "type": "CONT",
         "zones": [
           "VC",
@@ -11639,7 +11639,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "pm_g3_sword_magician_sarah_drive_swap",
-        "description": "[AUTO](VC):[Choose one of your grade 3 or greater «Pale Moon» rear-guards, and put it into your soul] When this unit's drive check reveals a grade 3 «Pale Moon», you may pay the cost. If you do, choose a «Pale Moon» from your soul, and call it to an open (RC). [AUTO](VC):When this unit is boosted by a «Pale Moon», this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):[Choose one of your grade 3 or greater «Pale Moon» rear-guards, and put it into your soul] When this unit's drive check reveals a grade 3 «Pale Moon», you may pay the cost. If you do, choose a «Pale Moon» from your soul, and call it to an open (RC).",
         "type": "AUTO",
         "trigger": "DRIVE_CHECK_REVEALED",
         "zones": [
@@ -11672,7 +11672,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "pm_g3_sword_magician_sarah_boosted",
-        "description": "[AUTO](VC):[Choose one of your grade 3 or greater «Pale Moon» rear-guards, and put it into your soul] When this unit's drive check reveals a grade 3 «Pale Moon», you may pay the cost. If you do, choose a «Pale Moon» from your soul, and call it to an open (RC). [AUTO](VC):When this unit is boosted by a «Pale Moon», this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit is boosted by a «Pale Moon», this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "UNIT_BOOSTED",
         "zones": [
@@ -11744,7 +11744,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "rp_g2_blaster_blade_spirit_deck_retire",
-        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or greater rear-guards in the front row, and retire it. [AUTO](RC):At the end of the battle that this unit was attacked, retire this unit. [CONT]:This card is also a «Gold Paladin».",
+        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or greater rear-guards in the front row, and retire it.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED_FROM_DECK",
         "zones": [
@@ -11768,7 +11768,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "rp_g2_blaster_blade_spirit_self_retire",
-        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or greater rear-guards in the front row, and retire it. [AUTO](RC):At the end of the battle that this unit was attacked, retire this unit. [CONT]:This card is also a «Gold Paladin».",
+        "description": "[AUTO](RC):At the end of the battle that this unit was attacked, retire this unit.",
         "type": "AUTO",
         "trigger": "CLOSE_STEP_SELF_ATTACKED",
         "zones": [
@@ -11882,7 +11882,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "rp_g3_white_dragon_knight_pendragon_lb4",
-        "description": "[AUTO](VC) Limit Break 4: At the beginning of your main phase, look at up to five cards from the top of your deck, search for up to one grade 3 «Royal Paladin» from among them, ride it, and shuffle your deck. [AUTO]:When this unit is placed on (VC), this unit gets [Power]+5000 until end of turn.",
+        "description": "[AUTO](VC) Limit Break 4: At the beginning of your main phase, look at up to five cards from the top of your deck, search for up to one grade 3 «Royal Paladin» from among them, ride it, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "MAIN_PHASE_START",
         "zones": [
@@ -11906,7 +11906,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "rp_g3_white_dragon_knight_pendragon_on_ride",
-        "description": "[AUTO](VC) Limit Break 4: At the beginning of your main phase, look at up to five cards from the top of your deck, search for up to one grade 3 «Royal Paladin» from among them, ride it, and shuffle your deck. [AUTO]:When this unit is placed on (VC), this unit gets [Power]+5000 until end of turn.",
+        "description": "[AUTO]:When this unit is placed on (VC), this unit gets [Power]+5000 until end of turn.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED",
         "zones": [
@@ -11937,7 +11937,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "sp_g2_blaster_dark_spirit_deck_retire",
-        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or less rear-guards in the front row, and retire it. [AUTO](RC):At the end of the battle that this unit was attacked, retire this unit. [CONT]:This card is also a «Gold Paladin».",
+        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or less rear-guards in the front row, and retire it.",
         "type": "AUTO",
         "trigger": "UNIT_PLACED_FROM_DECK",
         "zones": [
@@ -11961,7 +11961,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "sp_g2_blaster_dark_spirit_self_retire",
-        "description": "[AUTO]:[Counter Blast (1)] When this card is placed on (RC) from your deck, you may pay the cost. If you do, choose one of your opponent's grade 2 or less rear-guards in the front row, and retire it. [AUTO](RC):At the end of the battle that this unit was attacked, retire this unit. [CONT]:This card is also a «Gold Paladin».",
+        "description": "[AUTO](RC):At the end of the battle that this unit was attacked, retire this unit.",
         "type": "AUTO",
         "trigger": "CLOSE_STEP_SELF_ATTACKED",
         "zones": [
@@ -12000,7 +12000,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "sp_g3_origin_mage_ildona_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two of your «Shadow Paladin» rear-guards, and retire them] When this unit attacks, you may pay the cost. If you do, draw two cards, and this unit gets [Power]+3000 until end of that battle. [AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two of your «Shadow Paladin» rear-guards, and retire them] When this unit attacks, you may pay the cost. If you do, draw two cards, and this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED",
         "zones": [
@@ -12040,7 +12040,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "sp_g3_origin_mage_ildona_atk",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two of your «Shadow Paladin» rear-guards, and retire them] When this unit attacks, you may pay the cost. If you do, draw two cards, and this unit gets [Power]+3000 until end of that battle. [AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit attacks a vanguard, this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -12084,7 +12084,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "sb_g0_smart_leader_dark_bringer_forerunner",
-        "description": "[AUTO]:When another «Spike Brothers» rides on this unit, you may call this card to (RC). [AUTO](RC):[Put this unit into your soul] When this unit's attack hits, you may pay the cost. If you do, choose up to one «Spike Brothers» from your hand, and call it to (RC).",
+        "description": "[AUTO]:When another «Spike Brothers» rides on this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -12105,7 +12105,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "sb_g0_smart_leader_dark_bringer_hit_call",
-        "description": "[AUTO]:When another «Spike Brothers» rides on this unit, you may call this card to (RC). [AUTO](RC):[Put this unit into your soul] When this unit's attack hits, you may pay the cost. If you do, choose up to one «Spike Brothers» from your hand, and call it to (RC).",
+        "description": "[AUTO](RC):[Put this unit into your soul] When this unit's attack hits, you may pay the cost. If you do, choose up to one «Spike Brothers» from your hand, and call it to (RC).",
         "type": "AUTO",
         "trigger": "ATTACK_HIT",
         "zones": [
@@ -12464,7 +12464,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "sb_g3_demonic_lord_dudley_emperor_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two «Spike Brothers» from your hand, and put them into your soul] When this unit attacks a vanguard, you may pay the cost. If you do, search your deck for up to two «Spike Brothers», call them to separate open (RC), and shuffle your deck. [AUTO](VC):When this unit is boosted by a «Spike Brothers», this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two «Spike Brothers» from your hand, and put them into your soul] When this unit attacks a vanguard, you may pay the cost. If you do, search your deck for up to two «Spike Brothers», call them to separate open (RC), and shuffle your deck.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -12499,7 +12499,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "sb_g3_demonic_lord_dudley_emperor_boosted",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (2) & Choose two «Spike Brothers» from your hand, and put them into your soul] When this unit attacks a vanguard, you may pay the cost. If you do, search your deck for up to two «Spike Brothers», call them to separate open (RC), and shuffle your deck. [AUTO](VC):When this unit is boosted by a «Spike Brothers», this unit gets [Power]+3000 until end of that battle.",
+        "description": "[AUTO](VC):When this unit is boosted by a «Spike Brothers», this unit gets [Power]+3000 until end of that battle.",
         "type": "AUTO",
         "trigger": "UNIT_BOOSTED",
         "zones": [
@@ -12576,7 +12576,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g0_baby_ptero_forerunner",
-        "description": "[AUTO]:When another «Tachikaze» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Tachikaze» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[AUTO]:When another «Tachikaze» rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -12597,7 +12597,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g0_baby_ptero_search_g3",
-        "description": "[AUTO]:When another «Tachikaze» rides this unit, you may call this card to (RC). [ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Tachikaze» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
+        "description": "[ACT](RC):[Counter Blast (1) & Put this unit into your soul] Look at up to five cards from the top of your deck, search for up to one grade 3 or greater «Tachikaze» from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "ACT",
         "zones": [
           "RC"
@@ -12687,7 +12687,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g0_military_dragon_raptor_soldier_ride_search",
-        "description": "[AUTO]: When a card named \"Military Dragon, Raptor Sergeant\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Military Dragon, Raptor Colonel\" or \"Military Dragon, Raptor Captain\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Tachikaze» other than a card named \"Military Dragon, Raptor Sergeant\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a card named \"Military Dragon, Raptor Sergeant\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Military Dragon, Raptor Colonel\" or \"Military Dragon, Raptor Captain\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -12712,7 +12712,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g0_military_dragon_raptor_soldier_forerunner_other",
-        "description": "[AUTO]: When a card named \"Military Dragon, Raptor Sergeant\" rides this unit, look at up to seven cards from the top of your deck, search for up to one card named \"Military Dragon, Raptor Colonel\" or \"Military Dragon, Raptor Captain\" from among them, reveal it to your opponent, put it into your hand, and shuffle your deck. [AUTO]: When a «Tachikaze» other than a card named \"Military Dragon, Raptor Sergeant\" rides this unit, you may call this card to (RC).",
+        "description": "[AUTO]: When a «Tachikaze» other than a card named \"Military Dragon, Raptor Sergeant\" rides this unit, you may call this card to (RC).",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -12782,7 +12782,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g1_military_dragon_raptor_sergeant_cont",
-        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Soldier\" in your soul, this unit gets [Power]+1000. [AUTO]: When a card named \"Military Dragon, Raptor Captain\" rides this unit, if you have a card named \"Military Dragon, Raptor Soldier\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Sergeant\", call it to (RC), and shuffle your deck.",
+        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Soldier\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -12802,7 +12802,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g1_military_dragon_raptor_sergeant_call_self_copy",
-        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Soldier\" in your soul, this unit gets [Power]+1000. [AUTO]: When a card named \"Military Dragon, Raptor Captain\" rides this unit, if you have a card named \"Military Dragon, Raptor Soldier\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Sergeant\", call it to (RC), and shuffle your deck.",
+        "description": "[AUTO]: When a card named \"Military Dragon, Raptor Captain\" rides this unit, if you have a card named \"Military Dragon, Raptor Soldier\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Sergeant\", call it to (RC), and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -13049,7 +13049,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g2_military_dragon_raptor_captain_cont",
-        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, this unit gets [Power]+1000. [AUTO]: When a card named \"Military Dragon, Raptor Colonel\" rides this unit, if you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Captain\", call it to (RC), and shuffle your deck.",
+        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"
@@ -13069,7 +13069,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g2_military_dragon_raptor_captain_call_self_copy",
-        "description": "[CONT](VC): If you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, this unit gets [Power]+1000. [AUTO]: When a card named \"Military Dragon, Raptor Colonel\" rides this unit, if you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Captain\", call it to (RC), and shuffle your deck.",
+        "description": "[AUTO]: When a card named \"Military Dragon, Raptor Colonel\" rides this unit, if you have a card named \"Military Dragon, Raptor Sergeant\" in your soul, search your deck for up to one card named \"Military Dragon, Raptor Captain\", call it to (RC), and shuffle your deck.",
         "type": "AUTO",
         "trigger": "CARD_RODE_OVER_SELF",
         "zones": [
@@ -13235,7 +13235,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g3_destruction_dragon_dark_rex_lb4_bind_ride",
-        "description": "[AUTO](VC) Limit Break 4: [Choose three of your «Tachikaze» rear-guards, and retire them] At the beginning of the close step of the battle that your grade 3 or greater «Tachikaze» vanguard attacked, if the attack did not hit during that battle, you may pay the cost. If you do, ride this card. [ACT](Hand):[Bind this card] Choose up to one of your «Tachikaze», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[AUTO](VC) Limit Break 4: [Choose three of your «Tachikaze» rear-guards, and retire them] At the beginning of the close step of the battle that your grade 3 or greater «Tachikaze» vanguard attacked, if the attack did not hit during that battle, you may pay the cost. If you do, ride this card.",
         "type": "AUTO",
         "trigger": "CLOSE_STEP_ATTACK_DID_NOT_HIT",
         "zones": [
@@ -13271,7 +13271,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g3_destruction_dragon_dark_rex_hand_bind",
-        "description": "[AUTO](VC) Limit Break 4: [Choose three of your «Tachikaze» rear-guards, and retire them] At the beginning of the close step of the battle that your grade 3 or greater «Tachikaze» vanguard attacked, if the attack did not hit during that battle, you may pay the cost. If you do, ride this card. [ACT](Hand):[Bind this card] Choose up to one of your «Tachikaze», and that unit gets [Power]+3000 until end of turn.",
+        "description": "[ACT](Hand):[Bind this card] Choose up to one of your «Tachikaze», and that unit gets [Power]+3000 until end of turn.",
         "type": "ACT",
         "zones": [
           "HAND"
@@ -13308,7 +13308,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
     "abilities": [
       {
         "id": "tk_g3_military_dragon_raptor_colonel_lb4",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1) & Choose two of your «Tachikaze» rear-guards, and retire them] When this unit attacks a vanguard, you may pay the cost. If you do, increase this unit's [Power] by the sum of the original [Power] of the units retired as the cost until end of that battle. [CONT](VC):If you have a card named \"Military Dragon, Raptor Captain\" in your soul, this unit gets [Power]+1000.",
+        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1) & Choose two of your «Tachikaze» rear-guards, and retire them] When this unit attacks a vanguard, you may pay the cost. If you do, increase this unit's [Power] by the sum of the original [Power] of the units retired as the cost until end of that battle.",
         "type": "AUTO",
         "trigger": "ATTACK_DECLARED_VG",
         "zones": [
@@ -13341,7 +13341,7 @@ export const SEASON2_CLAN_UPGRADE_CARDS: CardDefinition[] = [
       },
       {
         "id": "tk_g3_military_dragon_raptor_colonel_cont",
-        "description": "[AUTO](VC) Limit Break 4: [Counter Blast (1) & Choose two of your «Tachikaze» rear-guards, and retire them] When this unit attacks a vanguard, you may pay the cost. If you do, increase this unit's [Power] by the sum of the original [Power] of the units retired as the cost until end of that battle. [CONT](VC):If you have a card named \"Military Dragon, Raptor Captain\" in your soul, this unit gets [Power]+1000.",
+        "description": "[CONT](VC):If you have a card named \"Military Dragon, Raptor Captain\" in your soul, this unit gets [Power]+1000.",
         "type": "CONT",
         "zones": [
           "VC"

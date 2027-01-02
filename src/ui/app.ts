@@ -6,7 +6,7 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { DeckBuilderOverlay, pickRandomPresetDeck } from './deckBuilder.ts';
-import { fitButtonsIn } from './fitButtons.ts';
+import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import {
   applyInput,
   canActivateAct,
@@ -208,13 +208,15 @@ export class MinimalVanguardApp {
         void document.fonts.ready.then(() => fitButtonsIn(this.root));
       }
 
+      let holdLastTouchY: number | null = null;
       const dismissHoldInspector = () => {
+        holdLastTouchY = null;
         if (this.isLongPressInspecting) {
           this.isLongPressInspecting = false;
           this.updateInspector(null);
         }
       };
-      // Touch: dismiss ONLY when the finger actually lifts off the screen (ignore pointercancel fired on slight finger drift)
+      // Touch: dismiss ONLY when the finger actually lifts off the screen (never on finger movement/pointercancel/touchcancel)
       window.addEventListener(
         'touchend',
         (ev) => {
@@ -222,7 +224,25 @@ export class MinimalVanguardApp {
         },
         true
       );
-      window.addEventListener('touchcancel', dismissHoldInspector, true);
+      window.addEventListener(
+        'touchmove',
+        (ev) => {
+          if (!this.isLongPressInspecting || !this.inspectorEl) {
+            holdLastTouchY = null;
+            return;
+          }
+          const touch = ev.touches[0];
+          if (!touch) return;
+          ev.preventDefault();
+          const skillsEl = this.inspectorEl.querySelector<HTMLElement>('.mobile-spotlight-skills');
+          if (skillsEl && holdLastTouchY !== null && skillsEl.scrollHeight > skillsEl.clientHeight) {
+            skillsEl.scrollTop += holdLastTouchY - touch.clientY;
+          }
+          holdLastTouchY = touch.clientY;
+        },
+        { capture: true, passive: false }
+      );
+      window.addEventListener('blur', dismissHoldInspector);
       // Mouse / pen: dismiss on pointerup
       window.addEventListener(
         'pointerup',
@@ -1336,6 +1356,10 @@ export class MinimalVanguardApp {
       `;
       inner.appendChild(box);
       this.inspectorEl.appendChild(inner);
+      const skillsEl = box.querySelector<HTMLElement>('.mobile-spotlight-skills');
+      if (skillsEl) {
+        fitSpotlightInspector(inner, cardCanvas, skillsEl);
+      }
       return;
     }
 
@@ -4273,7 +4297,7 @@ export class MinimalVanguardApp {
       ) {
         el.classList.add('selected');
       }
-      const prompt = this.state.prompt;
+      const prompt = this.isPresentingReveal ? null : this.state.prompt;
       const validIds =
         prompt?.type === 'TRIGGER_POWER_TARGET' || prompt?.type === 'TRIGGER_EFFECT_TARGET'
           ? prompt.validTargetIds

@@ -4763,6 +4763,13 @@ body {
   gap: 7px;
   max-height: 36dvh;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-spotlight-skills::-webkit-scrollbar {
+  display: none;
 }
 
 .mobile-spotlight-hint {

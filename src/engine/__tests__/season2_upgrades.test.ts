@@ -72,6 +72,15 @@ describe('Season 2 Upgrades for All 15 Season 1 Clans', () => {
     for (const c of SEASON2_CLAN_UPGRADE_CARDS) {
       expect(CARD_REGISTRY[c.id], `Missing ${c.id}`).toBeDefined();
     }
+    // Ensure no card in the entire registry has duplicate skill descriptions or raw wiki markup
+    for (const c of Object.values(CARD_REGISTRY)) {
+      const descs = c.abilities.map((a) => a.description.trim());
+      expect(new Set(descs).size, `Duplicate skill description on ${c.id}`).toBe(descs.length);
+      for (const d of descs) {
+        expect(d.includes('{{'), `Raw wiki markup on ${c.id}`).toBe(false);
+        expect(d.includes('}}'), `Raw wiki markup on ${c.id}`).toBe(false);
+      }
+    }
     expect(SEASON2_UPGRADE_PRESETS.length).toBe(13);
     for (const preset of SEASON2_UPGRADE_PRESETS) {
       const d = preset.getDeck();

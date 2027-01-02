@@ -105,3 +105,45 @@ export function fitButtonsIn(root: ParentNode | null | undefined): void {
     handled.add(btn);
   }
 }
+
+/**
+ * Fits the mobile/deck-builder spotlight card inspector to the viewport:
+ * - If the skill text overflows the viewport, shrinks the card up to 30% (scale >= 0.70).
+ * - If the text still overflows after the 30% shrink, constrains the text container so it
+ *   scrolls smoothly downwards (with scrollbar hidden via CSS).
+ */
+export function fitSpotlightInspector(
+  stackEl: HTMLElement,
+  cardEl: HTMLElement,
+  skillsEl: HTMLElement
+): void {
+  if (typeof window === 'undefined') return;
+  const availH = window.innerHeight - 36;
+  if (availH <= 0) return;
+
+  cardEl.style.width = '';
+  skillsEl.style.maxHeight = 'none';
+
+  const cardRect = cardEl.getBoundingClientRect();
+  const stackRect = stackEl.getBoundingClientRect();
+  if (cardRect.width <= 0 || cardRect.height <= 0 || stackRect.height <= 0) {
+    skillsEl.style.maxHeight = '';
+    return;
+  }
+
+  const overflow = stackRect.height - availH;
+  if (overflow <= 0) return;
+
+  // Shrink the card by just enough to eliminate overflow, capped at 30% smaller (0.70x)
+  const maxShrinkH = cardRect.height * 0.3;
+  const shrinkH = Math.min(overflow, maxShrinkH);
+  const scale = Math.max(0.7, (cardRect.height - shrinkH) / cardRect.height);
+  cardEl.style.width = `${Math.round(cardRect.width * scale)}px`;
+
+  // If text still overflows even at 30% smaller card size, cap skills height so it scrolls down
+  const remaining = stackEl.getBoundingClientRect().height - availH;
+  if (remaining > 0) {
+    const allowedSkillsH = Math.max(100, Math.floor(skillsEl.scrollHeight - remaining));
+    skillsEl.style.maxHeight = `${allowedSkillsH}px`;
+  }
+}

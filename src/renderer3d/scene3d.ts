@@ -2100,7 +2100,7 @@ export class Vanguard3DScene {
         !isTopOwner &&
         !!selection.hasPlayableDropAct &&
         ownerState.drop[ownerState.drop.length - 1] === id;
-      const activePrompt = state.prompt;
+      const activePrompt = selection.suppressDamageFocus ? null : state.prompt;
       const isPromptTargetCard =
         !!activePrompt &&
         activePrompt.playerId === viewing &&
@@ -2958,7 +2958,7 @@ export class Vanguard3DScene {
     opp: PlayerId,
     selection: Scene3DSelection
   ): void {
-    const prompt = state.prompt;
+    const prompt = selection.suppressDamageFocus ? null : state.prompt;
     const validTargetIds =
       prompt?.type === 'TRIGGER_POWER_TARGET' ||
       (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
@@ -3158,7 +3158,7 @@ export class Vanguard3DScene {
     const nextInspected = canInspect ? firstHitId : null;
 
     // Show pointer cursor when hovering clickable hand cards, guardian cards, or valid field targets
-    const prompt = this.latestState.prompt;
+    const prompt = this.latestSelection.suppressDamageFocus ? null : this.latestState.prompt;
     const validFieldTargetIds =
       prompt?.type === 'TRIGGER_POWER_TARGET' ||
       (prompt?.type === 'TRIGGER_EFFECT_TARGET' && prompt.triggerType !== 'HEAL')
