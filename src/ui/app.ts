@@ -154,7 +154,7 @@ export class MinimalVanguardApp {
   private p1Deck: DeckConfig = getRoyalPaladinStarterDeck();
   private p2Deck: DeckConfig = getKageroStarterDeck();
   private p1Random = false;
-  private p2Random = false;
+  private p2Random = true;
   private deckBuilder: DeckBuilderOverlay | null = null;
   private isDeckSetupOpen = false;
   private cameraPan: CameraPanMode = 'CENTER';

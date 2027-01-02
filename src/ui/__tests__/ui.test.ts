@@ -290,7 +290,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     el.remove();
   });
 
-  it('picks a different random preset deck when clicking New Game in settings', () => {
+  it('defaults enemy (P2) to Random deck and picks a different random preset deck on New Game', () => {
     const root = document.createElement('div');
     document.body.appendChild(root);
     const app = new MinimalVanguardApp(root, {
@@ -300,8 +300,17 @@ describe('Real Player UI Click-Through & Card Assets', () => {
       skipDeckSetup: false,
     });
 
-    // Enable Random for P2 and start the game
-    root.querySelector<HTMLButtonElement>('[data-random-player="P2"]')!.click();
+    // Enemy (P2) defaults to Random Deck in the pre-game lobby
+    const p2Card = root.querySelector<HTMLElement>('[data-player-card="P2"]')!;
+    expect(p2Card.querySelector<HTMLImageElement>('.db-lobby-cover')?.getAttribute('src')).toBe(
+      'cards/card_back.webp'
+    );
+    expect(p2Card.querySelector('.db-lobby-deck-name')?.textContent).toBe('Random Deck');
+    expect(p2Card.querySelector<HTMLButtonElement>('[data-random-player="P2"]')?.textContent).toBe(
+      'Random ✓'
+    );
+
+    // Start the game directly with P2 defaulting to Random
     findButton(root, 'Start Game')!.click();
 
     const firstDeckSig = (deck: { starter: string; deck: string[] }) =>
@@ -322,6 +331,30 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(deckAfterNewGame).not.toBe(deckBeforeNewGame);
 
     root.remove();
+  });
+
+  it('layers the ride animation popup below fullscreen menus (view skill, pickers, backdrops)', () => {
+    const css = fs.readFileSync(path.resolve('src', 'styles.css'), 'utf8');
+    const getZIndex = (selectorPattern: RegExp): number => {
+      const m = css.match(selectorPattern);
+      expect(m, `Missing z-index for ${selectorPattern}`).toBeTruthy();
+      return Number(m![1]);
+    };
+
+    const rideZ = getZIndex(/\.reveal-banner\.ride\s*\{[^}]*z-index:\s*(\d+)/);
+    const spotlightZ = getZIndex(
+      /\.mobile-portrait\s+\.card-inspector\.mobile-spotlight-inspector\s*\{[^}]*z-index:\s*(\d+)/
+    );
+    const modalBackdropZ = getZIndex(/\.modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
+    const soulBackdropZ = getZIndex(/\.soul-viewer-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
+    const cardSelectZ = getZIndex(/\.picker-modal\.is-card-select\s*\{[^}]*z-index:\s*(\d+)/);
+    const drawerBackdropZ = getZIndex(/\.mobile-drawer-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
+
+    expect(rideZ).toBeLessThan(spotlightZ);
+    expect(rideZ).toBeLessThan(modalBackdropZ);
+    expect(rideZ).toBeLessThan(soulBackdropZ);
+    expect(rideZ).toBeLessThan(cardSelectZ);
+    expect(rideZ).toBeLessThan(drawerBackdropZ);
   });
 
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
@@ -637,6 +670,7 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(p2PresetBtn).toBeTruthy();
     p2PresetBtn.click();
     expect(root.querySelector('.deck-builder-overlay.is-presets')).toBeTruthy();
+    root.querySelector<HTMLButtonElement>('.db-preset-clan-card[data-clan="Kagero"]')!.click();
     const amberCard = root.querySelector<HTMLElement>('.db-preset-card[data-preset-id="kg_amber"]')!;
     expect(amberCard.querySelector('canvas.db-preset-art')?.getAttribute('aria-label')).toContain('Amber Dragon, Eclipse');
     const selectAmberBtn = amberCard.querySelector<HTMLButtonElement>('button[data-select-preset="kg_amber"]')!;

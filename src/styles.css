@@ -2088,7 +2088,7 @@ body {
   clip-path: none;
   box-shadow: none;
   pointer-events: auto;
-  z-index: 75;
+  z-index: 56;
   display: flex;
   align-items: center;
   justify-content: center;
