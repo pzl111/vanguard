@@ -2140,6 +2140,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  max-width: 100%;
   margin-top: -6vh;
 }
 .ride-push {
@@ -2200,7 +2201,7 @@ body {
   margin-top: 6px;
   min-width: min(86vw, 310px);
   max-width: min(94vw, 440px);
-  padding: 16px 30px 16px;
+  padding: 14px clamp(16px, 5vw, 30px);
   background: transparent;
   border: none;
   box-shadow: none;
@@ -2256,15 +2257,18 @@ body {
 .ride-plate-inner {
   position: relative;
   z-index: 2;
+  max-width: 100%;
   text-align: center;
-  white-space: nowrap;
 }
 .ride-name {
   font-family: var(--font-display);
-  font-size: clamp(18px, 4.8vw, 22px);
+  font-size: clamp(16px, 4.6vw, 22px);
+  line-height: 1.2;
   font-weight: 900;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  overflow-wrap: break-word;
+  text-wrap: balance;
   color: var(--gold-bright);
   text-shadow:
     0 2px 12px rgba(250, 204, 21, 0.35),
