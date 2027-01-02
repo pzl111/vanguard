@@ -6,6 +6,12 @@ import {
   getRoyalPaladinStarterDeck,
 } from '../cards/starterDecks.ts';
 import { DeckBuilderOverlay, pickRandomPresetDeck } from './deckBuilder.ts';
+import {
+  type InputBroadcastPayload,
+  type MatchStartPayload,
+  OnlineRoomClient,
+} from '../net/multiplayer.ts';
+import { openOnlineRoomModal } from './onlineModal.ts';
 import { fitButtonsIn, fitSpotlightInspector } from './fitButtons.ts';
 import {
   applyInput,
@@ -95,6 +101,15 @@ export class MinimalVanguardApp {
   private lastError: string | null = null;
   private viewMode: '3D' | '2D' = '3D';
   private vsBot = true;
+  private onlineRoom: OnlineRoomClient | null = null;
+  private onlineRole: PlayerId | null = null;
+  private onlineStatusBanner: string | null = null;
+  private remoteInputQueue: InputBroadcastPayload[] = [];
+  private remoteDrainTimer: number | null = null;
+  private isApplyingRemoteInput = false;
+  private pendingOnlineRedraws: Partial<Record<PlayerId, string[]>> = {};
+  private rematchRequested = false;
+  private closeOnlineModal: (() => void) | null = null;
   private fixedSeed?: number;
   private botTimer: number | null = null;
   private revealTimer: number | null = null;
@@ -255,6 +270,7 @@ export class MinimalVanguardApp {
     this.newGame(!options.skipDeckSetup);
     if (!options.skipDeckSetup) {
       this.openDeckBuilder(false);
+      this.maybeAutoOpenInviteRoom();
     }
     this.startAssetPreload();
     if (this.viewMode === '2D') {
@@ -279,6 +295,7 @@ export class MinimalVanguardApp {
       allowCancel,
       formatSkillHtml: (text: string) => this.formatSkillHtml(text),
       onStart: ({ p1Deck, p2Deck, p1Random, p2Random, vsBot }) => {
+        this.disconnectOnlineRoom();
         this.p1Deck = p1Deck;
         this.p2Deck = p2Deck;
         this.p1Random = p1Random;
@@ -292,6 +309,11 @@ export class MinimalVanguardApp {
           clearPlaymatTextureCache();
         }
         this.newGame(false);
+      },
+      onOnline: ({ deck, deckLabel, p1Random }) => {
+        this.p1Deck = deck;
+        this.p1Random = p1Random;
+        this.openOnlineModal(deck, deckLabel);
       },
       onCancel: allowCancel
         ? () => {
@@ -338,6 +360,7 @@ export class MinimalVanguardApp {
   }
 
   private exitToMainMenu(): void {
+    this.disconnectOnlineRoom(true);
     this.mobileDrawerOpen = false;
     this.showViewTuner = false;
     if (this.botTimer !== null) {
@@ -510,7 +533,260 @@ export class MinimalVanguardApp {
     }
   }
 
+  private isOnline(): boolean {
+    return this.onlineRoom !== null && this.onlineRole !== null;
+  }
+
+  private maybeAutoOpenInviteRoom(): void {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    if (!roomParam) return;
+    this.openOnlineModal(this.p1Deck, 'Selected Deck', roomParam);
+  }
+
+  private openOnlineModal(
+    deck: DeckConfig,
+    deckLabel: string,
+    initialRoomCode?: string
+  ): void {
+    this.closeOnlineModal?.();
+    this.closeOnlineModal = openOnlineRoomModal({
+      deck,
+      deckLabel,
+      initialRoomCode,
+      onMatchReady: (room, payload, localRole) => {
+        this.closeOnlineModal = null;
+        this.startOnlineMatch(room, payload, localRole);
+      },
+      onClose: () => {
+        this.closeOnlineModal = null;
+      },
+    });
+  }
+
+  private disconnectOnlineRoom(notifyLeave = false): void {
+    if (this.remoteDrainTimer !== null) {
+      window.clearTimeout(this.remoteDrainTimer);
+      this.remoteDrainTimer = null;
+    }
+    this.remoteInputQueue = [];
+    this.isApplyingRemoteInput = false;
+    this.pendingOnlineRedraws = {};
+    this.rematchRequested = false;
+    this.onlineStatusBanner = null;
+    if (this.onlineRoom) {
+      const room = this.onlineRoom;
+      const role = this.onlineRole;
+      const shouldNotify =
+        notifyLeave && role !== null && this.state?.phase !== 'GAME_OVER';
+      this.onlineRoom = null;
+      this.onlineRole = null;
+      if (shouldNotify && role) {
+        void room.sendForfeit(role, 'LEFT').finally(() => {
+          void room.disconnect();
+        });
+      } else {
+        void room.disconnect();
+      }
+    } else {
+      this.onlineRole = null;
+    }
+  }
+
+  private applyOnlineForfeit(
+    forfeitingPlayer: PlayerId,
+    reason: 'SURRENDER' | 'LEFT'
+  ): void {
+    if (this.state.phase === 'GAME_OVER') return;
+    const winner = opponentOf(forfeitingPlayer);
+    const forfeiterName = this.state.players[forfeitingPlayer].name;
+    this.state = {
+      ...this.state,
+      phase: 'GAME_OVER',
+      winner,
+      winReason:
+        reason === 'SURRENDER'
+          ? `${forfeiterName} surrendered`
+          : `${forfeiterName} left the match`,
+      prompt: null,
+    };
+    this.pendingOnlineRedraws = {};
+    this.remoteInputQueue = [];
+    this.clearSelections();
+    this.isPresentingReveal = false;
+    this.render();
+  }
+
+  private surrenderOnlineMatch(): void {
+    if (!this.isOnline() || !this.onlineRoom || !this.onlineRole) return;
+    if (this.state.phase === 'GAME_OVER') return;
+    void this.onlineRoom.sendForfeit(this.onlineRole, 'SURRENDER');
+    this.applyOnlineForfeit(this.onlineRole, 'SURRENDER');
+  }
+
+  private startOnlineMatch(
+    room: OnlineRoomClient,
+    payload: MatchStartPayload,
+    localRole: PlayerId
+  ): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.remoteDrainTimer !== null) {
+      window.clearTimeout(this.remoteDrainTimer);
+      this.remoteDrainTimer = null;
+    }
+    if (this.revealStartTimer !== null) {
+      window.clearTimeout(this.revealStartTimer);
+      this.revealStartTimer = null;
+    }
+    if (this.promptDelayTimer !== null) {
+      window.clearTimeout(this.promptDelayTimer);
+      this.promptDelayTimer = null;
+    }
+
+    this.onlineRoom = room;
+    this.onlineRole = localRole;
+    this.onlineStatusBanner = null;
+    this.remoteInputQueue = [];
+    this.isApplyingRemoteInput = false;
+    this.pendingOnlineRedraws = {};
+    this.rematchRequested = false;
+    this.vsBot = false;
+    this.revealOpponentHand = false;
+    this.p1Deck = payload.p1Deck;
+    this.p2Deck = payload.p2Deck;
+
+    room.setCallbacks({
+      onMatchStart: (nextPayload, nextRole) => {
+        this.startOnlineMatch(room, nextPayload, nextRole);
+      },
+      onRemoteInput: (msg) => {
+        this.remoteInputQueue.push(msg);
+        this.remoteInputQueue.sort((a, b) => a.seq - b.seq);
+        this.drainRemoteInputQueue();
+      },
+      onRemoteRedraw: (msg) => {
+        this.pendingOnlineRedraws[msg.playerId] = msg.returnCardIds;
+        this.tryResolveSimultaneousOnlineRedraws();
+      },
+      onRemoteForfeit: (msg) => {
+        this.applyOnlineForfeit(msg.playerId, msg.reason);
+      },
+      onSyncRequested: () => {
+        if (this.onlineRoom) {
+          void this.onlineRoom.sendStateSync(this.state, this.onlineRoom.seq);
+        }
+      },
+      onSyncState: (sync) => {
+        this.remoteInputQueue = [];
+        this.pendingOnlineRedraws = {};
+        this.state = sync.state;
+        this.clearSelections();
+        this.onlineStatusBanner = null;
+        this.render(true);
+      },
+      onOpponentDisconnected: (name) => {
+        this.onlineStatusBanner = `${name} disconnected — waiting for reconnect...`;
+        this.render();
+      },
+      onOpponentReconnected: (name) => {
+        this.onlineStatusBanner = `${name} reconnected!`;
+        if (this.onlineRoom) {
+          void this.onlineRoom.sendStateSync(this.state, this.onlineRoom.seq);
+        }
+        this.render();
+        window.setTimeout(() => {
+          if (this.onlineStatusBanner === `${name} reconnected!`) {
+            this.onlineStatusBanner = null;
+            this.render();
+          }
+        }, 2500);
+      },
+      onError: (msg) => {
+        this.onlineStatusBanner = msg;
+        this.render();
+      },
+    });
+
+    this.closeDeckBuilder();
+    if (this.scene3d) {
+      this.scene3d.dispose();
+      this.scene3d = null;
+      clearGameplayTextureCaches();
+      clearPlaymatTextureCache();
+    }
+
+    this.isPresentingReveal = false;
+    this.clearStandUpCinematic();
+    const res = createInitialState({
+      seed: payload.seed,
+      firstPlayer: payload.firstPlayer,
+      p1Name: payload.p1Name,
+      p2Name: payload.p2Name,
+      p1StarterDefId: payload.p1Deck.starter,
+      p1DeckDefIds: payload.p1Deck.deck,
+      p2StarterDefId: payload.p2Deck.starter,
+      p2DeckDefIds: payload.p2Deck.deck,
+      registry: CARD_REGISTRY,
+    });
+    this.state = res.state;
+    this.lastError = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.cameraPan = 'CENTER';
+    this.mobileHandScrollLeft = 0;
+    this.lastMyTurnScrollKey = '';
+    this.finalTurnPlayer = null;
+    this.finalTurnTurnNumber = null;
+    this.clearSelections();
+    this.render(true);
+    startBattleMusic();
+  }
+
+  private drainRemoteInputQueue(): void {
+    if (!this.onlineRoom || this.remoteInputQueue.length === 0) return;
+    if (this.isPresentingReveal || this.isDeckRevealPlaying || this.isCommittingGuard) {
+      if (this.remoteDrainTimer === null) {
+        this.remoteDrainTimer = window.setTimeout(() => {
+          this.remoteDrainTimer = null;
+          this.drainRemoteInputQueue();
+        }, 160);
+      }
+      return;
+    }
+
+    const next = this.remoteInputQueue[0];
+    if (next.seq <= this.onlineRoom.seq) {
+      this.remoteInputQueue.shift();
+      this.drainRemoteInputQueue();
+      return;
+    }
+    if (next.seq > this.onlineRoom.seq + 1) {
+      void this.onlineRoom.requestSync();
+      return;
+    }
+
+    this.remoteInputQueue.shift();
+    this.onlineRoom.seq = next.seq;
+    this.isApplyingRemoteInput = true;
+    try {
+      this.dispatch(next.input);
+    } finally {
+      this.isApplyingRemoteInput = false;
+    }
+    if (this.remoteInputQueue.length > 0 && this.remoteDrainTimer === null) {
+      this.remoteDrainTimer = window.setTimeout(() => {
+        this.remoteDrainTimer = null;
+        this.drainRemoteInputQueue();
+      }, 120);
+    }
+  }
+
   private isBotTurnFor(state: GameState): boolean {
+    if (this.isOnline()) return false;
     if (!this.vsBot || state.phase === 'GAME_OVER') return false;
     const acting = state.prompt ? state.prompt.playerId : state.activePlayer;
     return acting === 'P2';
@@ -520,7 +796,64 @@ export class MinimalVanguardApp {
     return this.isBotTurnFor(this.state);
   }
 
+  private submitOnlineRedraw(returnCardIds: string[]): void {
+    if (!this.isOnline() || !this.onlineRoom || !this.onlineRole) return;
+    if (this.pendingOnlineRedraws[this.onlineRole] !== undefined) return;
+    const ids = [...returnCardIds];
+    this.pendingOnlineRedraws[this.onlineRole] = ids;
+    this.redrawSelection.clear();
+    void this.onlineRoom.sendRedrawChoice(this.onlineRole, ids);
+    this.tryResolveSimultaneousOnlineRedraws();
+    this.render();
+  }
+
+  private tryResolveSimultaneousOnlineRedraws(): void {
+    if (
+      !this.isOnline() ||
+      this.state.phase !== 'SETUP' ||
+      this.state.prompt?.type !== 'REDRAW'
+    ) {
+      return;
+    }
+    const p1Ids = this.pendingOnlineRedraws.P1;
+    const p2Ids = this.pendingOnlineRedraws.P2;
+    if (p1Ids === undefined || p2Ids === undefined) return;
+
+    const firstPid = this.state.prompt.playerId;
+    const secondPid = opponentOf(firstPid);
+    const firstIds = firstPid === 'P1' ? p1Ids : p2Ids;
+    const secondIds = secondPid === 'P1' ? p1Ids : p2Ids;
+    this.pendingOnlineRedraws = {};
+
+    this.isApplyingRemoteInput = true;
+    try {
+      this.dispatch({ type: 'REDRAW', playerId: firstPid, returnCardIds: firstIds });
+      if (this.state.prompt?.type === 'REDRAW' && this.state.prompt.playerId === secondPid) {
+        this.dispatch({ type: 'REDRAW', playerId: secondPid, returnCardIds: secondIds });
+      }
+    } finally {
+      this.isApplyingRemoteInput = false;
+    }
+  }
+
+  private isOpponentTurnFor(state: GameState): boolean {
+    if (state.phase === 'GAME_OVER') return false;
+    if (this.isOnline() && this.onlineRole) {
+      if (state.phase === 'SETUP' && state.prompt?.type === 'REDRAW') {
+        return this.pendingOnlineRedraws[this.onlineRole] !== undefined;
+      }
+      const acting = state.prompt ? state.prompt.playerId : state.activePlayer;
+      return acting !== this.onlineRole;
+    }
+    return this.isBotTurnFor(state);
+  }
+
+  private isOpponentTurn(): boolean {
+    return this.isOpponentTurnFor(this.state);
+  }
+
   private undo(): void {
+    if (this.isOnline()) return;
     if (this.undoStack.length === 0) return;
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
@@ -553,6 +886,7 @@ export class MinimalVanguardApp {
   }
 
   private redo(): void {
+    if (this.isOnline()) return;
     if (this.redoStack.length === 0) return;
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
@@ -1466,15 +1800,18 @@ export class MinimalVanguardApp {
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
     const collectedEvents: GameEvent[] = [];
+    const committedInputs: PlayerInput[] = [];
     for (const cId of handIds) {
-      const res = applyInput(this.state, CARD_REGISTRY, {
+      const callInput: PlayerInput = {
         type: 'CALL_GUARD',
         playerId,
         cardInstanceId: cId,
-      });
+      };
+      const res = applyInput(this.state, CARD_REGISTRY, callInput);
       if (!res.error) {
         this.state = res.state;
         collectedEvents.push(...res.events);
+        committedInputs.push(callInput);
       }
       // Auto-activate Sentinel / Perfect Guard skill without prompting "Activate skill?"
       if (
@@ -1482,14 +1819,16 @@ export class MinimalVanguardApp {
         this.state.prompt.playerId === playerId &&
         getCardDef(CARD_REGISTRY, this.state.cards[cId]).tags?.includes('SENTINEL')
       ) {
-        const autoRes = applyInput(this.state, CARD_REGISTRY, {
+        const autoInput: PlayerInput = {
           type: 'RESPOND_PROMPT',
           playerId,
           accept: true,
-        });
+        };
+        const autoRes = applyInput(this.state, CARD_REGISTRY, autoInput);
         if (!autoRes.error) {
           this.state = autoRes.state;
           collectedEvents.push(...autoRes.events);
+          committedInputs.push(autoInput);
         }
       }
       // If a Sentinel discard or other on-GC ability opened a prompt, stop so the player resolves it
@@ -1497,16 +1836,24 @@ export class MinimalVanguardApp {
     }
     if (this.state.prompt?.type === 'GUARD_ACTION') {
       for (const circleId of interceptCircles) {
-        const res = applyInput(this.state, CARD_REGISTRY, {
+        const intInput: PlayerInput = {
           type: 'INTERCEPT',
           playerId,
           circleId,
-        });
+        };
+        const res = applyInput(this.state, CARD_REGISTRY, intInput);
         if (!res.error) {
           this.state = res.state;
           collectedEvents.push(...res.events);
+          committedInputs.push(intInput);
         }
         if (this.state.prompt?.type !== 'GUARD_ACTION') break;
+      }
+    }
+
+    if (this.isOnline() && !this.isApplyingRemoteInput && this.onlineRoom) {
+      for (const ci of committedInputs) {
+        void this.onlineRoom.sendInput(ci);
       }
     }
 
@@ -1618,6 +1965,9 @@ export class MinimalVanguardApp {
   }
 
   private dispatch(input: PlayerInput): void {
+    if (this.isOnline() && !this.isApplyingRemoteInput && input.playerId !== this.onlineRole) {
+      return;
+    }
     if (this.revealStartTimer !== null) {
       window.clearTimeout(this.revealStartTimer);
       this.revealStartTimer = null;
@@ -1628,6 +1978,9 @@ export class MinimalVanguardApp {
     if (res.error) {
       this.lastError = res.error;
     } else {
+      if (this.isOnline() && !this.isApplyingRemoteInput && this.onlineRoom) {
+        void this.onlineRoom.sendInput(input);
+      }
       this.undoStack.push(prevSnapshot);
       if (this.undoStack.length > 100) this.undoStack.shift();
       this.redoStack = [];
@@ -1773,7 +2126,7 @@ export class MinimalVanguardApp {
       }
       this.isPresentingReveal = false;
       const hasPendingUserPrompt =
-        (!!this.state.prompt && !this.isBotTurn()) || this.state.phase === 'GAME_OVER';
+        (!!this.state.prompt && !this.isOpponentTurn()) || this.state.phase === 'GAME_OVER';
       if (hasStandUpEv && this.viewMode === '3D') {
         this.isPresentingReveal = true;
         this.promptDelayTimer = window.setTimeout(() => {
@@ -1826,7 +2179,7 @@ export class MinimalVanguardApp {
       !res.error &&
       this.state.prompt?.type === 'GUARD_ACTION' &&
       this.state.battle &&
-      !this.isBotTurn() &&
+      !this.isOpponentTurn() &&
       getEffectiveStats(this.state, CARD_REGISTRY, this.state.battle.targetId).cannotHit
     ) {
       const guardPid = this.state.prompt.playerId;
@@ -1850,6 +2203,7 @@ export class MinimalVanguardApp {
   }
 
   private getViewingPlayer(): PlayerId {
+    if (this.onlineRole) return this.onlineRole;
     if (this.vsBot) return 'P1';
     return this.state.prompt ? this.state.prompt.playerId : this.state.activePlayer;
   }
@@ -2241,7 +2595,7 @@ export class MinimalVanguardApp {
       } else {
         const cls = this.state.cards[dmgId].faceUp ? 'filled' : 'used';
         const dmgActs =
-          !isOpponent && !this.isBotTurn() ? this.getPlayableActAbilities(playerId, dmgId) : [];
+          !isOpponent && !this.isOpponentTurn() ? this.getPlayableActAbilities(playerId, dmgId) : [];
         pip.className = `dmg-pip ${cls}${dmgActs.length > 0 ? ' has-playable-act' : ''}`;
         if (dmgActs.length > 0) {
           const dmgDef = getCardDef(CARD_REGISTRY, this.state.cards[dmgId]);
@@ -2504,40 +2858,42 @@ export class MinimalVanguardApp {
         return b;
       };
 
-      grid.append(
-        makeDrawerBtn(
-          '↩ Undo',
-          () => {
+      if (!this.isOnline()) {
+        grid.append(
+          makeDrawerBtn(
+            '↩ Undo',
+            () => {
+              this.mobileDrawerOpen = false;
+              this.undo();
+            },
+            { disabled: this.undoStack.length === 0 }
+          ),
+          makeDrawerBtn(
+            '↪ Redo',
+            () => {
+              this.mobileDrawerOpen = false;
+              this.redo();
+            },
+            { disabled: this.redoStack.length === 0 }
+          ),
+          makeDrawerBtn(
+            this.revealOpponentHand ? '👁 Hide Opp' : '👁 Opp Hand',
+            () => {
+              this.revealOpponentHand = !this.revealOpponentHand;
+              this.mobileDrawerOpen = false;
+              this.render();
+            },
+            { active: this.revealOpponentHand }
+          ),
+          makeDrawerBtn(this.vsBot ? 'Mode: vs AI' : 'Mode: 2P', () => {
+            this.vsBot = !this.vsBot;
+            this.state.players.P2.name = this.vsBot ? 'Kai' : 'Player 2';
             this.mobileDrawerOpen = false;
-            this.undo();
-          },
-          { disabled: this.undoStack.length === 0 }
-        ),
-        makeDrawerBtn(
-          '↪ Redo',
-          () => {
-            this.mobileDrawerOpen = false;
-            this.redo();
-          },
-          { disabled: this.redoStack.length === 0 }
-        ),
-        makeDrawerBtn(
-          this.revealOpponentHand ? '👁 Hide Opp' : '👁 Opp Hand',
-          () => {
-            this.revealOpponentHand = !this.revealOpponentHand;
-            this.mobileDrawerOpen = false;
-            this.render();
-          },
-          { active: this.revealOpponentHand }
-        ),
-        makeDrawerBtn(this.vsBot ? 'Mode: vs AI' : 'Mode: 2P', () => {
-          this.vsBot = !this.vsBot;
-          this.state.players.P2.name = this.vsBot ? 'Kai' : 'Player 2';
-          this.mobileDrawerOpen = false;
-          this.render(true);
-          this.scheduleBotIfNeeded();
-        })
-      );
+            this.render(true);
+            this.scheduleBotIfNeeded();
+          })
+        );
+      }
 
       if (isFullscreenSupported()) {
         grid.append(
@@ -2560,21 +2916,30 @@ export class MinimalVanguardApp {
           this.render();
           openAudioSettingsModal();
         }),
-        makeDrawerBtn('Exit', () => {
+        makeDrawerBtn(this.isOnline() ? 'Leave Match' : 'Exit', () => {
           this.exitToMainMenu();
         }),
-        makeDrawerBtn(
-          '↻ New Game',
-          () => {
-            this.mobileDrawerOpen = false;
-            if (this.scene3d) {
-              this.scene3d.dispose();
-              this.scene3d = null;
-            }
-            this.newGame();
-          },
-          { danger: true }
-        )
+        this.isOnline()
+          ? makeDrawerBtn(
+              '🏳 Surrender',
+              () => {
+                this.mobileDrawerOpen = false;
+                this.surrenderOnlineMatch();
+              },
+              { danger: true, disabled: this.state.phase === 'GAME_OVER' }
+            )
+          : makeDrawerBtn(
+              '↻ New Game',
+              () => {
+                this.mobileDrawerOpen = false;
+                if (this.scene3d) {
+                  this.scene3d.dispose();
+                  this.scene3d = null;
+                }
+                this.newGame();
+              },
+              { danger: true }
+            )
       );
 
       drawer.appendChild(grid);
@@ -2914,7 +3279,7 @@ export class MinimalVanguardApp {
           moved = false;
           return;
         }
-        if (!this.isBotTurn()) this.onHandCardClick(cId);
+        if (!this.isOpponentTurn()) this.onHandCardClick(cId);
       };
 
       handWrap.appendChild(tile);
@@ -3031,7 +3396,7 @@ export class MinimalVanguardApp {
 
       const decksPill = document.createElement('button');
       decksPill.className = 'util-pill';
-      decksPill.textContent = 'Exit';
+      decksPill.textContent = this.isOnline() ? 'Leave' : 'Exit';
       decksPill.onclick = () => {
         this.exitToMainMenu();
       };
@@ -3045,8 +3410,13 @@ export class MinimalVanguardApp {
 
       const resetPill = document.createElement('button');
       resetPill.className = 'util-pill';
-      resetPill.textContent = '↻ New';
+      resetPill.textContent = this.isOnline() ? '🏳 Surrender' : '↻ New';
+      resetPill.disabled = this.isOnline() && this.state.phase === 'GAME_OVER';
       resetPill.onclick = () => {
+        if (this.isOnline()) {
+          this.surrenderOnlineMatch();
+          return;
+        }
         if (this.scene3d) {
           this.scene3d.dispose();
           this.scene3d = null;
@@ -3054,15 +3424,9 @@ export class MinimalVanguardApp {
         this.newGame();
       };
 
-      const utilPills: HTMLButtonElement[] = [
-        undoPill,
-        redoPill,
-        peekPill,
-        tunePill,
-        aiPill,
-        decksPill,
-        settingsPill,
-      ];
+      const utilPills: HTMLButtonElement[] = this.isOnline()
+        ? [tunePill, settingsPill, decksPill]
+        : [undoPill, redoPill, peekPill, tunePill, aiPill, decksPill, settingsPill];
       if (isFullscreenSupported()) {
         const fsPill = document.createElement('button');
         fsPill.className = `util-pill ${isFullscreen() ? 'active' : ''}`;
@@ -3112,8 +3476,9 @@ export class MinimalVanguardApp {
       const viewingPlayer = this.state.players[viewing];
       const oppPlayer = this.state.players[opp];
       const winnerName = this.state.winner ? this.state.players[this.state.winner].name : '';
-      const isVictory = this.vsBot ? this.state.winner === viewing : true;
-      const verdictTitle = this.vsBot
+      const isFixedView = this.vsBot || this.isOnline();
+      const isVictory = isFixedView ? this.state.winner === viewing : true;
+      const verdictTitle = isFixedView
         ? isVictory
           ? 'VICTORY'
           : 'DEFEAT'
@@ -3194,25 +3559,53 @@ export class MinimalVanguardApp {
 
       const actions = document.createElement('div');
       actions.className = 'gameover-actions';
-      const playAgainBtn = this.makeBtn('Play Again', 'ghost', () => this.newGame());
-      playAgainBtn.classList.add('gameover-btn', 'is-primary');
+      if (this.isOnline() && this.onlineRoom) {
+        const rematchBtn = this.makeBtn(
+          this.rematchRequested ? 'Waiting for Opponent...' : 'Rematch',
+          'ghost',
+          () => {
+            if (this.rematchRequested || !this.onlineRoom || !this.onlineRole) return;
+            this.rematchRequested = true;
+            rematchBtn.disabled = true;
+            rematchBtn.textContent = 'Waiting for Opponent...';
+            const myDeck = this.onlineRole === 'P1' ? this.p1Deck : this.p2Deck;
+            void this.onlineRoom.requestRematch(myDeck);
+          }
+        );
+        rematchBtn.disabled = this.rematchRequested;
+        rematchBtn.classList.add('gameover-btn', 'is-primary');
+        actions.appendChild(rematchBtn);
+      } else {
+        const playAgainBtn = this.makeBtn('Play Again', 'ghost', () => this.newGame());
+        playAgainBtn.classList.add('gameover-btn', 'is-primary');
+        actions.appendChild(playAgainBtn);
+      }
       const exitBtn = this.makeBtn('Exit', 'ghost', () => this.exitToMainMenu());
       exitBtn.classList.add('gameover-btn');
-      actions.appendChild(playAgainBtn);
       actions.appendChild(exitBtn);
       details.appendChild(actions);
 
       stage.appendChild(details);
       overlay.appendChild(stage);
       this.hudLayer.appendChild(overlay);
-    } else if (this.isBotTurn()) {
-      // Keep human action controls hidden while the opponent acts (no status prompt banner)
+    } else if (this.isOpponentTurn()) {
+      // Keep human action controls hidden while the opponent acts
+      if (this.isOnline()) {
+        const oppName = this.state.players[opp].name;
+        guideText =
+          this.onlineStatusBanner ??
+          (this.state.prompt?.type === 'GUARD_ACTION'
+            ? `Waiting for ${oppName} to guard...`
+            : this.state.prompt?.type === 'REDRAW'
+              ? `Waiting for ${oppName} to redraw...`
+              : `${oppName}'s turn...`);
+      }
     } else if (this.isPresentingReveal) {
       // Wait cleanly while the current card flip / trigger / ride reveal finishes before showing the next prompt
     } else if (prompt) {
       if (prompt.type === 'REDRAW') {
         const firstLabel =
-          this.vsBot && this.state.activePlayer === 'P1'
+          (this.vsBot || this.isOnline()) && this.state.activePlayer === viewing
             ? 'You go first'
             : `${this.state.players[this.state.activePlayer].name} goes first`;
         guideText = `${firstLabel} — select cards to return to your deck, then confirm`;
@@ -3222,13 +3615,17 @@ export class MinimalVanguardApp {
             ? `Confirm Redraw (${this.redrawSelection.size})`
             : 'Confirm Redraw';
         dock.appendChild(
-          this.makeBtn(label, 'gold', () =>
-            this.dispatch({
-              type: 'REDRAW',
-              playerId: prompt.playerId,
-              returnCardIds: [...this.redrawSelection],
-            })
-          )
+          this.makeBtn(label, 'gold', () => {
+            if (this.isOnline()) {
+              this.submitOnlineRedraw([...this.redrawSelection]);
+            } else {
+              this.dispatch({
+                type: 'REDRAW',
+                playerId: prompt.playerId,
+                returnCardIds: [...this.redrawSelection],
+              });
+            }
+          })
         );
       } else if (prompt.type === 'GUARD_ACTION') {
         const b = this.state.battle!;
@@ -3914,7 +4311,7 @@ export class MinimalVanguardApp {
       const hasTriggerCard = Object.values(this.state.cards).some((c) => c.zone === 'TRIGGER');
       if (!hasPlacedGuards && !hasTriggerCard && !this.isDeckRevealPlaying && !this.isPresentingReveal) {
         let phaseText = `${this.state.phase} PHASE`;
-        let phaseTone: 'self' | 'opp' | 'guard' = this.isBotTurn() ? 'opp' : 'self';
+        let phaseTone: 'self' | 'opp' | 'guard' = this.isOpponentTurn() ? 'opp' : 'self';
         if (prompt?.type === 'REDRAW') {
           phaseText = 'REDRAW';
         } else if (prompt?.type === 'GUARD_ACTION') {
@@ -4101,7 +4498,7 @@ export class MinimalVanguardApp {
         if (!card) continue;
         const def = getCardDef(CARD_REGISTRY, card);
         const playableActs =
-          viewingPile.playerId === viewing && !this.isBotTurn()
+          viewingPile.playerId === viewing && !this.isOpponentTurn()
             ? this.getPlayableActAbilities(viewing, sId)
             : [];
         const tile = document.createElement('div');
@@ -4137,7 +4534,7 @@ export class MinimalVanguardApp {
     }
 
     // Skill-Box Multi-ACT Chooser (when a unit has 2+ playable ACT abilities simultaneously)
-    if (this.actSkillPickerCardId && !this.isBotTurn() && !this.state.prompt) {
+    if (this.actSkillPickerCardId && !this.isOpponentTurn() && !this.state.prompt) {
       const cardId = this.actSkillPickerCardId;
       const card = this.state.cards[cardId];
       const playableActs = card ? this.getPlayableActAbilities(viewing, cardId) : [];
@@ -4636,7 +5033,7 @@ export class MinimalVanguardApp {
           playableActCircles: this.getPlayableActCircles(viewing),
           playableDamageActIds: this.getPlayableZoneActCardIds(viewing, 'DAMAGE'),
           hasPlayableDropAct:
-            !this.isBotTurn() && this.getPlayableZoneActCardIds(viewing, 'DROP').length > 0,
+            !this.isOpponentTurn() && this.getPlayableZoneActCardIds(viewing, 'DROP').length > 0,
           disabledHandCardIds: this.getDisabledHandCardIds(viewing),
           redrawSelection: this.redrawSelection,
           guardSelection: this.guardSelection,
@@ -4649,7 +5046,7 @@ export class MinimalVanguardApp {
           hideTop3DHand: this.isMobilePortrait() && !this.revealOpponentHand,
           suppressDamageFocus: this.isPresentingReveal,
         },
-        this.vsBot ? 'P1' : null
+        this.onlineRole ?? (this.vsBot ? 'P1' : null)
       );
       return;
     }
@@ -4721,13 +5118,13 @@ export class MinimalVanguardApp {
       this.scene3d = new Vanguard3DScene(this.canvasHost, {
         onReady: () => this.markSceneReady(),
         onCircleClick: (pid, cid, isTop) => {
-          if (!this.isBotTurn()) this.onCircleClick(pid, cid, isTop);
+          if (!this.isOpponentTurn()) this.onCircleClick(pid, cid, isTop);
         },
         onHandCardClick: (cId) => {
-          if (!this.isBotTurn()) this.onHandCardClick(cId);
+          if (!this.isOpponentTurn()) this.onHandCardClick(cId);
         },
         onGuardCardClick: (cId) => {
-          if (!this.isBotTurn() && this.state.prompt?.type === 'GUARD_ACTION') {
+          if (!this.isOpponentTurn() && this.state.prompt?.type === 'GUARD_ACTION') {
             playCardClickSound();
             this.dispatch({
               type: 'REMOVE_GUARD',
@@ -4737,7 +5134,7 @@ export class MinimalVanguardApp {
           }
         },
         onDamageCardClick: (cId) => {
-          if (this.isBotTurn()) return;
+          if (this.isOpponentTurn()) return;
           if (
             this.state.prompt?.type === 'TRIGGER_EFFECT_TARGET' &&
             this.state.prompt.triggerType === 'HEAL' &&

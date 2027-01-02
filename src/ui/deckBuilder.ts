@@ -31,6 +31,11 @@ export interface DeckBuilderOptions {
     p2Random: boolean;
     vsBot: boolean;
   }) => void;
+  onOnline?: (result: {
+    deck: DeckConfig;
+    deckLabel: string;
+    p1Random: boolean;
+  }) => void;
   onCancel?: () => void;
 }
 
@@ -718,6 +723,30 @@ export class DeckBuilderOverlay {
       this.render();
     };
     footer.appendChild(modeBtn);
+
+    if (this.options.onOnline) {
+      const onlineBtn = document.createElement('button');
+      onlineBtn.type = 'button';
+      onlineBtn.className = 'db-btn accent-outline';
+      onlineBtn.textContent = '🌐 Online Duel';
+      onlineBtn.disabled = !p1Valid;
+      onlineBtn.onclick = () => {
+        if (!p1Valid) return;
+        const resolvedDeck = this.resolveDeckForStart('P1');
+        const preset = matchPreset(resolvedDeck);
+        const deckLabel = this.randomPlayers.P1
+          ? `Random (${preset?.name ?? 'Preset'})`
+          : preset
+            ? preset.name
+            : 'Custom Deck';
+        this.options.onOnline?.({
+          deck: resolvedDeck,
+          deckLabel,
+          p1Random: this.randomPlayers.P1,
+        });
+      };
+      footer.appendChild(onlineBtn);
+    }
 
     const rightBtns = document.createElement('div');
     rightBtns.className = 'db-lobby-right-btns';
