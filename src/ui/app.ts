@@ -3594,14 +3594,29 @@ export class MinimalVanguardApp {
     } else if (this.isOpponentTurn()) {
       // Keep human action controls hidden while the opponent acts
       if (this.isOnline()) {
+        if (this.onlineStatusBanner) {
+          guideText = this.onlineStatusBanner;
+        }
         const oppName = this.state.players[opp].name;
-        guideText =
-          this.onlineStatusBanner ??
-          (this.state.prompt?.type === 'GUARD_ACTION'
-            ? `Waiting for ${oppName} to guard...`
-            : this.state.prompt?.type === 'REDRAW'
-              ? `Waiting for ${oppName} to redraw...`
-              : `${oppName}'s turn...`);
+        const waitBar = document.createElement('div');
+        waitBar.className = 'online-wait-dock-bar';
+        waitBar.setAttribute('role', 'status');
+
+        const beacon = document.createElement('span');
+        beacon.className = 'online-wait-dot';
+        beacon.setAttribute('aria-hidden', 'true');
+
+        const labelEl = document.createElement('span');
+        labelEl.className = 'online-wait-text';
+        labelEl.textContent = `Waiting for ${oppName}`;
+
+        const dots = document.createElement('span');
+        dots.className = 'online-wait-dots';
+        dots.setAttribute('aria-hidden', 'true');
+        dots.innerHTML = '<i></i><i></i><i></i>';
+
+        waitBar.append(beacon, labelEl, dots);
+        dock.appendChild(waitBar);
       }
     } else if (this.isPresentingReveal) {
       // Wait cleanly while the current card flip / trigger / ride reveal finishes before showing the next prompt
