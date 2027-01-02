@@ -736,7 +736,7 @@ export class DeckBuilderOverlay {
       }
     };
 
-    actions.append(randomBtn, presetBtn, editBtn);
+    actions.append(presetBtn, editBtn, randomBtn);
     info.appendChild(actions);
 
     if (!valid && errors.length > 0) {
