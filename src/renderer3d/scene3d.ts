@@ -55,6 +55,7 @@ export interface Scene3DCallbacks {
   onDriveCardArrived?: (cardInstanceId: string) => void;
   onTriggerBurst?: (triggerType: string, cardInstanceId: string) => void;
   onBattleHexShow?: () => void;
+  onContextRestored?: () => void;
 }
 
 export type CameraPanMode = 'CENTER' | 'LEFT' | 'RIGHT';
@@ -222,6 +223,7 @@ export class Vanguard3DScene {
   private matGroup: THREE.Group;
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
+  private contextLost = false;
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2(-99, -99);
   private viewTuning: ViewTuning = { ...DEFAULT_VIEW_TUNING };
@@ -391,6 +393,8 @@ export class Vanguard3DScene {
     this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
     this.renderer.domElement.addEventListener('click', this.onClick);
     this.renderer.domElement.addEventListener('contextmenu', this.onContextMenu);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onWebGLContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onWebGLContextRestored);
 
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(container);
@@ -436,8 +440,26 @@ export class Vanguard3DScene {
     }
   };
 
+  private onWebGLContextLost = (ev: Event): void => {
+    ev.preventDefault();
+    this.contextLost = true;
+    if (this.rafId !== 0) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  };
+
+  private onWebGLContextRestored = (): void => {
+    this.contextLost = false;
+    if (this.callbacks.onContextRestored) {
+      this.callbacks.onContextRestored();
+    } else {
+      this.resumeLoopIfNeeded();
+    }
+  };
+
   private resumeLoopIfNeeded(): void {
-    if (this.paused) return;
+    if (this.paused || this.contextLost) return;
     if (typeof document !== 'undefined' && document.hidden) return;
     this.markSceneDirty(true);
     if (this.rafId === 0) {
@@ -4404,12 +4426,17 @@ export class Vanguard3DScene {
     this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
     this.renderer.domElement.removeEventListener('click', this.onClick);
     this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenu);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onWebGLContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onWebGLContextRestored);
 
     // Dispose scene geometries, materials, and local textures to free GPU VRAM
     for (const tex of this.triggerIconTextures.values()) {
       tex.dispose();
     }
     this.triggerIconTextures.clear();
+    this.vcRingTex?.dispose();
+    this.rgRingTex?.dispose();
+    this.bloomTex?.dispose();
     this.shockwaveRingTex?.dispose();
     this.energyArcTex?.dispose();
     this.cardGlowTex?.dispose();
@@ -4430,6 +4457,9 @@ export class Vanguard3DScene {
     this.circleRings.clear();
 
     this.renderer.dispose();
+    // Explicitly release the WebGL context slot so repeated New Game / Main Menu transitions
+    // never exhaust the mobile browser WebGL context limit.
+    this.renderer.forceContextLoss();
     for (const el of [
       this.renderer.domElement,
       this.hexOverlayCanvas,

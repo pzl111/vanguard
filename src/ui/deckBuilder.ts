@@ -216,6 +216,7 @@ export class DeckBuilderOverlay {
   private gradeFilter: GradeFilter = 'ALL';
   private searchQuery = '';
   private holdOverlayEl: HTMLDivElement | null = null;
+  private catalogObserver: IntersectionObserver | null = null;
   private readonly dismissHoldOverlay = () => {
     this.hideHoldInspector();
   };
@@ -399,11 +400,17 @@ export class DeckBuilderOverlay {
   }
 
   public dispose(): void {
+    this.catalogObserver?.disconnect();
+    this.catalogObserver = null;
     this.hideHoldInspector();
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointerup', this.dismissHoldOverlay, true);
       window.removeEventListener('pointercancel', this.dismissHoldOverlay, true);
       window.removeEventListener('blur', this.dismissHoldOverlay);
+    }
+    for (const canvas of this.el.querySelectorAll('canvas')) {
+      canvas.width = 0;
+      canvas.height = 0;
     }
     this.el.remove();
   }
@@ -503,6 +510,8 @@ export class DeckBuilderOverlay {
   }
 
   private render(): void {
+    this.catalogObserver?.disconnect();
+    this.catalogObserver = null;
     if (this.view.kind === 'LOBBY') {
       this.renderLobby();
     } else if (this.view.kind === 'PRESETS') {
@@ -1082,7 +1091,29 @@ export class DeckBuilderOverlay {
 
     const grid = document.createElement('div');
     grid.className = 'db-catalog-grid';
-    for (const def of this.getFilteredCatalog()) {
+    const filteredCatalog = this.getFilteredCatalog();
+    const pendingArtByWrap = new WeakMap<Element, CardDefinition>();
+    const useLazyObserver = typeof IntersectionObserver !== 'undefined';
+    if (useLazyObserver) {
+      this.catalogObserver = new IntersectionObserver(
+        (entries, obs) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const wrap = entry.target;
+            const def = pendingArtByWrap.get(wrap);
+            if (def && wrap.childElementCount === 0) {
+              wrap.appendChild(getHandCardCanvas(def));
+            }
+            pendingArtByWrap.delete(wrap);
+            obs.unobserve(wrap);
+          }
+        },
+        { root: grid, rootMargin: '400px 0px' }
+      );
+    }
+
+    for (let i = 0; i < filteredCatalog.length; i++) {
+      const def = filteredCatalog[i];
       const count = this.getCardCountInDeck(currentDeck, def.id);
       const nameCount = this.getNameCountInDeck(currentDeck, def.name);
       const isStarter = currentDeck.starter === def.id;
@@ -1094,7 +1125,12 @@ export class DeckBuilderOverlay {
 
       const artWrap = document.createElement('div');
       artWrap.className = 'db-card-art-wrap';
-      artWrap.appendChild(getHandCardCanvas(def));
+      if (!useLazyObserver || i < 18) {
+        artWrap.appendChild(getHandCardCanvas(def));
+      } else {
+        pendingArtByWrap.set(artWrap, def);
+        this.catalogObserver!.observe(artWrap);
+      }
 
       const meta = document.createElement('div');
       meta.className = 'db-card-meta';

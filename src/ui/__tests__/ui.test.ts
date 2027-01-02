@@ -357,6 +357,64 @@ describe('Real Player UI Click-Through & Card Assets', () => {
     expect(rideZ).toBeLessThan(drawerBackdropZ);
   });
 
+  it('keeps top catalog card canvases non-zero in Edit Deck even when All Clans has >48 cards', async () => {
+    const overlay = new DeckBuilderOverlay({
+      p1Deck: getRoyalPaladinStarterDeck(),
+      p2Deck: getKageroStarterDeck(),
+      vsBot: true,
+      onStart: () => {},
+    });
+    const el = overlay.getElement();
+    document.body.appendChild(el);
+
+    el.querySelector<HTMLButtonElement>('[data-edit-player="P1"]')!.click();
+    // Flush microtasks to ensure deferred LRU eviction does not zero out mounted canvases
+    await Promise.resolve();
+
+    const tiles = [...el.querySelectorAll<HTMLElement>('.db-card-tile')];
+    expect(tiles.length).toBeGreaterThan(48);
+    for (const tile of tiles.slice(0, 6)) {
+      const canvas = tile.querySelector<HTMLCanvasElement>('canvas.db-card-canvas');
+      expect(canvas).toBeTruthy();
+      expect(canvas!.width).toBeGreaterThan(0);
+      expect(canvas!.height).toBeGreaterThan(0);
+    }
+
+    overlay.dispose();
+  });
+
+  it('stays in Edit Deck on mobile viewport resize after returning to Main Menu from gameplay', () => {
+    const prevW = window.innerWidth;
+    const prevH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const app = new MinimalVanguardApp(root, {
+      initialViewMode: '2D',
+      initialVsBot: false,
+      seed: 42,
+      skipDeckSetup: true,
+    }) as unknown as { exitToMainMenu: () => void };
+
+    // Go from gameplay -> Main Menu -> Edit Deck
+    app.exitToMainMenu();
+    expect(root.querySelector('.deck-builder-overlay.is-lobby')).toBeTruthy();
+    root.querySelector<HTMLButtonElement>('[data-edit-player="P1"]')!.click();
+    expect(root.querySelector('.deck-builder-overlay.is-editor')).toBeTruthy();
+
+    // Simulate mobile browser resize fired when opening the Select Clan dropdown / keyboard
+    window.dispatchEvent(new Event('resize'));
+
+    // Must remain in Edit Deck and NOT kick back to gameplay
+    expect(root.querySelector('.deck-builder-overlay.is-editor')).toBeTruthy();
+
+    root.remove();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: prevW });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: prevH });
+  });
+
   it('has a real downloaded Vanguard Wiki .webp photo on disk for every card and card back', () => {
     for (const def of Object.values(CARD_REGISTRY)) {
       expect(def.imageUrl, `Missing imageUrl for ${def.id}`).toBeTruthy();

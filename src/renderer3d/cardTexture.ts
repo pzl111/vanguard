@@ -813,7 +813,13 @@ export function getCardFrontTexture(
   maxAnisotropy = 16,
   mode: CardRenderMode = 'FIELD'
 ): THREE.CanvasTexture {
-  const key = `${def.id}:${effectivePower}:${effectiveCritical}:${mode}`;
+  // FIELD_ART_ONLY and HAND_GUARD never draw effectivePower/effectiveCritical onto the card face,
+  // so sharing a single texture per (def.id, mode) prevents allocating a fresh 512x746 GPU texture
+  // every time a unit receives a trigger/boost/skill power change.
+  const key =
+    mode === 'FIELD_ART_ONLY' || mode === 'HAND_GUARD'
+      ? `${def.id}:${mode}`
+      : `${def.id}:${effectivePower}:${effectiveCritical}:${mode}`;
   const existing = textureCache.get(key);
   if (existing) return existing;
 
@@ -872,11 +878,14 @@ export function getCardFrontTexture(
  */
 export function getHandCardCanvas(def: CardDefinition): HTMLCanvasElement {
   const existing = handCardCanvasCache.get(def.id);
-  if (existing) {
+  if (existing && existing.width > 0 && existing.height > 0) {
     // Refresh LRU order
     handCardCanvasCache.delete(def.id);
     handCardCanvasCache.set(def.id, existing);
     return existing;
+  }
+  if (existing) {
+    handCardCanvasCache.delete(def.id);
   }
 
   if (handCardCanvasCache.size >= MAX_HAND_CANVAS_CACHE) {
@@ -884,8 +893,14 @@ export function getHandCardCanvas(def: CardDefinition): HTMLCanvasElement {
     if (oldestKey !== undefined) {
       const oldest = handCardCanvasCache.get(oldestKey);
       handCardCanvasCache.delete(oldestKey);
-      if (oldest && !oldest.isConnected) {
-        releaseCanvas(oldest);
+      if (oldest) {
+        // Defer bitmap release until after the current synchronous DOM build mounts
+        // so newly created tiles in an unattached container are never zeroed out.
+        queueMicrotask(() => {
+          if (!oldest.isConnected) {
+            releaseCanvas(oldest);
+          }
+        });
       }
     }
   }
@@ -909,6 +924,7 @@ export function getHandCardCanvas(def: CardDefinition): HTMLCanvasElement {
   });
 
   const repaint = () => {
+    if (canvas.width === 0 || canvas.height === 0) return;
     const loadedArt = def.imageUrl ? (imageCache.get(def.imageUrl) ?? null) : null;
     paintCardFront(canvas, def, def.basePower, def.baseCritical, loadedArt, 'HAND', gatherIcons());
   };

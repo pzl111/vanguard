@@ -15,6 +15,17 @@ export const TABLE_DEPTH = 11.2;
 
 let cachedPlaymat: THREE.CanvasTexture | null = null;
 
+export function clearPlaymatTextureCache(): void {
+  if (!cachedPlaymat) return;
+  const img = cachedPlaymat.image as HTMLCanvasElement | undefined;
+  if (img) {
+    img.width = 0;
+    img.height = 0;
+  }
+  cachedPlaymat.dispose();
+  cachedPlaymat = null;
+}
+
 const MAT_PARTS = {
   vc: 'mat/vc_circle.jpg',
   rg: 'mat/rg_circle.jpg',

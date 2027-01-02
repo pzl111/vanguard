@@ -37,6 +37,7 @@ import {
   pruneUnusedCardImages,
   TRIGGER_ICON_URLS,
 } from '../renderer3d/cardTexture.ts';
+import { clearPlaymatTextureCache } from '../renderer3d/playmatTexture.ts';
 import {
   PortraitSafeInsets,
   SELECTED_CARD_LIFT_PX,
@@ -184,6 +185,11 @@ export class MinimalVanguardApp {
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', () => {
         const next = this.isMobilePortrait();
+        if (this.isDeckSetupOpen) {
+          this.lastMobilePortrait = next;
+          fitButtonsIn(this.root);
+          return;
+        }
         if (next !== this.lastMobilePortrait) {
           this.lastMobilePortrait = next;
           if (!next) {
@@ -225,7 +231,7 @@ export class MinimalVanguardApp {
         true
       );
     }
-    this.newGame();
+    this.newGame(!options.skipDeckSetup);
     if (!options.skipDeckSetup) {
       this.openDeckBuilder(false);
     }
@@ -261,6 +267,8 @@ export class MinimalVanguardApp {
         if (this.scene3d) {
           this.scene3d.dispose();
           this.scene3d = null;
+          clearGameplayTextureCaches();
+          clearPlaymatTextureCache();
         }
         this.newGame(false);
       },
@@ -333,6 +341,7 @@ export class MinimalVanguardApp {
       this.scene3d = null;
     }
     clearGameplayTextureCaches();
+    clearPlaymatTextureCache();
     pruneUnusedCardImages();
     this.openDeckBuilder(false);
   }
@@ -4521,6 +4530,9 @@ export class MinimalVanguardApp {
   }
 
   private render(forceRebuild = false): void {
+    if (this.isDeckSetupOpen && !forceRebuild) {
+      return;
+    }
     if (
       this.finalTurnPlayer !== null &&
       (this.state.activePlayer !== this.finalTurnPlayer ||
@@ -4579,6 +4591,10 @@ export class MinimalVanguardApp {
     if (this.scene3d) {
       this.scene3d.dispose();
       this.scene3d = null;
+      // Release previous WebGL context's GPU textures and prune card images no longer in active decks
+      clearGameplayTextureCaches();
+      clearPlaymatTextureCache();
+      pruneUnusedCardImages(this.collectActiveDeckImageUrls());
     }
 
     this.root.innerHTML = '';
@@ -4718,6 +4734,11 @@ export class MinimalVanguardApp {
         },
         onTriggerBurst: (tType, cardId) => this.showTriggerAlertNow(tType, cardId),
         onBattleHexShow: () => playPowerupSound(),
+        onContextRestored: () => {
+          if (!this.isDeckSetupOpen && this.viewMode === '3D') {
+            this.render(true);
+          }
+        },
       });
       this.scene3d.setCameraPan(this.cameraPan);
       this.scene3d.setViewTuning(this.viewTuning);
