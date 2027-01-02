@@ -13,6 +13,8 @@ import { PALE_MOON_CARDS } from './clans/paleMoon.ts';
 import { ROYAL_PALADIN_EXPANSION_CARDS } from './clans/royalPaladinExpansion.ts';
 import { SEASON1_COMBO_PRESETS } from './clans/season1ComboPresets.ts';
 import { SEASON1_EXPANSION_PRESETS } from './clans/season1Presets.ts';
+import { SEASON2_CLAN_UPGRADE_CARDS } from './clans/season2Upgrades.ts';
+import { SEASON2_UPGRADE_PRESETS } from './clans/season2UpgradePresets.ts';
 import { SPIKE_BROTHERS_CARDS } from './clans/spikeBrothers.ts';
 import { TACHIKAZE_CARDS } from './clans/tachikaze.ts';
 
@@ -4115,6 +4117,7 @@ const ALL_CARDS: CardDefinition[] = [
   ...NEO_NECTAR_CARDS,
   ...NUBATAMA_AND_GREAT_NATURE_CARDS,
   ...NARUKAMI_CARDS,
+  ...SEASON2_CLAN_UPGRADE_CARDS,
 ];
 
 export const CARD_REGISTRY: Record<string, CardDefinition> = Object.fromEntries(
@@ -4961,4 +4964,5 @@ export const DECK_PRESETS: DeckPreset[] = [
   ...SEASON1_EXPANSION_PRESETS,
   ...SEASON1_COMBO_PRESETS,
   ...NARUKAMI_SEASON2_PRESETS,
+  ...SEASON2_UPGRADE_PRESETS,
 ];

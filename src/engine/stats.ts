@@ -27,8 +27,18 @@ export function checkCondition(
       return owner.damage.length >= condition.count;
     case 'OPPONENT_DAMAGE_AT_LEAST':
       return state.players[opponentOf(card.ownerId)].damage.length >= condition.count;
+    case 'OPPONENT_FACEUP_DAMAGE_AT_LEAST':
+      return (
+        state.players[opponentOf(card.ownerId)].damage.filter((id) => state.cards[id]?.faceUp)
+          .length >= condition.count
+      );
     case 'SOUL_CONTAINS_NAME':
       return owner.soul.some((id) => {
+        const inst = state.cards[id];
+        return inst && getCardDef(registry, inst).name === condition.cardName;
+      });
+    case 'NOT_SOUL_CONTAINS_NAME':
+      return !owner.soul.some((id) => {
         const inst = state.cards[id];
         return inst && getCardDef(registry, inst).name === condition.cardName;
       });
@@ -167,6 +177,28 @@ export function checkCondition(
         (id) => getCardDef(registry, state.cards[id]).clan === condition.clan
       ).length;
       return count >= condition.count;
+    }
+    case 'ALLY_RG_NAME_CONTAINS_AT_LEAST': {
+      const count = getRearguardIds(state, card.ownerId).filter((id) =>
+        getCardDef(registry, state.cards[id]).name.includes(condition.substring)
+      ).length;
+      return count >= condition.count;
+    }
+    case 'OTHER_ALLY_RC_HAS_EXACT_NAME': {
+      return getRearguardIds(state, card.ownerId).some(
+        (id) => id !== sourceInstanceId && getCardDef(registry, state.cards[id]).name === condition.cardName
+      );
+    }
+    case 'ALLY_CLAN_RETIRED_THIS_TURN':
+      return state.retiredClanThisTurn.includes(`${card.ownerId}:${condition.clan}`);
+    case 'BATTLE_OPPONENT_POWER_AT_MOST': {
+      if (!state.battle) return false;
+      const oppUnitId =
+        state.battle.attackerId === sourceInstanceId || state.battle.boosterId === sourceInstanceId
+          ? state.battle.targetId
+          : state.battle.attackerId;
+      if (!oppUnitId || !state.cards[oppUnitId]) return false;
+      return getEffectiveStats(state, registry, oppUnitId).power <= condition.power;
     }
     case 'ALLY_UNIT_CLAN_AT_LEAST': {
       const count = getFieldUnitIds(state, card.ownerId).filter(
@@ -350,6 +382,8 @@ export function checkCondition(
       return !state.usedOncePerTurn.includes(`${sourceInstanceId}:${abilityId}`);
     case 'IS_YOUR_TURN':
       return state.activePlayer === card.ownerId;
+    case 'IS_OPPONENT_TURN':
+      return state.activePlayer !== card.ownerId;
   }
 }
 
@@ -383,6 +417,8 @@ export interface ComputedStats {
   canInterceptFromBackRow: boolean;
   cannotInterceptOpponent: boolean;
   cannotGuardGrade0: boolean;
+  cannotNormalCallGuard: boolean;
+  doesNotDealDamage: boolean;
   cannotStandNextStandPhase: boolean;
   canAttackBackRow: boolean;
   attackAllFrontRow: boolean;
@@ -411,6 +447,8 @@ export function getEffectiveStats(
   let canInterceptFromBackRow = false;
   let cannotInterceptOpponent = false;
   let cannotGuardGrade0 = false;
+  let cannotNormalCallGuard = false;
+  let doesNotDealDamage = false;
   let cannotStandNextStandPhase = false;
   let canAttackBackRow = false;
   let cannotAttackFlag = false;
@@ -472,6 +510,12 @@ export function getEffectiveStats(
         ).length;
         power += mod.value * soulMatchCount;
       }
+      if (mod.stat === 'POWER_PER_SOUL_EXACT_NAME' && typeof mod.value === 'number') {
+        const soulMatchCount = state.players[inst.ownerId].soul.filter(
+          (id) => state.cards[id] && getCardDef(registry, state.cards[id]).name === def.name
+        ).length;
+        power += mod.value * soulMatchCount;
+      }
       if (mod.stat === 'CRITICAL' && typeof mod.value === 'number') critical += mod.value;
       if (mod.stat === 'SHIELD' && typeof mod.value === 'number') shield += mod.value;
       if (mod.stat === 'GRADE' && typeof mod.value === 'number') grade += mod.value;
@@ -522,8 +566,8 @@ export function getEffectiveStats(
     }
   }
 
-  // 1b. Front-row ally RG aura from owner's Vanguard (e.g., Golden Beast Tamer)
-  if (inst.zone === 'RC' && (inst.circleId === 'FL' || inst.circleId === 'FR')) {
+  // 1b. Front-row ally RG aura & Arboros same-name aura from owner's Vanguard
+  if (inst.zone === 'VC' || inst.zone === 'RC') {
     const vg = getVanguard(state, inst.ownerId);
     if (vg) {
       const vgDef = getCardDef(registry, vg);
@@ -532,8 +576,23 @@ export function getEffectiveStats(
           if (ab.type !== 'CONT' || !ab.contModifiers || !ab.zones.includes('VC')) continue;
           if (!checkAllConditions(state, registry, vg.instanceId, ab.id, ab.conditions)) continue;
           for (const mod of ab.contModifiers) {
-            if (mod.stat === 'FRONT_ROW_ALLY_RG_POWER' && typeof mod.value === 'number') {
+            if (
+              mod.stat === 'FRONT_ROW_ALLY_RG_POWER' &&
+              typeof mod.value === 'number' &&
+              inst.zone === 'RC' &&
+              (inst.circleId === 'FL' || inst.circleId === 'FR')
+            ) {
               power += mod.value;
+            }
+            if (
+              mod.stat === 'ARBOROS_SAME_NAME_AURA' &&
+              typeof mod.value === 'number' &&
+              state.activePlayer === inst.ownerId
+            ) {
+              const hasOtherSameName = getFieldUnitIds(state, inst.ownerId).some(
+                (id) => id !== instanceId && getCardDef(registry, state.cards[id]).name === def.name
+              );
+              if (hasOtherSameName) power += mod.value;
             }
           }
         }
@@ -564,6 +623,12 @@ export function getEffectiveStats(
     }
     if (mod.stat === 'CANNOT_GUARD_GRADE_0' && typeof mod.value === 'boolean') {
       cannotGuardGrade0 = cannotGuardGrade0 || mod.value;
+    }
+    if (mod.stat === 'CANNOT_NORMAL_CALL_GUARD' && typeof mod.value === 'boolean') {
+      cannotNormalCallGuard = cannotNormalCallGuard || mod.value;
+    }
+    if (mod.stat === 'DOES_NOT_DEAL_DAMAGE' && typeof mod.value === 'boolean') {
+      doesNotDealDamage = doesNotDealDamage || mod.value;
     }
     if (mod.stat === 'CANNOT_STAND_NEXT_STAND_PHASE' && typeof mod.value === 'boolean') {
       cannotStandNextStandPhase = cannotStandNextStandPhase || mod.value;
@@ -599,6 +664,8 @@ export function getEffectiveStats(
     canInterceptFromBackRow,
     cannotInterceptOpponent,
     cannotGuardGrade0,
+    cannotNormalCallGuard,
+    doesNotDealDamage,
     cannotStandNextStandPhase,
     canAttackBackRow,
     attackAllFrontRow,

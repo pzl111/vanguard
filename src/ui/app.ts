@@ -122,6 +122,7 @@ export class MinimalVanguardApp {
   private selectedFieldCircle: CircleId | null = null;
   private viewingSoulOf: PlayerId | null = null;
   private viewingDropOf: PlayerId | null = null;
+  private viewingBindOf: PlayerId | null = null;
   private actSkillPickerCardId: string | null = null;
   private boostToggle = true;
   private revealOpponentHand = false;
@@ -1382,6 +1383,7 @@ export class MinimalVanguardApp {
     this.selectedFieldCircle = null;
     this.viewingSoulOf = null;
     this.viewingDropOf = null;
+    this.viewingBindOf = null;
     this.actSkillPickerCardId = null;
     this.redrawSelection.clear();
     this.guardSelection.clear();
@@ -1538,6 +1540,7 @@ export class MinimalVanguardApp {
     if (acts.length === 0) return;
     this.viewingSoulOf = null;
     this.viewingDropOf = null;
+    this.viewingBindOf = null;
     if (acts.length === 1) {
       this.actSkillPickerCardId = null;
       this.dispatch({
@@ -2407,6 +2410,19 @@ export class MinimalVanguardApp {
       <span class="vz-seg"><b>SB</b> ${oppPlayer.soul.length}</span>
       <span class="vz-seg"><b>D</b> ${oppPlayer.deck.length}</span>
     `;
+    if (oppPlayer.bind.length > 0) {
+      const oppBindSeg = document.createElement('button');
+      oppBindSeg.className = 'vz-seg interactive';
+      oppBindSeg.innerHTML = `<b>BND</b> ${oppPlayer.bind.length}`;
+      oppBindSeg.onclick = (e) => {
+        e.stopPropagation();
+        this.viewingBindOf = opp;
+        this.viewingSoulOf = null;
+        this.viewingDropOf = null;
+        this.render();
+      };
+      oppRibbon.appendChild(oppBindSeg);
+    }
 
     const menuBtn = document.createElement('button');
     menuBtn.className = `mobile-menu-btn ${this.mobileDrawerOpen ? 'active' : ''}`;
@@ -2580,6 +2596,19 @@ export class MinimalVanguardApp {
     cbSeg.innerHTML = `<b>CB</b> ${selfCb}`;
 
     selfRibbon.append(deckSeg, dropSeg, soulSeg, cbSeg);
+    if (selfPlayer.bind.length > 0) {
+      const bindSeg = document.createElement('button');
+      bindSeg.className = 'vz-seg interactive';
+      bindSeg.innerHTML = `<b>BND</b> ${selfPlayer.bind.length}`;
+      bindSeg.onclick = (e) => {
+        e.stopPropagation();
+        this.viewingBindOf = viewing;
+        this.viewingSoulOf = null;
+        this.viewingDropOf = null;
+        this.render();
+      };
+      selfRibbon.appendChild(bindSeg);
+    }
 
     const selfDmg = document.createElement('div');
     selfDmg.className = `vz-self-plate ${this.state.activePlayer === viewing ? 'is-active' : ''}`;
@@ -3971,19 +4000,32 @@ export class MinimalVanguardApp {
       topCenter.appendChild(err);
     }
 
-    // Compact Soul / Drop Zone Viewer Modal (shared UI for inspecting Soul or Drop Zone cards)
+    // Compact Soul / Drop / Bind Zone Viewer Modal
     const viewingPile = this.viewingSoulOf
       ? { playerId: this.viewingSoulOf, kind: 'SOUL' as const }
       : this.viewingDropOf
         ? { playerId: this.viewingDropOf, kind: 'DROP' as const }
-        : null;
+        : this.viewingBindOf
+          ? { playerId: this.viewingBindOf, kind: 'BIND' as const }
+          : null;
     if (viewingPile) {
       const owner = this.state.players[viewingPile.playerId];
-      const pileIds = viewingPile.kind === 'SOUL' ? owner.soul : owner.drop;
-      const pileLabel = viewingPile.kind === 'SOUL' ? 'Soul' : 'Drop Zone';
+      const pileIds =
+        viewingPile.kind === 'SOUL'
+          ? owner.soul
+          : viewingPile.kind === 'DROP'
+            ? owner.drop
+            : owner.bind;
+      const pileLabel =
+        viewingPile.kind === 'SOUL'
+          ? 'Soul'
+          : viewingPile.kind === 'DROP'
+            ? 'Drop Zone'
+            : 'Bind Zone';
       const closeViewer = () => {
         this.viewingSoulOf = null;
         this.viewingDropOf = null;
+        this.viewingBindOf = null;
         this.render();
       };
       const backdrop = document.createElement('div');

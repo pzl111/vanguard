@@ -1,4 +1,4 @@
-import { canActivateAct, canUnitIntercept } from '../engine/engine.ts';
+import { canActivateAct, canGuardFromHand, canUnitIntercept } from '../engine/engine.ts';
 import {
   BEHIND_CIRCLE,
   FRONT_CIRCLES,
@@ -72,16 +72,14 @@ export function chooseBotInput(
         return { type: 'PASS_GUARD', playerId: botId };
       }
 
-      const botVg = getVanguard(state, botId);
-      const botVgGrade = botVg ? getEffectiveStats(state, registry, botVg.instanceId).grade : 0;
       const needed = totalAtk - totalDef + 5000; // aim for at least 1-to-pass
       const isLethal = isVgTarget && bot.damage.length >= 5;
 
-      // Use Perfect Guard if lethal or big attack on VG (must be <= VG grade)
+      // Use Perfect Guard if lethal or big attack on VG (must be legal to guard from hand)
       if (isVgTarget && (isLethal || needed >= 15000)) {
         const pgId = bot.hand.find((id) => {
+          if (!canGuardFromHand(state, registry, botId, id)) return false;
           const def = getCardDef(registry, state.cards[id]);
-          if (def.grade > botVgGrade) return false;
           if (!def.tags?.includes('SENTINEL')) return false;
           // Ensure another same-clan card is available to discard
           return bot.hand.some(
@@ -96,23 +94,19 @@ export function chooseBotInput(
 
       // Only guard non-lethal attacks if defending VG and cost is reasonable, or always try if lethal
       if (isVgTarget && (isLethal || (bot.damage.length >= 3 && needed <= 15000))) {
-        const atkStats = state.battle
-          ? getEffectiveStats(state, registry, state.battle.attackerId)
-          : null;
         // Prefer Intercept first (front-row first, then any back-row special interceptors)
         for (const c of ['FL', 'FR', 'BL', 'BC', 'BR'] as const) {
           if (canUnitIntercept(state, registry, botId, c)) {
             return { type: 'INTERCEPT', playerId: botId, circleId: c };
           }
         }
-        // Otherwise use highest-shield non-sentinel card from hand (must be <= VG grade, respecting Silent Tom)
+        // Otherwise use highest-shield non-sentinel card from hand (respecting all guard restrictions)
         const guardCandidates = bot.hand
           .map((id) => ({ id, def: getCardDef(registry, state.cards[id]) }))
           .filter(
             (c) =>
               c.def.baseShield > 0 &&
-              c.def.grade <= botVgGrade &&
-              !(atkStats?.cannotGuardGrade0 && c.def.grade === 0)
+              canGuardFromHand(state, registry, botId, c.id)
           )
           .sort((a, b) => b.def.baseShield - a.def.baseShield);
 
